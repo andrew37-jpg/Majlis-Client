@@ -1,0 +1,170 @@
+[
+  {
+    "key": "01-left",
+    "height": 740,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "01-right",
+    "height": 740,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "02-left",
+    "height": 740,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "02-right",
+    "height": 740,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "03-left",
+    "height": 740,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "03-right",
+    "height": 740,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "04-left",
+    "height": 952,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "04-right",
+    "height": 740,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "05-left",
+    "height": 740,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "05-right",
+    "height": 936,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "06-left",
+    "height": 936,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "06-right",
+    "height": 1196,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "07-left",
+    "height": 1095,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "08-right",
+    "height": 740,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "09-left",
+    "height": 740,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "09-center",
+    "height": 740,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "09-right",
+    "height": 740,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "10-left",
+    "height": 740,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "10-center",
+    "height": 740,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "10-right",
+    "height": 740,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "11-left",
+    "height": 992,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "11-right",
+    "height": 1281,
+    "width": 390,
+    "sheet": false
+  },
+  {
+    "key": "12-left",
+    "height": 740,
+    "width": 390,
+    "sheet": true
+  },
+  {
+    "key": "12-right",
+    "height": 740,
+    "width": 390,
+    "sheet": true
+  },
+  {
+    "key": "13-left",
+    "height": 936,
+    "width": 390,
+    "sheet": true
+  },
+  {
+    "key": "13-right",
+    "height": 1281,
+    "width": 390,
+    "sheet": true
+  },
+  {
+    "key": "14-left",
+    "height": 1281,
+    "width": 390,
+    "sheet": true
+  },
+  {
+    "key": "14-right",
+    "height": 1281,
+    "width": 390,
+    "sheet": true
+  }
+]

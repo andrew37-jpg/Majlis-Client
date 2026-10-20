@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.venv/
+.idea/
+.env
+.env.*
+!.env.example
+!.env.api.example
+!.env.demo
+.DS_Store
+__pycache__/
+*.pyc
+*.log

@@ -1,0 +1,18 @@
+
+> majlis-client@1.0.0 build:demo
+> vite build --mode demo
+
+vite v7.1.12 building for demo...
+transforming...
+✓ 64 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     0.48 kB │ gzip:  0.32 kB
+dist/assets/console-dvaWz7dS.png    4.51 kB
+dist/assets/apple-Gfnu0rSl.png      4.89 kB
+dist/assets/camera-q4gYyMvq.png     6.16 kB
+dist/assets/laptop-Ci2CQ7pL.png     6.41 kB
+dist/assets/dyson-CgoJEg1e.png      7.33 kB
+dist/assets/index-p1kWuWJu.css     15.01 kB │ gzip:  4.41 kB
+dist/assets/index-DkjuNnyB.js     163.89 kB │ gzip: 59.21 kB
+✓ built in 831ms
