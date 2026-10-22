@@ -34,7 +34,12 @@ watch(
   { immediate: true },
 );
 function open(type) {
-  app.open(type, { order: order.value });
+  app.open(type, {
+    order: order.value,
+    onUpdated: (value) => {
+      order.value = adaptOrder(value);
+    },
+  });
 }
 async function copy() {
   try {

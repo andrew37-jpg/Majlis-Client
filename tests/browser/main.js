@@ -17,6 +17,12 @@ const scenario = new URL(location.href).searchParams.get('case') || 'data';
 const calls=ref(0);
 const id='a1000000-0000-4000-8000-000000000001';
 const dto={id,number:'TEST-ONLY',previewName:'Тестовый ответ API',statusName:'Статус из API',paymentStatus:'unknown-code',isCompleted:false,currency:'RUB',total:null,itemCount:1,quantityCount:1,expectedFrom:null,expectedTo:null,items:[{id,name:'Позиция тестового ответа',quantity:1,lineAmount:null}],history:[],delivery:null};
+if (scenario.startsWith('payment')) Object.assign(dto, {
+ revision: '1', statusCode: 'awaiting_confirmation', clientConfirmedAt: null, payment: null,
+ subtotal: '1200', total: '1400', deliveryAmount: '200', paid: '0', refunded: '0', netPaid: '0',
+ delivery: { recipientName: 'Тестовый получатель', city: 'Тестовый город' },
+ items: [{id, name: 'Тестовая позиция для проверки оплаты', quantity: 1, lineAmount: '1200'}]
+});
 const json=(v,status=200,headers={})=>new Response(JSON.stringify(v),{status,headers});
 const fetcher=async(url,opts)=>{
   calls.value++;
@@ -32,6 +38,13 @@ const fetcher=async(url,opts)=>{
   if(url.endsWith('/tracking'))return json({available:false,carrier:null,number:null,url:null});
   if(url.includes('/requests?'))return json([]);
   if(url.endsWith('/requests')&&opts.method==='POST')return json({id,orderId:id,status:'open',message:JSON.parse(opts.body).message},201);
+  if ((url.endsWith('/confirm') || url.endsWith('/payment')) && opts.method === 'POST') {
+    if (scenario === 'payment-conflict') return json({}, 409);
+    Object.assign(dto, { revision: '2', statusCode: 'awaiting_payment', clientConfirmedAt: '2026-10-22T00:00:00Z',
+      payment: { status: scenario === 'payment-creating' ? 'creating' : 'pending', amount: '1200', currency: 'RUB',
+        requiresReview: scenario === 'payment-review', checkoutUrl: 'https://checkout.example.test/test-only', expiresAt: '2099-01-01' } });
+    return json(dto);
+  }
   if(url.endsWith('/'+id))return json(dto);
   return json({},404);
 };

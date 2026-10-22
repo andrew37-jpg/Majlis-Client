@@ -1,4 +1,5 @@
 <script setup>
+import PaymentPanel from "../orders/PaymentPanel.vue";
 import ProductThumb from "../orders/ProductThumb.vue";
 import { ref, computed, watch, onScopeDispose } from "vue";
 import { useRouter } from "#imports";
@@ -48,7 +49,7 @@ const titles = {
 };
 const title = computed(() =>
   s.value?.type === "payment"
-    ? `Оплата ${money(order.value?.total, order.value?.currency)}`
+    ? "Оплата заказа"
     : titles[s.value?.type] || "Информация",
 );
 const dirty = computed(
@@ -256,7 +257,13 @@ function cancelLink() {
         {{ money(order.total, order.currency) }}</template
       >
     </p>
-    <template v-if="['items', 'payment'].includes(s.type)"
+    <PaymentPanel
+      v-if="s.type === 'payment'"
+      :order-id="order.id"
+      @busy="busy = $event"
+      @updated="s.onUpdated?.($event)"
+    />
+    <template v-else-if="s.type === 'items'"
       ><div class="card sheet-items">
         <p v-if="!order?.items">Состав не передан сервером.</p>
         <p v-else-if="!order.items.length">В заказе нет позиций.</p>
@@ -286,20 +293,7 @@ function cancelLink() {
           ><b>{{ money(order?.deliveryAmount, order?.currency) }}</b>
         </div>
       </div>
-      <template v-if="s.type === 'payment'"
-        ><p>
-          Оплата пока не подключена. Сервис оплаты отсутствует в контракте API.
-        </p>
-        <div class="card">
-          <p>Статус: {{ order.paymentLabel || order.paymentStatus }}</p>
-          <p>Внесено: {{ money(order.paid, order.currency) }}</p>
-          <p>Возвращено: {{ money(order.refunded, order.currency) }}</p>
-          <p>После возвратов: {{ money(order.netPaid, order.currency) }}</p>
-        </div>
-        <button class="button primary" disabled>
-          Перейти к оплате
-        </button></template
-      ><button v-else class="button primary" @click="detail(order)">
+      <button class="button primary" @click="detail(order)">
         Открыть заказ
       </button></template
     ><template v-else-if="s.type === 'delivery'"

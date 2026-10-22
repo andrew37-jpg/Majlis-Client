@@ -57,6 +57,22 @@ export function createApi(http, provider = "telegram") {
     return v;
   };
   const order = (id) => `/api/client/orders/${idPath(id)}`;
+  const revisionBody = (revision) => {
+    if (
+      !(typeof revision === "string" && /^-?(?:0|[1-9]\d*)$/.test(revision)) &&
+      !(typeof revision === "number" && Number.isSafeInteger(revision))
+    )
+      throw new Error(
+        "Обновите заказ: версия данных отсутствует или некорректна.",
+      );
+    return { revision };
+  };
+  const paymentOrder = (value, id) => {
+    entity(value);
+    if (value.id !== id) throw new ApiError(502, "Сервер вернул другой заказ.");
+    revisionBody(value.revision);
+    return value;
+  };
   const link = (id) => `/api/client/account-links/${idPath(id)}`;
   return {
     clearSession: () => http.setSession(null),
@@ -122,6 +138,16 @@ export function createApi(http, provider = "telegram") {
       };
     },
     order: async (id, signal) => entity(await get(order(id), signal)),
+    confirmOrder: async (id, revision, signal) =>
+      paymentOrder(
+        await post(order(id) + "/confirm", revisionBody(revision), { signal }),
+        id,
+      ),
+    preparePayment: async (id, revision, signal) =>
+      paymentOrder(
+        await post(order(id) + "/payment", revisionBody(revision), { signal }),
+        id,
+      ),
     tracking: async (id, signal) => {
       const v = await get(order(id) + "/tracking", signal);
       if (typeof v.available !== "boolean")
