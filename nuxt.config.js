@@ -1,0 +1,37 @@
+export default defineNuxtConfig({
+  ssr: false,
+  telemetry: false,
+  pages: true,
+  devtools: { enabled: false },
+  modules: ["@pinia/nuxt"],
+  css: ["~/styles/tokens.css", "~/styles/app.css"],
+  devServer: { host: "localhost", port: 3000 },
+  runtimeConfig: {
+    public: {
+      messenger: process.env.NUXT_PUBLIC_MESSENGER || "telegram",
+      apiBaseUrl: process.env.NUXT_PUBLIC_API_BASE_URL || "",
+      ngrokSkipWarning: process.env.NUXT_PUBLIC_NGROK_SKIP_WARNING === "true",
+    },
+  },
+  app: {
+    head: {
+      title: "MAJLIS",
+      htmlAttrs: { lang: "ru" },
+      meta: [
+        {
+          name: "viewport",
+          content: "width=device-width, initial-scale=1, viewport-fit=cover",
+        },
+        { name: "theme-color", content: "#101c63" },
+      ],
+      script: [
+        {
+          src:
+            process.env.NUXT_PUBLIC_MESSENGER === "max"
+              ? "https://st.max.ru/js/max-web-app.js"
+              : "https://telegram.org/js/telegram-web-app.js",
+        },
+      ],
+    },
+  },
+});

@@ -1,58 +1,49 @@
 # Подключение backend — Majlis_пользователь
 
-Изменения и проверки: 20.10.2026. Рабочий проект: /Users/andreyromanov/Desktop/Majlis_пользователь.
+Актуально после удаления демоданных, 20.10.2026. Проект: `/Users/andreyromanov/Desktop/Majlis_пользователь`.
+Источник контракта: `openapi.json`, `info.description`, `paths`, `components.schemas`. Файл не менялся.
 
-## Что передать frontend-разработчику
-- Реальный HTTPS origin API без /api, например https://api.company.ru (пример, не действующий адрес проекта).
-- Подтверждение соответствия приложенному openapi.json; актуальную спецификацию при изменениях.
-- Username клиентского Telegram-бота, адрес опубликованного frontend; для MAX — отдельный бот и адрес его сборки.
-- Тестовый клиент с заказами и согласованный сценарий привязки аккаунтов.
-Токены ботов остаются у backend-разработчика в серверных секретах. Во frontend они не используются.
+## Что требуется от backend-разработчика
 
-## Настройка
-1. В корне рабочего проекта скопировать .env.api.example в .env.api.local.
-2. Заполнить VITE_API_BASE_URL реальным HTTPS origin. VITE_MESSENGER=telegram либо max.
-3. Локальный API-режим: npm run dev:api. В PyCharm также доступна конфигурация MAJLIS API.
-4. Сборка для размещения: npm run build:api. Опубликовать dist на HTTPS-хостинге.
-5. В настройках бота указать HTTPS URL frontend, не API и не localhost.
-6. После изменения .env перезапустить dev-сервер; для хостинга пересобрать и загрузить dist.
+1. Подтвердить действующий HTTPS origin и соответствие `openapi.json`. Существующий локальный ngrok-адрес сохранён, удалён только ошибочный суффикс `/api`. Доступность и стабильность этого временного адреса не подтверждены.
+2. Предоставить тестового Telegram/MAX-бота, тестовый аккаунт с заказами, точный frontend HTTPS origin и согласованную тестовую среду.
+3. Настроить CORS и подтвердить пробелы из `API_GAPS.md`. Таблица экранов — `BACKEND_HANDOFF.md`.
+4. Токены ботов хранить только на backend. Не передавать их во frontend, публичные env, URL или логи.
 
-API-режим явно перекрывает mock из .env.local. Без адреса API запуск останавливается с ошибкой, без подмены реальных ответов демонстрационными. Существующий MAJLIS Frontend остаётся демозапуском.
-Для Telegram и MAX создаются отдельные сборки с соответствующим VITE_MESSENGER; index.html получает только выбранный SDK. Не размещать последовательно обе сборки в одной папке хостинга, если нужны два отдельных приложения.
+## Единственная конфигурация
 
-## Авторизация
-Telegram: window.Telegram.WebApp.initData -> POST /api/auth/client/telegram.
-MAX: window.WebApp.initData -> POST /api/auth/client/max.
-JSON: {"initData":"исходная подписанная строка SDK"}.
-Запрос входа не содержит Bearer. Backend проверяет подпись, срок initData и соответствие клиентскому боту. initDataUnsafe не используется для авторизации.
-По LoginResponse в openapi.json ответ содержит accessToken, expiresAt, audience, botKey, user. Клиент проверяет непустой accessToken и будущую дату expiresAt, затем запрашивает /api/client/profile с Authorization: Bearer <accessToken>.
-Токен хранится только в памяти. При перезагрузке — новый вход из SDK. 401 и истечение expiresAt блокируют защищённые запросы; интерфейс предлагает повторный вход. Refresh endpoint не предполагается.
-При выходе отправляется POST /api/auth/logout; локальная сессия очищается и при сетевой ошибке. При такой ошибке отзыв токена сервером не подтверждён.
+Сохраните существующий `.env` или при первичной настройке скопируйте `.env.example` в `.env`:
 
-## CORS на backend
-Разрешить точные origins опубликованного frontend и отдельно локального тестирования при необходимости.
-Methods: GET, POST, OPTIONS.
-Allow-Headers: Authorization, Content-Type, Idempotency-Key; ngrok-skip-browser-warning — только если включён соответствующий режим.
-Expose-Headers: X-Total-Count, X-Has-More.
-OPTIONS должен проходить до Bearer-проверки. Клиент не использует cookie-сессию и не отправляет credentials: include.
+- `NUXT_PUBLIC_API_BASE_URL` — HTTPS origin без `/api`, пути, query и credentials. Пути `/api/...` добавляет клиент. Пустое/некорректное значение даёт понятный экран недоступности, сборка не падает.
+- `NUXT_PUBLIC_MESSENGER=telegram` либо `max` — выбранный SDK и endpoint входа.
+- `NUXT_PUBLIC_NGROK_SKIP_WARNING=false` — включать только для согласованного ngrok-хоста; заголовок добавляется лишь для распознанных ngrok-доменов.
 
-## Приёмка с живым сервером
-- Открыть Mini App из соответствующего бота; получить успешные login и profile.
-- Проверить 401 для неверной/просроченной подписи, 403 для запрещённого доступа.
-- Проверить заказы, summary, статусы, страницы, nullable поля и UUID.
-- Проверить создание обращений с Idempotency-Key и повтор после сетевого сбоя.
-- Проверить вход/выход, истечение accessToken, отсутствие токенов в storage и URL.
-- Проверить CORS и ошибки сети в реальном Telegram/MAX WebView.
-- Проверить привязку аккаунтов с двумя клиентами совместно с backend.
+Все параметры публичные. `NUXT_PUBLIC_DATA_MODE` удалён из кода; fallback на mock отсутствует. `.env.local` и `.env.api.local` команды проекта не загружают. Они сохранены как пользовательские файлы, а не второй источник настроек.
 
-## Подтверждено локально
-18 тестов: транспорт/контракт, исходный initData и Bearer для Telegram/MAX, отказ без SDK, отклонение некорректной сессии, очистка после неуспешного logout и существующие проверки.
-Сборки demo, API Telegram и API MAX успешны. Для API использован синтетический https://api.example.invalid только при компиляции, запросы к нему не выполнялись.
-Не проверено: живой backend, реальные подписи SDK, CORS сервера, Telegram/MAX WebView. MAX-авторизация подготовлена; полная адаптация системной навигации MAX требует проверки в его клиенте.
-Нереализованные бизнес-функции и пробелы контракта перечислены в API_GAPS.md; эта подготовка их не заменяет.
+Запуск `npm run dev`; WebStorm: MAJLIS Nuxt. Совместимая конфигурация MAJLIS API вызывает тот же режим. Сборка `npm run build`; статическая публикация `npm run generate` → `.output/public`. Перезапускайте dev после изменения env; статические файлы пересобирайте. В боте задаётся HTTPS URL frontend, а не API или localhost. Для двух мессенджеров — отдельные сборки/адреса.
 
-## Источники
-- openapi.json: /api/auth/{audience}/{provider}, LoginResponse и клиентские методы.
-- https://core.telegram.org/bots/webapps#validating-data-received-via-the-mini-app
-- https://dev.max.ru/docs/webapps/bridge
-- https://dev.max.ru/docs/webapps/validation
+## Авторизация и сессия
+
+Telegram `window.Telegram.WebApp.initData` → `POST /api/auth/client/telegram`; MAX `window.WebApp.initData` → `POST /api/auth/client/max`.
+Тело строго `{ "initData": "исходная подписанная строка" }`, вход без Bearer. Сервер проверяет подпись, срок, audience=client и клиентского бота. `initDataUnsafe` не используется как доказательство входа.
+Клиент проверяет непустой `accessToken` и будущий `expiresAt`, далее `GET /api/client/profile` с `Authorization: Bearer <accessToken>`.
+Токен только в памяти; после перезагрузки новый вход через SDK. Refresh endpoint не придуман. При 401/выходе очищаются профиль, выбранный заказ, шторка, поиск, фильтры, уведомления и все страницы прошлой сессии. Старые ответы отбрасываются.
+`POST /api/auth/logout` поддерживает 204. Локальный выход происходит и при сетевом сбое; сообщение в этом случае не утверждает, что сервер отозвал токен.
+
+## CORS
+
+На backend: `FRONTEND_ALLOWED_ORIGINS` — точные origins через запятую, включая `http://localhost:3000` только если локальная проверка согласована. Без путей и `*`.
+Methods GET, POST, OPTIONS; allow headers Authorization, Content-Type, Idempotency-Key; при использовании туннеля также ngrok-skip-browser-warning.
+Expose headers X-Total-Count, X-Has-More; OPTIONS до Bearer-проверки. Клиент явно использует credentials: omit и cache: no-store. Cookie-сессия не используется, CORS не обходится, дополнительного API-прокси нет.
+
+## Совместная сквозная приёмка
+
+- Открыть Mini App из тестового бота; проверить login/profile, подпись, expiresAt, 401/403 и logout 204.
+- Проверить active/completed/all, поиск и фильтр status, offset/limit, CORS-заголовки пагинации, независимые summary.
+- Проверить UUID-карточку, чужой/неопубликованный заказ 404, nullable суммы, currency, UTC timestamps и календарные даты.
+- Проверить tracking available=false, номер без URL, внешнюю ссылку.
+- В согласованной среде создать contact_manager/data_correction: 201, повтор 200 с тем же UUID/телом, конфликт 409, 429. Автоповтора нет. Обращение не изменяет заказ и не гарантирует сообщение в бот.
+- Проверить Telegram → создать код; MAX → принять; исходный аккаунт → проверить кандидата и подтвердить. Отдельно 410 и cancel. Cancel не unlink.
+- Проверить iOS/Android/Desktop WebView, BackButton, safe areas, клавиатуру, внешние ссылки, переходы и перезагрузку вложенного маршрута.
+
+Локальные проверки перечислены в VERIFICATION.md. Реальный авторизованный backend, его CORS и Telegram/MAX WebView пока не подтверждены.

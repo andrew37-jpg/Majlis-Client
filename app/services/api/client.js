@@ -1,0 +1,157 @@
+import { ApiError } from "./http.js";
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function idPath(id) {
+  if (!uuid.test(id) || /^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(id))
+    throw new Error("Некорректный идентификатор");
+  return id;
+}
+export function query(params = {}) {
+  const p = { ...params };
+  if (p.q?.length > 100) throw new Error("Поиск: не более 100 символов");
+  if (
+    p.limit !== undefined &&
+    (!Number.isInteger(p.limit) || p.limit < 1 || p.limit > 100)
+  )
+    throw new Error("Некорректный размер страницы");
+  if (p.offset !== undefined && (!Number.isInteger(p.offset) || p.offset < 0))
+    throw new Error("Некорректное смещение");
+  if (p.scope && !["all", "active", "completed"].includes(p.scope))
+    throw new Error("Некорректная вкладка");
+  return new URLSearchParams(
+    Object.entries(p).filter(
+      ([, v]) => v !== undefined && v !== null && v !== "",
+    ),
+  ).toString();
+}
+export function createApi(http, provider = "telegram") {
+  if (!["telegram", "max"].includes(provider))
+    throw new Error("Unsupported auth provider");
+  const checked = (value, array = false) => {
+    if (
+      array
+        ? !Array.isArray(value)
+        : !value || typeof value !== "object" || Array.isArray(value)
+    )
+      throw new ApiError(502, "Сервер вернул некорректные данные.");
+    return value;
+  };
+  const get = async (p, signal, array = false) =>
+    checked((await http.request(p, { signal })).data, array);
+  const post = async (p, body, options = {}) => {
+    const r = await http.request(p, { method: "POST", body, ...options });
+    return p === "/api/auth/logout" ? r.data : checked(r.data);
+  };
+  const entity = (v) => {
+    checked(v);
+    if (!uuid.test(v.id || ""))
+      throw new ApiError(502, "Сервер не подтвердил результат операции.");
+    return v;
+  };
+  const linkView = (v) => {
+    entity(v);
+    if (
+      typeof v.status !== "string" ||
+      !Number.isFinite(Date.parse(v.expiresAt))
+    )
+      throw new ApiError(502, "Некорректное состояние связывания.");
+    return v;
+  };
+  const order = (id) => `/api/client/orders/${idPath(id)}`;
+  const link = (id) => `/api/client/account-links/${idPath(id)}`;
+  return {
+    clearSession: () => http.setSession(null),
+    async login(initData) {
+      if (typeof initData !== "string" || !initData.trim())
+        throw new Error("Откройте приложение через бота в Telegram или MAX.");
+      const s = await post(
+        `/api/auth/client/${provider}`,
+        { initData },
+        { auth: false },
+      );
+      if (
+        typeof s?.accessToken !== "string" ||
+        !s.accessToken.trim() ||
+        !Number.isFinite(Date.parse(s.expiresAt)) ||
+        Date.parse(s.expiresAt) <= Date.now()
+      ) {
+        http.setSession(null);
+        throw new Error(
+          "Сервер вернул некорректную сессию. Проверьте accessToken и expiresAt.",
+        );
+      }
+      http.setSession(s);
+      return s;
+    },
+    me: (signal) => get("/api/auth/me", signal),
+    async logout() {
+      try {
+        await post("/api/auth/logout", undefined, { allowSessionChange: true });
+      } finally {
+        http.setSession(null);
+      }
+    },
+    profile: async (signal) => {
+      const v = await get("/api/client/profile", signal);
+      if (!v?.user || !Array.isArray(v.accounts))
+        throw new ApiError(502, "Некорректный ответ профиля.");
+      return v;
+    },
+    accounts: (signal) => get("/api/client/accounts", signal, true),
+    statuses: (signal) => get("/api/client/order-statuses", signal, true),
+    summary: (signal) => get("/api/client/orders/summary", signal),
+    async orders(params, signal) {
+      const r = await http.request("/api/client/orders?" + query(params), {
+        signal,
+      });
+      if (!Array.isArray(r.data))
+        throw new Error("Некорректный список заказов");
+      if (r.data.some((v) => !v || !uuid.test(v.id || "")))
+        throw new ApiError(502, "Некорректные записи заказов.");
+      const rawTotal = r.headers.get("X-Total-Count");
+      const total =
+        rawTotal !== null &&
+        /^\d+$/.test(rawTotal) &&
+        Number.isSafeInteger(Number(rawTotal))
+          ? Number(rawTotal)
+          : null;
+      const rawMore = r.headers.get("X-Has-More")?.toLowerCase();
+      return {
+        items: r.data,
+        total,
+        hasMore: rawMore === "true" ? true : rawMore === "false" ? false : null,
+      };
+    },
+    order: async (id, signal) => entity(await get(order(id), signal)),
+    tracking: async (id, signal) => {
+      const v = await get(order(id) + "/tracking", signal);
+      if (typeof v.available !== "boolean")
+        throw new ApiError(502, "Некорректные данные отслеживания.");
+      return v;
+    },
+    requests: (id, params, signal) =>
+      get(order(id) + "/requests?" + query(params), signal, true),
+    createRequest: async (id, body, key) =>
+      entity(
+        await post(order(id) + "/requests", body, {
+          headers: { "Idempotency-Key": idPath(key) },
+        }),
+      ),
+    createLink: async () => {
+      const v = await post("/api/client/account-links");
+      linkView(v.request);
+      if (!v.linkToken || typeof v.linkToken !== "string")
+        throw new ApiError(502, "Сервер не вернул код связывания.");
+      return v;
+    },
+    acceptLink: async (linkToken) =>
+      linkView(await post("/api/client/account-links/accept", { linkToken })),
+    link: async (id) => linkView(await get(link(id))),
+    confirmLink: async (id, candidateIdentityId) =>
+      linkView(
+        await post(link(id) + "/confirm", {
+          candidateIdentityId: idPath(candidateIdentityId),
+        }),
+      ),
+    cancelLink: async (id) => linkView(await post(link(id) + "/cancel")),
+  };
+}

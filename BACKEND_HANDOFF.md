@@ -1,66 +1,33 @@
-Актуальная инструкция подключения: BACKEND_CONNECT.md. Поддержан выбор провайдера telegram/max.
+# Экран / действие → контракт API
 
-# Передача бэкенд-разработчику
+Источник: `openapi.json` (info.description, paths, schemas), 17 пар HTTP-метод + путь, включая шаблон входа. Проверка текущего кода: 20.10.2026. Реализация в таблице означает наличие вызовов и обработки, а не подтверждение работы живого сервера.
 
-Источник API: `openapi.json` (копия приложенного файла без изменения). Источник Telegram SDK: https://core.telegram.org/bots/webapps — проверено 20.10.2026. Подпись initData проверяет ваш сервер; frontend отправляет исходную строку SDK.
+| Экран / действие | Необходимые данные | Метод API | Авторизация | Состояние интеграции |
+|---|---|---|---|---|
+| Вход Telegram/MAX | raw initData → accessToken, expiresAt | POST /api/auth/client/{telegram\|max} | Подпись SDK проверяет сервер | Подключён, проверка сессии; без SDK нет фиктивного пользователя |
+| Профиль / заголовок | user, accounts | GET /api/client/profile | Bearer | Подключён, некорректный ответ — ошибка |
+| Проверка сессии | SessionInfo | GET /api/auth/me | Bearer | Доступен в API-слое; не создаёт лишний запрос при входе |
+| Выход | пустой 204 | POST /api/auth/logout | Bearer | Подключён, локальная очистка при любом исходе |
+| Главная | активные заказы, счётчики, первая карточка | GET /api/client/orders?scope=active; GET /api/client/orders/summary; GET /api/client/orders/{id} | Bearer | Подключён; пустой экран только после успешного ответа |
+| Список заказов | массив, X-Total-Count, X-Has-More | GET /api/client/orders | Bearer | scope/status/q/limit/offset; отмена устаревшего поиска; неизвестные метаданные не угадываются |
+| Фильтры и счётчики | code/name/isTerminal, total/active/completed | GET /api/client/order-statuses; GET /api/client/orders/summary | Bearer | Подключены; отдельная ошибка с повторной загрузкой |
+| Карточка / состав / доставка / история | ClientOrderDetails | GET /api/client/orders/{id} | Bearer | Подключены; 404 не выдаёт чужие данные; нет фиктивных этапов |
+| Оплата / возврат: просмотр | paymentStatus, paid, refunded, netPaid, currency | GET /api/client/orders/{id} | Bearer | Только отображение серверных сумм; платёжная операция недоступна |
+| Отслеживание | available, carrier, number, nullable url | GET /api/client/orders/{id}/tracking | Bearer | Подключено; ссылка не строится из номера |
+| Менеджер / исправление данных | type, message, результат ClientRequestDetails | POST /api/client/orders/{id}/requests | Bearer + Idempotency-Key UUID | Подключено; защита повторного нажатия; успех только при валидном ответе |
+| История обращений | массив ClientRequestDetails | GET /api/client/orders/{id}/requests | Bearer | Подключено, limit/offset; без двойной подписки. Полная страница допускает дополнительный запрос |
+| Аккаунты | LinkedAccount[] | GET /api/client/accounts | Bearer | Подключено |
+| Создать код связи | request, linkToken | POST /api/client/account-links | Bearer | Подключено; без тела |
+| Принять код в другом мессенджере | linkToken → AccountLinkView | POST /api/client/account-links/accept | Bearer | Подключена форма приёма; не используется для привязки заказов |
+| Обновить заявку | AccountLinkView | GET /api/client/account-links/{id} | Bearer | Ручное обновление, без polling |
+| Подтвердить кандидата | candidateIdentityId → AccountLinkView | POST /api/client/account-links/{id}/confirm | Bearer | Подключено после просмотра кандидата |
+| Отменить заявку | AccountLinkView | POST /api/client/account-links/{id}/cancel | Bearer | Подключено; сервер решает допустимость, не unlink |
+| Календарь | expectedFrom/expectedTo первых 100 активных заказов | GET /api/client/orders?scope=active&limit=100 | Bearer | Локальная ICS-выгрузка серверных дат; явно отмечается неполнота выборки |
+| Каталог, фото, имя, настройки, оплата, привязка заказа, общий чат | Контракт отсутствует | — | — | Недоступные состояния без вымышленных данных; подробности API_GAPS.md |
+| /result/* и неизвестный маршрут | Проверенный результат отсутствует | — | — | Нейтральный экран; URL не доказывает оплату или привязку |
 
-## Реализованные методы
+Суммы показываются в переданной currency без пересчёта единиц. События отображаются в UTC согласно info.description; сроки YYYY-MM-DD не сдвигаются по часовому поясу. paymentStatus не выводится из статуса доставки. Неизвестные показатели — «—» либо пояснение.
 
-| Метод                                       | Вызов / назначение                                                                                 |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| POST /api/auth/client/telegram              | `login(initData)`; client/telegram подставляются в шаблон audience/provider                        |
-| GET /api/auth/me                            | `me()`; доступен для проверки сессии, не нужен дополнительный обязательный запрос после login      |
-| POST /api/auth/logout                       | `logout()`; 204 не парсится как JSON                                                               |
-| GET /api/client/profile                     | `profile()`; user + accounts                                                                       |
-| GET /api/client/accounts                    | `accounts()`; собственный и подтверждённые аккаунты                                                |
-| GET /api/client/order-statuses              | `statuses()`; коды фильтров берутся с сервера                                                      |
-| GET /api/client/orders/summary              | `summary()`; независимые счётчики                                                                  |
-| GET /api/client/orders                      | `orders(params, signal)`; массив + X-Total-Count/X-Has-More                                        |
-| GET /api/client/orders/{id}                 | `order(UUID, signal)`; карточка, товары, суммы, доставка, history                                  |
-| GET /api/client/orders/{id}/tracking        | `tracking()`; available, number, nullable url                                                      |
-| GET /api/client/orders/{id}/requests        | `requests()`; по 20 в интерфейсе менеджера с кнопкой дозагрузки                                    |
-| POST /api/client/orders/{id}/requests       | `createRequest()` + `createRequestSender`; неизменяемое тело/UUID при сетевом повторе              |
-| POST /api/client/account-links              | `createLink()`; без тела                                                                           |
-| POST /api/client/account-links/accept       | `acceptLink(linkToken)` в API-слое для контракта; НЕ вызывается Telegram UI вместо второго клиента |
-| GET /api/client/account-links/{id}          | `link()`; ручное обновление заявки                                                                 |
-| POST /api/client/account-links/{id}/confirm | `confirmLink(id,candidateIdentityId)` после проверки кандидата                                     |
-| POST /api/client/account-links/{id}/cancel  | `cancelLink()`; только незавершённая заявка, не unlink                                             |
+HTTP: 15-секундный тайм-аут, AbortController, различимые ошибки сети/HTTP/конфигурации, отмена и защита от поздних ответов, 204, no-store. Автоматических повторов POST нет. При ручном повторе обращения сохраняются UUID и тело; изменение текста создаёт новый ключ, как требует контракт.
 
-Сверяйте поля с components.schemas; frontend не добавляет поля в команды. Категория исправления включается в message. Первый успешный POST requests 201 и повтор 200 обрабатываются одинаково. 409 не считается успехом.
-
-## Конфигурация
-
-- VITE_DATA_MODE=api или mock; production build mock запрещён, demo имеет отдельную команду и маркировку.
-- VITE_API_BASE_URL — актуальный HTTPS origin, без пути /api. HTTP ngrok из servers не используется.
-- VITE_NGROK_SKIP_WARNING=true — только при необходимости для соответствующего ngrok host. Заголовок включается лишь для распознанных ngrok доменов.
-- FRONTEND_ALLOWED_ORIGINS на вашем сервере должен содержать точный frontend origin (схема, домен, порт).
-- CORS allow headers: Authorization, Content-Type, Idempotency-Key; при ngrok также ngrok-skip-browser-warning.
-- CORS expose headers: X-Total-Count, X-Has-More. Разрешить GET, POST, OPTIONS. Не использовать no-cors.
-- accessToken только в памяти + expiresAt; никакого refresh-token flow. 401 очищает сессию и блокирует защищённые операции. initData/токен не сохраняются в storage, URL или логах.
-
-## Запуск через клиентского бота
-
-1. Разместите production dist на HTTPS-хостинге; проверьте сертификат и загрузку JS/CSS.
-2. Владелец бота настраивает Mini App / menu button с URL frontend через BotFather или setChatMenuButton (серверная операция).
-3. Backend использует токен именно клиентского бота для верификации initData и проверяет срок, подпись, audience/provider. Токен бота никогда не передаётся frontend.
-4. `/start`, webhook, сообщение с кнопкой web_app и отправка сообщений клиенту реализуются владельцем бота/бэкендом. Здесь они не развёрнуты.
-5. Для deep links согласовать формат start_param и отдельную операцию разрешения. Frontend не извлекает заказ из неподтверждённого формата.
-6. Протестировать iOS/Android/Desktop Telegram, системную клавиатуру, safe areas, BackButton и внешние ссылки.
-
-SDK-адаптер использует ready/expand, viewportChanged, visualViewport, проверку версии BackButton >=6.1 и safe-area events >=8.0. Подписки снимаются. BackButton сначала закрывает шторку; заполненная форма запрашивает подтверждение закрытия. MainButton не создаётся.
-
-## Требует согласования
-
-Полные enum statusCode/paymentStatus/account-link status, этапы и следующий ETA, реальный HTTPS API и тестовый бот; фото resolver; оплата; привязка заказа; ссылка; каталог; имя; настройки; менеджер и общий контакт. Подробности в API_GAPS.md. Порядок 8 этапов из PDF не выдаётся за контракт.
-
-## Совместная интеграционная приёмка
-
-- Войти из тестового клиентского бота; проверить audience, срок токена, 401, 403, logout 204 и отсутствие данных в storage/logs.
-- Создать тестовые active/completed/cancelled заказы, проверить массив, заголовки CORS, все фильтры, offset/limit, поиск <=100 символов и отдельные summary.
-- Открыть UUID напрямую; проверить nullable поля, числовые строки, currency, ISO UTC history и календарные даты без сдвига.
-- Проверить tracking: available=false; номер без URL; разрешённый URL.
-- Создать contact_manager / data_correction, отключить сеть после отправки, повторить с тем же ключом и телом; проверить 201→200, конфликт 409 и 429. Не ждать изменения заказа после обращения.
-- Создать link в Telegram; accept из MAX-клиента; проверить кандидата; confirm исходным аккаунтом. Отдельно проверить 410, cancel, создание нового кода и невозможность unlink через cancel.
-- Проверить функции без API: нет сетевого запроса и ложного успеха.
-
-Живой API, реальный Telegram и второй клиент MAX в текущей проверке не подтверждены. Подготовлены локальные сервисы, browser mock и тесты транспорта, не production-развёртывание.
+Конфигурация, CORS, токены и порядок совместной проверки — BACKEND_CONNECT.md. Проверки настоящего сервера не заменяются тестовым стендом.

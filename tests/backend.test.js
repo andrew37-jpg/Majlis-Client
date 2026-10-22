@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readInitData } from "../src/integrations/messenger.js";
-import { createHttp } from "../src/services/api/http.js";
-import { createApi } from "../src/services/api/client.js";
+import { readInitData } from "../app/integrations/messenger.js";
+import { createHttp } from "../app/services/api/http.js";
+import { createApi } from "../app/services/api/client.js";
 for (const provider of ["telegram", "max"]) {
   test(`${provider}: raw SDK data -> login -> bearer profile`, async () => {
     const raw = "user=%7B%22id%22%3A123%7D&hash=a%2Bb%3D";
@@ -22,7 +22,7 @@ for (const provider of ["telegram", "max"]) {
                   accessToken: "synthetic-token",
                   expiresAt: "2099-01-01T00:00:00Z",
                 }
-              : { user: { id: "123" } },
+              : { user: { id: "123" }, accounts: [] },
           ),
         );
       },

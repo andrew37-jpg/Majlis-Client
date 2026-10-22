@@ -1,15 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHttp, ApiError } from "../src/services/api/http.js";
-import { createApi, query, idPath } from "../src/services/api/client.js";
+import { createHttp, ApiError } from "../app/services/api/http.js";
+import { createApi, query, idPath } from "../app/services/api/client.js";
 import {
   adaptOrder,
   dateRange,
   calendarDate,
   money,
-} from "../src/services/adapters/order.js";
-import { createRequestSender } from "../src/services/requests.js";
-import { makeCalendar } from "../src/utils/calendar.js";
+} from "../app/services/adapters/order.js";
+import { createRequestSender } from "../app/services/requests.js";
+import { makeCalendar } from "../app/utils/calendar.js";
 const session = { accessToken: "test-only", expiresAt: "2099-01-01T00:00:00Z" };
 const id = "a1000000-0000-4000-8000-000000000001";
 test("authorization forwards original initData; token only goes in header; logout 204", async () => {
@@ -67,7 +67,7 @@ test("array and pagination headers, UUID and exact bodyless linking", async () =
     fetcher: async (url, opts) => {
       calls.push({ url, opts });
       return new Response(
-        JSON.stringify(url.includes("/orders?") ? [{ id }] : { id }),
+        JSON.stringify(url.includes("/orders?") ? [{ id }] : { id, status: "pending", expiresAt: "2099-01-01", request: {id, status: "pending", expiresAt: "2099-01-01"}, linkToken: "test-only" }),
         { headers: { "X-Total-Count": "45", "X-Has-More": "true" } },
       );
     },
@@ -254,7 +254,7 @@ test("every API service operation resolves to a method and path present in suppl
       )
         return new Response("[]");
       if (url.endsWith("/logout")) return new Response(null, { status: 204 });
-      return new Response("{}");
+      return new Response(JSON.stringify({id, user: {}, accounts: [], available: false, status: "pending", expiresAt: "2099-01-01", request: {id, status: "pending", expiresAt: "2099-01-01"}, linkToken: "test-only"}));
     },
   });
   const a = createApi(h);
@@ -300,7 +300,7 @@ test("every API service operation resolves to a method and path present in suppl
   );
 });
 test("demo order totals, counts and net paid are internally consistent", async () => {
-  const { fixtures } = await import("../src/services/mock/index.js");
+  const { fixtures } = await import("./fixtures/orders.js");
   for (const o of fixtures) {
     assert.equal(
       o.items.reduce((s, i) => s + Number(i.lineAmount), 0) +

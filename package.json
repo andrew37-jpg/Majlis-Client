@@ -1,25 +1,26 @@
 {
   "name": "majlis-client",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
-    "build": "vite build",
-    "build:demo": "vite build --mode demo",
-    "preview": "vite preview --host 127.0.0.1",
+    "dev": "node scripts/nuxt.mjs dev",
+    "dev:api": "node scripts/nuxt.mjs dev",
+    "build": "node scripts/nuxt.mjs build",
+    "build:api": "node scripts/nuxt.mjs build",
+    "generate": "node scripts/nuxt.mjs generate",
+    "preview": "node node_modules/nuxt/bin/nuxt.mjs preview --port 3000",
     "test": "node --test tests/*.test.js",
-    "dev:api": "vite --mode api --host 127.0.0.1",
-    "build:api": "vite build --mode api"
+    "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "pinia": "3.0.3",
-    "vue": "3.5.22",
-    "vue-router": "4.6.3"
+    "nuxt": "4.6.2",
+    "@pinia/nuxt": "1.0.3",
+    "pinia": "4.1.0",
+    "vue": "3.5.44"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "6.0.1",
-    "prettier": "3.6.2",
-    "vite": "7.1.12"
+    "node": "22.22.3",
+    "prettier": "3.6.2"
   }
 }
