@@ -14,6 +14,8 @@ const hasNav = computed(
 );
 let cleanup;
 function back() {
+  const event = new Event("majlis:checkout-back", { cancelable: true });
+  if (!window.dispatchEvent(event)) return;
   if (app.sheet) window.dispatchEvent(new Event("majlis:close-sheet"));
   else if (route.path !== "/") router.back();
 }

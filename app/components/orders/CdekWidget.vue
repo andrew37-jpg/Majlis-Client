@@ -2,6 +2,7 @@
 import { ref, onMounted, onScopeDispose, useId } from "vue";
 import { useRuntimeConfig } from "#imports";
 import { cdekWidgetOptions } from "~/services/delivery.js";
+import { loadYandexMaps } from "~/services/yandex-maps.js";
 const config = useRuntimeConfig().public;
 const props = defineProps({ disabled: Boolean });
 const emit = defineEmits(["choose"]);
@@ -36,7 +37,10 @@ async function start() {
         loading.value = false;
       },
     );
-    const { default: Widget } = await import("@cdek-it/widget");
+    const [{ default: Widget }] = await Promise.all([
+      import("@cdek-it/widget"),
+      loadYandexMaps(options.apiKey),
+    ]);
     if (disposed || current !== generation) return;
     timer = setTimeout(() => {
       if (disposed || current !== generation) return;

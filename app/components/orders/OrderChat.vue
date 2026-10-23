@@ -3,7 +3,10 @@ import { ref, computed, nextTick, onMounted, onScopeDispose } from "vue";
 import { useApp } from "~/stores/app.js";
 import { useService } from "~/composables/useService.js";
 import { createChatSender, mergeMessages } from "~/services/chat.js";
-const props = defineProps({ orderId: { type: String, required: true } });
+const props = defineProps({
+  emptyPrompt: Boolean,
+  orderId: { type: String, required: true },
+});
 const app = useApp(),
   { service } = useService();
 const rows = ref([]),
@@ -138,7 +141,11 @@ function visibilityChanged() {
   }
 }
 async function submit() {
-  if (sending.value || !canSend.value || !text.value.trim()) return;
+  if (sending.value || !canSend.value) return;
+  if (!text.value.trim()) {
+    if (props.emptyPrompt) app.notify("Выберите вопрос или напишите свой");
+    return;
+  }
   sending.value = true;
   error.value = "";
   const draft = text.value;
@@ -232,7 +239,9 @@ onScopeDispose(() => {
       </label>
       <button
         class="button primary"
-        :disabled="loading || sending || !canSend || !text.trim()"
+        :disabled="
+          loading || sending || !canSend || (!text.trim() && !emptyPrompt)
+        "
       >
         {{ sending ? "Отправляем…" : "Отправить в чат" }}
       </button>

@@ -1,11 +1,24 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, nextTick } from "vue";
 import Icon from "./Icon.vue";
-const props = defineProps({ title: String, dirty: Boolean, busy: Boolean });
+const props = defineProps({
+  title: String,
+  dirty: Boolean,
+  busy: Boolean,
+  swipe: Boolean,
+});
 const emit = defineEmits(["close"]);
 const panel = ref(null),
   confirm = ref(false);
-let previous, overflow;
+let previous, overflow, swipeStart;
+function touchStart(e) {
+  if (props.swipe) swipeStart = e.touches[0]?.clientY;
+}
+function touchEnd(e) {
+  const end = e.changedTouches[0]?.clientY;
+  if (swipeStart != null && end - swipeStart > 60) close();
+  swipeStart = null;
+}
 function close() {
   if (props.busy) return;
   if (props.dirty) confirm.value = true;
@@ -58,7 +71,11 @@ onBeforeUnmount(() => {
         aria-modal="true"
         aria-labelledby="sheet-title"
       >
-        <div class="handle" />
+        <div
+          class="handle"
+          @touchstart.passive="touchStart"
+          @touchend.passive="touchEnd"
+        />
         <button
           class="sheet-close icon-button"
           aria-label="Закрыть"

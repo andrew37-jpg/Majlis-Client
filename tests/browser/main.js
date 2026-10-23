@@ -26,6 +26,7 @@ if ((scenario.startsWith('payment') || scenario.startsWith('flow') || scenario.s
 if (scenario.startsWith('flow')) dto.requiresDeliverySelection=true;
 if (scenario.startsWith('cdek')) Object.assign(dto, {requiresDeliverySelection:false, delivery:{recipientName:'Тестовый получатель', method:'cdek_pickup', pickupCode:'MSK93', city:null,address:null,pickupName:null}});
 if (scenario === 'cdek-confirmed') Object.assign(dto,{statusCode:'awaiting_payment',clientConfirmedAt:'2026-10-23T08:00:00Z'});
+if(scenario==='cdek-paid') dto.payment={confirmedAt:'2026-10-23T08:00:00Z',amount:'1400',currency:'RUB',status:'paid'};
 const chatRows=[{id,orderId:id,sequence:'1',authorRole:'manager',authorName:'Тестовый менеджер',text:'Тестовое сообщение менеджера',createdAt:'2026-10-23T08:00:00Z',status:'sent'}];
 if(scenario==='chat-long') {
  chatRows.splice(0,chatRows.length,...Array.from({length:120},(_,i)=>({...chatRows[0],id:`a1000000-0000-4000-8000-${String(i+1).padStart(12,'0')}`,sequence:String(i+1),text:`Сообщение длинной переписки ${i+1}`})));
