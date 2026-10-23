@@ -1,4 +1,5 @@
 import { ApiError } from "./http.js";
+import { pickupCode } from "../delivery.js";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function idPath(id) {
   if (!uuid.test(id) || /^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(id))
@@ -56,6 +57,28 @@ export function createApi(http, provider = "telegram") {
       throw new ApiError(502, "Некорректное состояние связывания.");
     return v;
   };
+  const sequence = (value) => {
+    if (
+      !(
+        (typeof value === "string" && /^(?:0|[1-9]\d*)$/.test(value)) ||
+        (typeof value === "number" && Number.isSafeInteger(value) && value >= 0)
+      )
+    )
+      throw new ApiError(502, "Некорректный курсор чата.");
+    return String(value);
+  };
+  const message = (value, id) => {
+    entity(value);
+    sequence(value.sequence);
+    if (
+      value.orderId !== id ||
+      typeof value.text !== "string" ||
+      typeof value.authorRole !== "string" ||
+      typeof value.authorName !== "string"
+    )
+      throw new ApiError(502, "Некорректное сообщение чата.");
+    return value;
+  };
   const order = (id) => `/api/client/orders/${idPath(id)}`;
   const revisionBody = (revision) => {
     if (
@@ -95,6 +118,7 @@ export function createApi(http, provider = "telegram") {
           "Сервер вернул некорректную сессию. Проверьте accessToken и expiresAt.",
         );
       }
+      if (s.orderId != null) idPath(s.orderId);
       http.setSession(s);
       return s;
     },
@@ -148,6 +172,87 @@ export function createApi(http, provider = "telegram") {
         await post(order(id) + "/payment", revisionBody(revision), { signal }),
         id,
       ),
+    selectDelivery: async (id, body, signal) => {
+      revisionBody(body.revision);
+      if (!["cdek_pickup", "ivanovo_office"].includes(body.method))
+        throw new Error("Выберите способ получения.");
+      const payload = { ...revisionBody(body.revision), method: body.method };
+      if (body.method === "cdek_pickup")
+        payload.pickupCode = pickupCode(body.pickupCode);
+      return paymentOrder(
+        checked(
+          (
+            await http.request(order(id) + "/delivery", {
+              method: "PUT",
+              body: payload,
+              signal,
+            })
+          ).data,
+        ),
+        id,
+      );
+    },
+    pickupPoint: async (code, signal) => {
+      const normalized = pickupCode(code);
+      const point = await get(
+        "/api/shipping/cdek/pickup-points/" + encodeURIComponent(normalized),
+        signal,
+      );
+      if (
+        point.code !== normalized ||
+        typeof point.city !== "string" ||
+        typeof point.address !== "string" ||
+        typeof point.addressFull !== "string"
+      )
+        throw new ApiError(502, "Сервер вернул некорректный адрес ПВЗ.");
+      return point;
+    },
+    chatMessages: async (id, after = "0", signal) => {
+      const cursor = sequence(after);
+      const page = await get(
+        order(id) +
+          "/chat/messages?" +
+          new URLSearchParams({ after: cursor, limit: "50" }),
+        signal,
+      );
+      if (
+        !Array.isArray(page.items) ||
+        typeof page.hasMore !== "boolean" ||
+        typeof page.canSend !== "boolean"
+      )
+        throw new ApiError(502, "Некорректный ответ чата.");
+      sequence(page.nextAfter);
+      sequence(page.lastReadSequence);
+      sequence(page.unreadCount);
+      for (const m of page.items) message(m, id);
+      return page;
+    },
+    sendMessage: async (id, text, key, signal) => {
+      if (typeof text !== "string" || !text.trim())
+        throw new Error("Введите сообщение.");
+      return message(
+        await post(
+          order(id) + "/chat/messages",
+          { text: text.trim() },
+          { headers: { "Idempotency-Key": idPath(key) }, signal },
+        ),
+        id,
+      );
+    },
+    markChatRead: async (id, throughSequence, signal) => {
+      const result = checked(
+        (
+          await http.request(order(id) + "/chat/read", {
+            method: "PUT",
+            body: { throughSequence: sequence(throughSequence) },
+            signal,
+          })
+        ).data,
+      );
+      sequence(result.lastReadSequence);
+      sequence(result.unreadCount);
+      return result;
+    },
     tracking: async (id, signal) => {
       const v = await get(order(id) + "/tracking", signal);
       if (typeof v.available !== "boolean")

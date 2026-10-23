@@ -10,7 +10,7 @@ npm ci
 npm run dev
 ```
 
-http://localhost:3000. В WebStorm используйте **MAJLIS Nuxt**. Node 22.22.3 установлен локально в `node_modules/node/bin/node`; npm scripts используют его. При ошибке старого npm `edgesOut`: `npx npm@11 ci`.
+http://localhost:3001. В WebStorm используйте **MAJLIS Nuxt**. Node 22.22.3 установлен локально в `node_modules/node/bin/node`; npm scripts используют его. При ошибке старого npm `edgesOut`: `npx npm@11 ci`.
 
 Деморежима нет. Без API приложение показывает отсутствие конфигурации; без подписанного initData — просьбу открыть соответствующего бота. Ошибки не подменяются фикстурами.
 
@@ -24,7 +24,7 @@ npm run build
 npm run generate
 ```
 
-`build` создаёт `.output`: запуск `node .output/server/index.mjs` (PORT=3000). SSR выключен, Node отдаёт оболочку SPA.
+`build` создаёт `.output`: запуск `node .output/server/index.mjs` (PORT=3001). SSR выключен, Node отдаёт оболочку SPA.
 `generate` создаёт статические файлы `.output/public`. HTTPS-хостинг должен возвращать `index.html` для вложенных маршрутов (или использовать `200.html` по правилам хостинга).
 После изменения публичных настроек пересоберите статическое приложение. Мессенджер выбирается при сборке, загружается только его SDK.
 
@@ -46,3 +46,5 @@ npm run generate
 
 [Автодеплой из dev в общий стек majlis](docs/deployment.md).
 Production-образ запускает Node-сервер Nuxt. Адрес API задаётся в Portainer при запуске.
+
+Поддержка клиентов без заказов: NUXT_PUBLIC_SUPPORT_URL - официальный HTTPS-контакт менеджера. Если не задан, интерфейс объясняет вход по ссылке заказа без ложного перехода в общий чат.

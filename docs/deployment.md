@@ -84,3 +84,7 @@ curl --fail https://client.inside-test.ru/health/ready
 ```
 
 После деплоя откройте Mini App через тестового Telegram-бота и проверьте авторизацию и загрузку заказов.
+
+### Карта СДЭК
+
+Для карты задайте `CLIENT_YANDEX_MAPS_KEY` в окружении стека. Он передаётся как `NUXT_PUBLIC_YANDEX_MAPS_KEY` при запуске Nuxt. Это публичный ключ Яндекс.Карт («JavaScript API и HTTP Геокодер»); ограничьте HTTP Referrer доменами frontend. Секреты СДЭК остаются на API. См. [интеграцию СДЭК](cdek-integration.md).

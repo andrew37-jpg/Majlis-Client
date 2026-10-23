@@ -17,24 +17,51 @@ const scenario = new URL(location.href).searchParams.get('case') || 'data';
 const calls=ref(0);
 const id='a1000000-0000-4000-8000-000000000001';
 const dto={id,number:'TEST-ONLY',previewName:'Тестовый ответ API',statusName:'Статус из API',paymentStatus:'unknown-code',isCompleted:false,currency:'RUB',total:null,itemCount:1,quantityCount:1,expectedFrom:null,expectedTo:null,items:[{id,name:'Позиция тестового ответа',quantity:1,lineAmount:null}],history:[],delivery:null};
-if (scenario.startsWith('payment')) Object.assign(dto, {
+if ((scenario.startsWith('payment') || scenario.startsWith('flow') || scenario.startsWith('cdek'))) Object.assign(dto, {
  revision: '1', statusCode: 'awaiting_confirmation', clientConfirmedAt: null, payment: null,
  subtotal: '1200', total: '1400', deliveryAmount: '200', paid: '0', refunded: '0', netPaid: '0',
  delivery: { recipientName: 'Тестовый получатель', city: 'Тестовый город' },
  items: [{id, name: 'Тестовая позиция для проверки оплаты', quantity: 1, lineAmount: '1200'}]
 });
+if (scenario.startsWith('flow')) dto.requiresDeliverySelection=true;
+if (scenario.startsWith('cdek')) Object.assign(dto, {requiresDeliverySelection:false, delivery:{recipientName:'Тестовый получатель', method:'cdek_pickup', pickupCode:'MSK93', city:null,address:null,pickupName:null}});
+if (scenario === 'cdek-confirmed') Object.assign(dto,{statusCode:'awaiting_payment',clientConfirmedAt:'2026-10-23T08:00:00Z'});
+const chatRows=[{id,orderId:id,sequence:'1',authorRole:'manager',authorName:'Тестовый менеджер',text:'Тестовое сообщение менеджера',createdAt:'2026-10-23T08:00:00Z',status:'sent'}];
+if(scenario==='chat-long') {
+ chatRows.splice(0,chatRows.length,...Array.from({length:120},(_,i)=>({...chatRows[0],id:`a1000000-0000-4000-8000-${String(i+1).padStart(12,'0')}`,sequence:String(i+1),text:`Сообщение длинной переписки ${i+1}`})));
+}
+let readSequence='0';
 const json=(v,status=200,headers={})=>new Response(JSON.stringify(v),{status,headers});
 const fetcher=async(url,opts)=>{
   calls.value++;
   await new Promise((resolve,reject)=>{const t=setTimeout(resolve,100);opts.signal?.addEventListener('abort',()=>{clearTimeout(t);reject(new DOMException('Aborted','AbortError'));},{once:true});});
-  if(url.includes('/auth/client/'))return json({accessToken:'isolated-test',expiresAt:'2099-01-01'});
+  if(url.includes('/auth/client/'))return json({accessToken:'isolated-test',expiresAt:'2099-01-01',orderId:scenario.startsWith('flow-link')?id:null});
   if(url.endsWith('/profile'))return json({user:{id,displayName:null,providerUserId:null},accounts:[]});
   if(scenario==='network')throw new TypeError('test network');
   if(/^\d{3}$/.test(scenario))return json({},Number(scenario));
   if(url.endsWith('/logout'))return new Response(null,{status:204});
+  if(url.endsWith('/summary') && scenario==='profile-summary-error')return json({},503);
   if(url.endsWith('/summary'))return json({total:scenario==='empty'?0:1,active:scenario==='empty'?0:1,completed:0});
   if(url.endsWith('/accounts')||url.endsWith('/order-statuses'))return json([]);
   if(url.includes('/orders?'))return json(scenario==='empty'?[]:[dto],200,{'X-Total-Count':scenario==='empty'?'0':'1','X-Has-More':'false'});
+  if(url.includes('/shipping/cdek/pickup-points/')) {
+    if (scenario === 'cdek-404') return json({},404);
+    if (scenario === 'cdek-503') return json({},503);
+    return json({code:'MSK93',city:'Москва',address:'ул. Тестовая, 1',addressFull:'Москва, ул. Тестовая, 1',workTime:'10:00–20:00'});
+  }
+  if(url.endsWith('/delivery') && opts.method==='PUT') {
+    const body=JSON.parse(opts.body); dto.requiresDeliverySelection=false; dto.revision='2';
+    dto.delivery={recipientName:'Тестовый получатель',method:body.method,pickupCode:body.pickupCode||null,city:body.method==='ivanovo_office'?'Иваново':null,address:body.method==='ivanovo_office'?'Офис MAJLIS':null}; return json(dto);
+  }
+  if(url.includes('/chat/messages') && opts.method==='POST') {
+    const m={...chatRows[0],id:'b1000000-0000-4000-8000-000000000002',sequence:'2',authorRole:'client',authorName:'Тестовый клиент',text:JSON.parse(opts.body).text};chatRows.push(m);return json(m,201);
+  }
+  if(url.includes('/chat/messages?')) {
+    const after=new URL(url).searchParams.get('after');
+    const remaining=chatRows.filter(m=>BigInt(m.sequence)>BigInt(after)); const page=remaining.slice(0,50);
+    return json({items:page,nextAfter:page.at(-1)?.sequence||after,hasMore:remaining.length>page.length,unreadCount:readSequence==='0'?1:0,lastReadSequence:readSequence,canSend:scenario!=='flow-closed'});
+  }
+  if(url.endsWith('/chat/read')) {readSequence=JSON.parse(opts.body).throughSequence;return json({lastReadSequence:readSequence,unreadCount:0});}
   if(url.endsWith('/tracking'))return json({available:false,carrier:null,number:null,url:null});
   if(url.includes('/requests?'))return json([]);
   if(url.endsWith('/requests')&&opts.method==='POST')return json({id,orderId:id,status:'open',message:JSON.parse(opts.body).message},201);

@@ -1,4 +1,7 @@
 <script setup>
+import PickupPoint from "~/components/orders/PickupPoint.vue";
+import { canChangeDelivery } from "~/services/delivery.js";
+import DeliverySelector from "./DeliverySelector.vue";
 import { ref, computed, onMounted, onScopeDispose } from "vue";
 import { useService } from "~/composables/useService.js";
 import { useApp } from "~/stores/app.js";
@@ -40,6 +43,20 @@ async function perform(action) {
       error.value = e.message;
       // A timeout can happen after the server accepted confirmation. Read before retrying.
       mustRefresh.value = true;
+      if (e.status === 409) {
+        try {
+          const current = await service.order(props.orderId, controller.signal);
+          if (disposed) return;
+          order.value = adaptOrder(current);
+          checked.value = false;
+          mustRefresh.value = false;
+          emit("updated", current);
+          error.value =
+            "Заказ изменился. Данные обновлены — проверьте их перед повторным действием.";
+        } catch {
+          /* Explicit refresh remains available if reloading failed. */
+        }
+      }
     }
   } finally {
     if (!disposed) {
@@ -104,19 +121,34 @@ onScopeDispose(() =>
 <template>
   <section class="payment-panel" :aria-busy="busy">
     <template v-if="order">
-      <p>Проверьте получателя, город и состав заказа перед подтверждением.</p>
+      <DeliverySelector
+        v-if="canChangeDelivery(order)"
+        :order="order"
+        :disabled="busy || mustRefresh"
+        @save="
+          (body) =>
+            perform(() =>
+              service.selectDelivery(props.orderId, body, controller.signal),
+            )
+        "
+      />
+      <p>
+        Проверьте получателя, место получения и состав заказа перед
+        подтверждением.
+      </p>
       <div class="card">
         <p>
           <small>Получатель</small><br /><strong>{{
             order.delivery?.recipientName || "Не указан"
           }}</strong>
         </p>
-        <p>
+        <p v-if="!order.delivery?.pickupCode">
           <small>Город</small><br /><strong>{{
             order.delivery?.city || "Не указан"
           }}</strong>
         </p>
         <p v-if="order.delivery?.address">{{ order.delivery.address }}</p>
+        <PickupPoint :order="order" />
         <div v-for="item in order.items" :key="item.id" class="row">
           <span class="row-content"
             ><strong>{{ item.name }}</strong
@@ -151,7 +183,7 @@ onScopeDispose(() =>
             v-model="checked"
             type="checkbox"
             :disabled="busy || mustRefresh"
-          />Получатель, город и товары указаны верно</label
+          />Получатель, место получения и товары указаны верно</label
         >
         <button
           class="button primary"
@@ -181,6 +213,9 @@ onScopeDispose(() =>
           </button>
         </template>
       </template>
+      <p v-else-if="order.requiresDeliverySelection">
+        Сначала сохраните способ получения заказа.
+      </p>
       <p v-else>Оплата для текущего состояния заказа недоступна.</p>
       <p v-if="state.canPrepare" class="muted">
         После оплаты вернитесь сюда и проверьте статус. Открытие ссылки не

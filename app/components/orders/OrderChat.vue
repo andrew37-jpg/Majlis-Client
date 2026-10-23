@@ -1,0 +1,277 @@
+<script setup>
+import { ref, computed, nextTick, onMounted, onScopeDispose } from "vue";
+import { useApp } from "~/stores/app.js";
+import { useService } from "~/composables/useService.js";
+import { createChatSender, mergeMessages } from "~/services/chat.js";
+const props = defineProps({ orderId: { type: String, required: true } });
+const app = useApp(),
+  { service } = useService();
+const rows = ref([]),
+  text = computed({
+    get: () => app.chatDrafts[props.orderId] || "",
+    set: (value) => {
+      app.chatDrafts[props.orderId] = value;
+    },
+  }),
+  hasMore = ref(false),
+  refreshing = ref(false),
+  error = ref(""),
+  readError = ref(""),
+  loading = ref(true),
+  sending = ref(false),
+  canSend = ref(false),
+  unread = ref("0"),
+  feed = ref(null);
+if (!app.chatStates[props.orderId]) app.chatStates[props.orderId] = {};
+const sendState = app.chatStates[props.orderId];
+const send = createChatSender(
+  service.sendMessage,
+  () => crypto.randomUUID(),
+  sendState,
+);
+const controller = new AbortController();
+let alive = true,
+  fetching = false,
+  timer,
+  observer,
+  cursor = "0",
+  readSequence = "0",
+  seenSequence = "0",
+  marking = false;
+const visible = () =>
+  document.visibilityState === "visible" && !app.sheet && app.authorized;
+async function markRead() {
+  if (marking || !visible() || BigInt(seenSequence) <= BigInt(readSequence))
+    return;
+  marking = true;
+  const target = seenSequence;
+  try {
+    const result = await service.markChatRead(
+      props.orderId,
+      target,
+      controller.signal,
+    );
+    if (alive) {
+      readSequence = String(result.lastReadSequence);
+      unread.value = String(result.unreadCount);
+      readError.value = "";
+    }
+  } catch (e) {
+    if (alive && e.name !== "AbortError")
+      readError.value = "Не удалось отметить сообщения прочитанными.";
+  } finally {
+    marking = false;
+  }
+}
+async function observeRows() {
+  await nextTick();
+  if (!alive || !feed.value) return;
+  observer?.disconnect();
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (!visible()) return;
+      for (const entry of entries)
+        if (entry.isIntersecting && entry.intersectionRatio >= 1) {
+          const value = entry.target.dataset.sequence;
+          if (BigInt(value) > BigInt(seenSequence)) seenSequence = value;
+        }
+      markRead();
+    },
+    { threshold: 1 },
+  );
+  feed.value
+    .querySelectorAll("[data-sequence]")
+    .forEach((el) => observer.observe(el));
+}
+async function refresh(advance = false) {
+  if (fetching || !alive || (hasMore.value && advance !== true)) return;
+  clearTimeout(timer);
+  fetching = true;
+  refreshing.value = true;
+  error.value = "";
+  try {
+    {
+      const page = await service.chatMessages(
+        props.orderId,
+        cursor,
+        controller.signal,
+      );
+      if (!alive) return;
+      const next = String(page.nextAfter);
+      if (page.hasMore && BigInt(next) <= BigInt(cursor))
+        throw new Error("Сервер не продвинул курсор чата. Повторите загрузку.");
+      rows.value = mergeMessages(rows.value, page.items);
+      cursor = next;
+      canSend.value = page.canSend;
+      unread.value = String(page.unreadCount);
+      if (BigInt(page.lastReadSequence) > BigInt(readSequence))
+        readSequence = String(page.lastReadSequence);
+      hasMore.value = page.hasMore;
+    }
+    await observeRows();
+  } catch (e) {
+    if (alive && e.name !== "AbortError") error.value = e.message;
+  } finally {
+    fetching = false;
+    refreshing.value = false;
+    if (alive) {
+      loading.value = false;
+      timer = setTimeout(() => {
+        if (visible()) refresh();
+        else schedule();
+      }, 4000);
+    }
+  }
+}
+function schedule() {
+  clearTimeout(timer);
+  if (alive)
+    timer = setTimeout(() => {
+      if (visible()) refresh();
+      else schedule();
+    }, 4000);
+}
+function visibilityChanged() {
+  if (visible()) {
+    observeRows();
+    refresh();
+  }
+}
+async function submit() {
+  if (sending.value || !canSend.value || !text.value.trim()) return;
+  sending.value = true;
+  error.value = "";
+  const draft = text.value;
+  try {
+    const result = await send(props.orderId, draft, controller.signal);
+    // Clear the shared draft after success even if navigation disposed this instance.
+    if (app.chatStates[props.orderId] === sendState && text.value === draft)
+      text.value = "";
+    if (!alive) return;
+    rows.value = mergeMessages(rows.value, [result]);
+    await refresh();
+  } catch (e) {
+    if (alive && e.name !== "AbortError") error.value = e.message;
+  } finally {
+    if (alive) sending.value = false;
+  }
+}
+onMounted(() => {
+  refresh();
+  document.addEventListener("visibilitychange", visibilityChanged);
+});
+onScopeDispose(() => {
+  alive = false;
+  clearTimeout(timer);
+  controller.abort();
+  observer?.disconnect();
+  document.removeEventListener("visibilitychange", visibilityChanged);
+});
+</script>
+<template>
+  <section class="card order-chat" aria-label="Чат заказа">
+    <h3>
+      Чат заказа
+      <small v-if="unread !== '0'">Непрочитанных: {{ unread }}</small>
+    </h3>
+    <p v-if="loading" role="status">Загружаем сообщения…</p>
+    <div
+      ref="feed"
+      class="chat-feed"
+      role="log"
+      aria-live="polite"
+      aria-label="Сообщения заказа"
+    >
+      <article
+        v-for="m in rows"
+        :key="m.id"
+        class="chat-message"
+        :class="{ 'from-client': m.authorRole === 'client' }"
+      >
+        <strong>{{ m.authorName }}</strong>
+        <p>{{ m.text }}</p>
+        <small
+          >{{ new Date(m.createdAt).toLocaleString("ru-RU") }} ·
+          {{ m.status === "sent" ? "Сохранено в чате" : m.status }}</small
+        >
+        <span
+          :data-sequence="String(m.sequence)"
+          class="read-marker"
+          aria-hidden="true"
+        />
+      </article>
+    </div>
+    <p v-if="!loading && !error && !rows.length" class="muted">
+      Сообщений пока нет.
+    </p>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="readError" class="error" role="alert">{{ readError }}</p>
+    <p v-if="hasMore" class="muted">
+      Показана часть переписки с начала. Загрузите следующие сообщения, чтобы
+      дойти до новых.
+    </p>
+    <button
+      v-if="hasMore"
+      class="button"
+      :disabled="refreshing"
+      @click="refresh(true)"
+    >
+      {{ refreshing ? "Загружаем…" : "Загрузить следующие 50 сообщений" }}
+    </button>
+    <button v-else class="button" :disabled="refreshing" @click="refresh()">
+      Обновить чат
+    </button>
+    <form @submit.prevent="submit">
+      <label class="field"
+        >Сообщение менеджеру<textarea
+          v-model="text"
+          rows="3"
+          :disabled="loading || sending || !canSend"
+          placeholder="Напишите сообщение"
+        />
+      </label>
+      <button
+        class="button primary"
+        :disabled="loading || sending || !canSend || !text.trim()"
+      >
+        {{ sending ? "Отправляем…" : "Отправить в чат" }}
+      </button>
+    </form>
+    <p v-if="!loading && !canSend" class="muted">
+      Отправка сообщений для этого заказа недоступна.
+    </p>
+    <p class="muted">
+      Сообщения сохраняются в приложении. Доставка в Telegram/MAX и вложения не
+      поддерживаются.
+    </p>
+  </section>
+</template>
+<style scoped>
+.read-marker {
+  display: block;
+  height: 1px;
+}
+.order-chat {
+  min-width: 0;
+  margin-block: 20px;
+  overflow-wrap: anywhere;
+}
+.chat-feed {
+  max-height: 360px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.chat-message {
+  padding: 12px;
+  margin-block: 8px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.chat-message p {
+  white-space: pre-wrap;
+  margin-block: 8px;
+}
+.from-client {
+  background: rgba(30, 59, 255, 0.22);
+}
+</style>

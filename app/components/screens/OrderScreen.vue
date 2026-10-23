@@ -1,4 +1,8 @@
 <script setup>
+import PickupPoint from "~/components/orders/PickupPoint.vue";
+import { canChangeDelivery } from "~/services/delivery.js";
+import OrderChat from "~/components/orders/OrderChat.vue";
+import DeliverySelector from "~/components/orders/DeliverySelector.vue";
 import ProductThumb from "~/components/orders/ProductThumb.vue";
 import { ref, watch } from "vue";
 import { useRoute, useRouter } from "#imports";
@@ -15,7 +19,9 @@ const route = useRoute(),
   router = useRouter(),
   app = useApp(),
   history = ref(route.query.history === "1"),
-  items = ref(false);
+  items = ref(false),
+  deliveryBusy = ref(false),
+  deliveryError = ref("");
 const {
   data: order,
   error,
@@ -33,6 +39,23 @@ watch(
   },
   { immediate: true },
 );
+async function saveDelivery(body) {
+  if (deliveryBusy.value) return;
+  deliveryBusy.value = true;
+  deliveryError.value = "";
+  const id = route.params.id;
+  try {
+    const result = await service.selectDelivery(id, body);
+    if (route.params.id === id) order.value = adaptOrder(result);
+  } catch (e) {
+    if (route.params.id === id) {
+      deliveryError.value = e.message;
+      await load();
+    }
+  } finally {
+    deliveryBusy.value = false;
+  }
+}
 function open(type) {
   app.open(type, {
     order: order.value,
@@ -64,6 +87,16 @@ function manager() {
           {{ order.number || "Заказ" }}<Icon name="copy" /></button
         ><small>от {{ eventDate(order.createdAt) }}</small>
       </div>
+      <DeliverySelector
+        v-if="canChangeDelivery(order)"
+        :order="order"
+        :disabled="deliveryBusy"
+        @save="saveDelivery"
+      />
+      <p v-if="deliveryError" class="error" role="alert">
+        {{ deliveryError }} Проверьте обновлённый заказ.
+      </p>
+      <PickupPoint :order="order" />
       <OrderHero
         :order="order"
         detail
@@ -154,7 +187,10 @@ function manager() {
             ><strong>Доставка</strong
             ><small>{{
               order.delivery
-                ? [order.delivery.pickupName, order.delivery.recipientName]
+                ? [
+                    order.delivery.pickupName || order.delivery.pickupCode,
+                    order.delivery.recipientName,
+                  ]
                     .filter(Boolean)
                     .join(" · ")
                 : "Данные уточняются"
@@ -162,6 +198,7 @@ function manager() {
           ><Icon name="arrow" />
         </button>
       </div>
+      <OrderChat :key="order.id" :order-id="order.id" />
       <button class="button" @click="manager">
         <Icon name="chat" />Связаться с менеджером</button
       ><button class="text-button correction" @click="open('correction')">

@@ -5,9 +5,11 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   modules: ["@pinia/nuxt"],
   css: ["~/styles/tokens.css", "~/styles/app.css"],
-  devServer: { host: "localhost", port: 3000 },
+  devServer: { host: "localhost", port: 3001 },
   runtimeConfig: {
     public: {
+      yandexMapsKey: process.env.NUXT_PUBLIC_YANDEX_MAPS_KEY || "",
+      supportUrl: process.env.NUXT_PUBLIC_SUPPORT_URL || "",
       messenger: process.env.NUXT_PUBLIC_MESSENGER || "telegram",
       apiBaseUrl: process.env.NUXT_PUBLIC_API_BASE_URL || "",
       ngrokSkipWarning: process.env.NUXT_PUBLIC_NGROK_SKIP_WARNING === "true",

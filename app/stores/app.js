@@ -1,13 +1,17 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { useService } from "../composables/useService.js";
+import { useRouter } from "#imports";
 import { readInitData, provider } from "../integrations/messenger.js";
 export const useApp = defineStore("app", () => {
   const { service, configError } = useService();
+  const router = useRouter();
   const authorized = ref(false),
     authError = ref(""),
     authLoading = ref(false),
     authStatus = ref(null),
+    chatDrafts = ref({}),
+    chatStates = ref({}),
     profile = ref(null),
     sheet = ref(null),
     notice = ref(""),
@@ -22,6 +26,8 @@ export const useApp = defineStore("app", () => {
   function clearSession() {
     ++generation;
     service.clearSession();
+    chatDrafts.value = {};
+    chatStates.value = {};
     authorized.value = false;
     profile.value = selection.value = sheet.value = null;
     scope.value = "all";
@@ -42,11 +48,13 @@ export const useApp = defineStore("app", () => {
         throw new Error(configError);
       }
       const raw = readInitData(provider);
-      await service.login(raw);
+      const session = await service.login(raw);
       if (current !== generation) return;
       const result = await service.profile();
       if (current !== generation) return;
       profile.value = result;
+      if (session.orderId) await router.replace("/orders/" + session.orderId);
+      if (current !== generation) return;
       authorized.value = true;
     } catch (e) {
       if (current === generation) {
@@ -93,6 +101,8 @@ export const useApp = defineStore("app", () => {
     }
   }
   return {
+    chatDrafts,
+    chatStates,
     authorized,
     authError,
     authLoading,

@@ -1,4 +1,6 @@
 <script setup>
+import SupportContact from "~/components/ui/SupportContact.vue";
+import OrderChat from "~/components/orders/OrderChat.vue";
 import { ref, watch, onScopeDispose } from "vue";
 import { useApp } from "~/stores/app.js";
 import { useService } from "~/composables/useService.js";
@@ -77,14 +79,24 @@ async function submit() {
     <h1>Менеджер</h1>
     <p>Обращения по вашему заказу</p>
   </section>
-  <button class="card row full manager-order-picker" :disabled="busy" @click="app.open('choose')">
-    <span class="thumb" aria-hidden="true"><Icon name="box" /></span><span class="row-content"
+  <button
+    class="card row full manager-order-picker"
+    :disabled="busy"
+    @click="app.open('choose')"
+  >
+    <span class="thumb" aria-hidden="true"><Icon name="box" /></span
+    ><span class="row-content"
       ><small>Вопрос по заказу</small
       ><strong>{{
         app.selection?.previewName || app.selection?.number || "Выберите заказ"
       }}</strong></span
     >
   </button>
+  <OrderChat
+    v-if="app.selection"
+    :key="app.selection.id"
+    :order-id="app.selection.id"
+  />
   <div class="section-label">Быстрый вопрос</div>
   <div class="chips manager-questions">
     <button
@@ -148,8 +160,5 @@ async function submit() {
       Ещё обращения
     </button></ResourceState
   >
-  <button class="button" disabled>Общий вопрос менеджеру</button>
-  <p class="muted">
-    Общий чат пока не подключён. Доступно обращение по выбранному заказу.
-  </p>
+  <SupportContact />
 </template>
