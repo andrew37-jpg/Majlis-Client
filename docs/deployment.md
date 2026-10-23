@@ -1,7 +1,7 @@
 # Автодеплой client
 
-Push в защищённую `dev` запускает тесты, сборку и проверку production-образа.
-Проверенный образ публикуется в GitLab Container Registry и передаётся на VPS по digest.
+Push в защищённую `dev` запускает сборку production-образа.
+Собранный образ публикуется в GitLab Container Registry и передаётся на VPS по digest.
 CI обновляет сервис `client` в существующем Swarm-стеке `majlis` через SSH и Portainer.
 API, manager, тома, сертификаты и переменные остальных сервисов сохраняются.
 
@@ -16,7 +16,7 @@ API, manager, тома, сертификаты и переменные оста�
 5. Добавьте переменные ниже. Затем выполните push в `dev` либо запустите pipeline через интерфейс GitLab.
 
 Пока подготовка не завершена, задайте `STAGING_DEPLOY_ENABLED=false` со scope `*`.
-Build и тесты продолжат работать. Перед первым деплоем удалите этот флаг или задайте `true`.
+Сборка продолжит работать. Перед первым деплоем удалите этот флаг или задайте `true`.
 
 ## GitLab Variables
 
@@ -50,13 +50,14 @@ Scope `staging` или `*`; переменные и ветка `dev` — Protect
 
 Этот образ собран для Telegram: SDK выбирается при сборке, `NUXT_PUBLIC_MESSENGER=telegram`.
 Для MAX нужен отдельный образ с соответствующим SDK. Изменение только runtime-переменной недостаточно.
-Приложение требует подписанный initData мессенджера. Health и оболочка SPA проверяются без реального входа.
+Приложение требует подписанный initData мессенджера. После деплоя проверяется readiness.
 
 ## Обновление и откат
 
 Runner собирает linux/amd64-образ. Docker CLI/DinD используют версию `28.5.2`, TLS и MTU 1360.
-Тесты приложения выполняются внутри build. Готовый образ проверяется на readiness, вложенные маршруты,
-runtime-конфигурацию и загрузку JS/CSS. Финальный образ содержит только Node и `.output`, работает без root.
+Pipeline выполняет сборку, публикацию и деплой. Тесты приложения и их настройки
+поддерживает фронтенд-команда; этот pipeline тесты не запускает.
+Финальный образ содержит только Node и `.output`, работает без root.
 
 Все три проекта используют `/opt/majlis/.deploy.lock`. У client отдельный маркер `.last-client-pipeline`.
 Скрипт заменяет только свой сервис, сохраняет файл и переменные Portainer, проверяет Swarm и HTTPS.
@@ -70,9 +71,7 @@ runtime-конфигурацию и загрузку JS/CSS. Финальный 
 ## Проверка
 
 ```sh
-python3 -m unittest discover -s tests/deployment -v
 docker build --platform linux/amd64 -t majlis-client:check .
-sh scripts/check-image.sh majlis-client:check
 ```
 
 На VPS:

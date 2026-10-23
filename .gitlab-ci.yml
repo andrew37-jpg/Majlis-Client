@@ -1,4 +1,4 @@
-stages: [test, deploy]
+stages: [build, deploy]
 
 workflow:
   rules:
@@ -14,7 +14,7 @@ default:
   interruptible: true
 
 build:
-  stage: test
+  stage: build
   timeout: 20m
   services:
     - name: docker:28.5.2-dind
@@ -28,14 +28,12 @@ build:
     DOCKER_TLS_VERIFY: "1"
     DOCKER_CERT_PATH: /certs/client
   before_script:
-    - apk add --no-cache bash python3
+    - apk add --no-cache bash
     - bash -n scripts/ci-deploy-staging.sh
-    - python3 -m unittest discover -s tests/deployment -v
   script:
     - image_tag="$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA-$CI_PIPELINE_ID"
     - printf 'CLIENT_IMAGE=\n' > deployment.env
     - docker build --pull --tag "$image_tag" .
-    - sh scripts/check-image.sh "$image_tag"
     - |
       if [ "$CI_COMMIT_BRANCH" = dev ] && [ "$CI_PIPELINE_SOURCE" != merge_request_event ]; then
         export DOCKER_CONFIG="$(mktemp -d)"

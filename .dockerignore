@@ -14,3 +14,4 @@ verification
 **/*.pyc
 deployment.env
 .junie
+tests

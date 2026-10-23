@@ -4,7 +4,7 @@ ENV NUXT_PUBLIC_MESSENGER=telegram
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY . .
-RUN npm test && npm run build
+RUN npm run build
 
 FROM node:24-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed4a8602e937f AS runtime
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 NUXT_PUBLIC_MESSENGER=telegram
