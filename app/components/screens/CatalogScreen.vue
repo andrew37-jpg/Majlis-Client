@@ -1,13 +1,10 @@
 <script setup>
-import { useRouter } from "#imports";
-const router = useRouter();
+import SupportContact from "~/components/ui/SupportContact.vue";
 </script>
 <template>
   <h1 class="page-title">Каталог</h1>
   <div class="card state">
-    <p>Каталог пока недоступен. Сервис каталога ещё не подключён.</p>
+    <p>Каталог готовится. Подбор товаров через приложение пока недоступен.</p>
   </div>
-  <button class="button primary" @click="router.push('/manager')">
-    Связаться с менеджером
-  </button>
+  <SupportContact />
 </template>

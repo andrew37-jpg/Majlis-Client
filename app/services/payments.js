@@ -29,6 +29,7 @@ export function paymentState(order, now = Date.now()) {
     creating,
     checkoutUrl,
     canConfirm:
+      order?.requiresDeliverySelection !== true &&
       order?.statusCode === "awaiting_confirmation" &&
       !order?.clientConfirmedAt &&
       !review &&

@@ -1,4 +1,5 @@
 <script setup>
+import PickupPoint from "../orders/PickupPoint.vue";
 import PaymentPanel from "../orders/PaymentPanel.vue";
 import ProductThumb from "../orders/ProductThumb.vue";
 import { ref, computed, watch, onScopeDispose } from "vue";
@@ -239,7 +240,8 @@ function cancelLink() {
     v-if="s"
     :key="s.type"
     :title="title"
-    :dirty="dirty || busy"
+    :dirty="dirty"
+    :busy="busy"
     @close="close"
     ><p
       v-if="
@@ -305,9 +307,13 @@ function cancelLink() {
             ['Город', 'city'],
             ['Адрес', 'address'],
             ['Пункт выдачи', 'pickupName'],
-            ['Код получения', 'pickupCode'],
+            ['Код ПВЗ', 'pickupCode'],
             ['Способ', 'deliveryType'],
-          ]"
+          ].filter(
+            ([, key]) =>
+              !order.delivery.pickupCode ||
+              !['city', 'address', 'pickupName', 'pickupCode'].includes(key),
+          )"
           :key="key"
           class="row"
         >
@@ -316,6 +322,7 @@ function cancelLink() {
         </div>
       </div>
       <p v-else>Данные доставки пока не указаны.</p>
+      <PickupPoint :order="order" />
       <button class="button" @click="app.open('tracking', { order })">
         Отслеживание</button
       ><button

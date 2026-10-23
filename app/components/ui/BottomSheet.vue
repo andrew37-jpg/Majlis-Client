@@ -1,12 +1,13 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, nextTick } from "vue";
 import Icon from "./Icon.vue";
-const props = defineProps({ title: String, dirty: Boolean });
+const props = defineProps({ title: String, dirty: Boolean, busy: Boolean });
 const emit = defineEmits(["close"]);
 const panel = ref(null),
   confirm = ref(false);
 let previous, overflow;
 function close() {
+  if (props.busy) return;
   if (props.dirty) confirm.value = true;
   else emit("close");
 }
@@ -61,6 +62,7 @@ onBeforeUnmount(() => {
         <button
           class="sheet-close icon-button"
           aria-label="Закрыть"
+          :disabled="busy"
           @click="close"
         >
           <Icon name="close" />

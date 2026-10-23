@@ -1,4 +1,5 @@
 <script setup>
+import SupportContact from "~/components/ui/SupportContact.vue";
 import { watch, computed } from "vue";
 import { useRouter } from "#imports";
 import { useApp } from "~/stores/app.js";
@@ -93,11 +94,8 @@ function sheet(type) {
         Сервер не вернул активных заказов. Все доступные заказы можно посмотреть
         в списке.
       </p>
-      <button class="button primary" @click="router.push('/manager')">
-        <Icon name="chat" />Написать менеджеру</button
-      ><button class="button" @click="router.push('/orders')">
-        Все заказы
-      </button>
+      <SupportContact />
+      <button class="button" @click="router.push('/orders')">Все заказы</button>
     </section></ResourceState
   >
 </template>

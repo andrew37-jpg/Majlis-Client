@@ -4,18 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node scripts/nuxt.mjs dev",
-    "dev:api": "node scripts/nuxt.mjs dev",
+    "dev": "node scripts/nuxt.mjs dev --port 3001",
+    "dev:api": "node scripts/nuxt.mjs dev --port 3001",
     "build": "node scripts/nuxt.mjs build",
     "build:api": "node scripts/nuxt.mjs build",
     "generate": "node scripts/nuxt.mjs generate",
-    "preview": "node node_modules/nuxt/bin/nuxt.mjs preview --port 3000",
+    "preview": "node node_modules/nuxt/bin/nuxt.mjs preview --port 3001",
     "test": "node --test tests/*.test.js",
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "nuxt": "4.6.2",
+    "@cdek-it/widget": "4.1.0",
     "@pinia/nuxt": "1.0.3",
+    "nuxt": "4.6.2",
     "pinia": "4.1.0",
     "vue": "3.5.44"
   },

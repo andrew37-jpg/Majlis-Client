@@ -2,12 +2,12 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Majlis Client API",
-    "description": "API клиентского приложения в Telegram и MAX. Оба мессенджера используют одни методы.\nНиже описаны запросы, параметры, тела ответов и коды ошибок.\nВ разделе каждого метода доступны примеры кода и отправка запроса к текущему серверу.\n\n## Начало работы\n\n1. Получите исходную строку `initData` из SDK клиентского Telegram-бота или MAX.\n2. Выполните `POST /api/auth/client/telegram` или `POST /api/auth/client/max`:\n\n```json\n{ \"initData\": \"исходная подписанная строка SDK\" }\n```\n\n3. Сохраните `accessToken` из ответа в памяти приложения.\n4. Введите его в поле Bearer авторизации этой страницы. В приложении передавайте\n   заголовок `Authorization: Bearer <accessToken>`.\n\nСессия по умолчанию действует 8 часов. При `401` откройте Mini App заново и повторите вход\nсо свежими данными. При `503` проверьте токен бота на сервере.\nНастоящие токены и `initData` не передавайте в URL и не сохраняйте в журнале браузера.\n\n## Заказы и доступ\n\nДля главного экрана используйте `GET /api/client/orders/summary` и\n`GET /api/client/orders?scope=active&limit=20&offset=0`.\n`scope=completed` включает завершённые и отменённые заказы.\n`status` фильтрует по коду из `/api/client/order-statuses`, `q` ищет часть номера или названия товара.\nСписок — JSON-массив. Число результатов и наличие следующей страницы передаются\nв заголовках `X-Total-Count` и `X-Has-More`.\n\nВ пути карточки передавайте UUID `id`, а не номер вида `MJL-000123`.\nКлиент видит только опубликованные собственные и подтверждённо связанные заказы.\nЧужой, неопубликованный и несуществующий заказ возвращают `404`.\nВнутренние заметки и служебный аудит скрыты.\n\nСуммы передаются в валюте `currency`. Даты событий — ISO 8601 UTC, сроки — `YYYY-MM-DD`.\n`itemCount` — число позиций, `quantityCount` — количество единиц товара.\n`photoKey` — ключ файла; выдача фотографий пока не реализована.\nСтатус оплаты не зависит от этапа заказа. Отслеживание доступно при `available=true`;\nссылка может отсутствовать даже при наличии номера.\n\n## Обращения к менеджеру\n\n`POST /api/client/orders/{id}/requests` требует заголовок `Idempotency-Key` с новым UUID:\n\n```json\n{ \"type\": \"data_correction\", \"message\": \"Исправьте номер дома в адресе\" }\n```\n\nТип `contact_manager` означает просьбу связаться с клиентом; сообщение можно пропустить.\nДля `data_correction` нужен непустой текст. Максимум — 2000 символов.\nОбращение не изменяет заказ. Оно сохраняется для обработки менеджером;\nавтоматическая отправка в бот пока не подключена.\nПри сетевом повторе сохраняйте UUID и тело: первый запрос возвращает `201`, повтор — `200`,\nизменённое тело с тем же UUID — `409`. Лимит — 10 запросов в минуту на внешний аккаунт.\n\n## Связывание Telegram и MAX\n\nСоздайте код через `POST /api/client/account-links`. В другом мессенджере вызовите\n`/accept` с `linkToken`. В первом подтвердите `/confirm` с `candidateIdentityId`.\nКод действует 10 минут. Только после финального подтверждения оба аккаунта видят общие заказы.\nСовпадение имён, телефонов или числовых ID не связывает аккаунты автоматически.\n\n## Подключение браузера\n\nНа сервере задайте `FRONTEND_ALLOWED_ORIGINS` в `.env`: адреса frontend через запятую,\nнапример `http://localhost:5173,https://frontend.example.com`. Пути и `*` запрещены.\nПри работе через ngrok можно добавить заголовок `ngrok-skip-browser-warning: 1`.\nВсе ответы `/api` имеют `Cache-Control: no-store`.\n\nОшибки: `400` — неверные поля; `401` — нужна авторизация; `403` — неверный кабинет;\n`404` — объект недоступен; `409` — конфликт; `410` — код связывания истёк;\n`429` — превышен лимит; `503` при входе — не настроен бот.",
+    "description": "API клиентского приложения в Telegram и MAX. Оба мессенджера используют одни методы.\nНиже описаны запросы, параметры, тела ответов и коды ошибок.\nВ разделе каждого метода доступны примеры кода и отправка запроса к текущему серверу.\n\n## Начало работы\n\n1. Получите исходную строку `initData` из SDK клиентского Telegram-бота или MAX.\n2. Выполните `POST /api/auth/client/telegram` или `POST /api/auth/client/max`:\n\n```json\n{ \"initData\": \"исходная подписанная строка SDK\" }\n```\n\n3. Сохраните `accessToken` из ответа в памяти приложения.\n4. Введите его в поле Bearer авторизации этой страницы. В приложении передавайте\n   заголовок `Authorization: Bearer <accessToken>`.\n\nСессия по умолчанию действует 8 часов. При `401` откройте Mini App заново и повторите вход\nсо свежими данными. При `503` проверьте токен бота на сервере.\nНастоящие токены и `initData` не передавайте в URL и не сохраняйте в журнале браузера.\n\n## Заказы и доступ\n\nДля главного экрана используйте `GET /api/client/orders/summary` и\n`GET /api/client/orders?scope=active&limit=20&offset=0`.\n`scope=completed` включает завершённые и отменённые заказы.\n`status` фильтрует по коду из `/api/client/order-statuses`, `q` ищет часть номера или названия товара.\nСписок — JSON-массив. Число результатов и наличие следующей страницы передаются\nв заголовках `X-Total-Count` и `X-Has-More`.\n\nВ пути карточки передавайте UUID `id`, а не номер вида `MJL-000123`.\nКлиент видит только опубликованные собственные и подтверждённо связанные заказы.\nЧужой, неопубликованный и несуществующий заказ возвращают `404`.\nВнутренние заметки и служебный аудит скрыты.\nПри входе по персональной ссылке передавайте исходную initData с подписанным start_param=order_…\nв обычный `POST /api/auth/client/telegram`. Дополнительные поля тела не нужны.\nСервер регистрирует пользователя при необходимости, привязывает заказ и возвращает orderId вместе с сессией.\nПо orderId загрузите карточку. Без start_param остаётся обычный вход и список заказов.\nПовторная ссылка открывает заказ владельцу; чужая, отозванная или неизвестная возвращает 404.\nПосле привязки заказ виден в кабинете до оплаты, в том числе связанному MAX.\nСтатус awaiting_confirmation означает «Ожидает подтверждения».\nИсправления можно запросить через обращения.\n\n## Проверка заказа и оплата\n\n1. Загрузите карточку и покажите получателя, город, товары и сумму.\n2. Кнопка Далее вызывает POST /api/client/orders/{id}/confirm с revision из карточки.\n3. Ответ содержит clientConfirmedAt и payment; этап — awaiting_payment.\n4. Кнопка Оплатить открывает payment.checkoutUrl. Сумма — только товары; доставку оплачивают отдельно в СДЭК.\n5. Оба результата Platega возвращают в Telegram Main Mini App клиентского бота.\n   URL строится сервером: https://t.me/<bot>?startapp=checkout_<UUID без дефисов>.\n   Передайте свежую подписанную initData в POST /api/auth/client/telegram и загрузите orderId из ответа.\n   Сервер проверяет доступ к опубликованному заказу; ссылка не привязывает владельца и не меняет оплату.\n   Перечитывайте карточку раз в 3–5 секунд, пока она открыта.\n6. paymentStatus=paid означает оплату; сервер сам переводит заказ в confirmed.\n\nВозврат с платёжной страницы не подтверждает оплату.\nДля возврата нужен TELEGRAM_CLIENT_BOT_USERNAME и настроенная Main Mini App; отдельные URL возврата не задаются.\nclientConfirmedAt означает проверку данных, confirmedAt — начало исполнения после оплаты.\npayment=null до первой попытки. Статусы payment: creating, pending, succeeded, failed, cancelled, expired, refunded.\ncheckoutUrl=null, если ссылка истекла, оплата недоступна или требуется проверка.\nПри requiresReview=true скройте оплату и предложите обратиться к менеджеру.\nПосле failed/cancelled/expired запросите POST /api/client/orders/{id}/payment с текущей revision.\nИстечение времени ссылки само по себе не разрешает новый платёж до подтверждения Platega.\nПовтор confirm с исходной revision принятого подтверждения безопасен. Другие старые версии дают 409.\nОшибка создания может вернуть 200 с failed/provider_rejected или creating/creation_unknown; читайте тело.\n503 при отключённой Platega не меняет заказ. total=subtotal; старое deliveryAmount в оплату не входит.\n\nСуммы передаются в валюте `currency`. Даты событий — ISO 8601 UTC, сроки — `YYYY-MM-DD`.\n`itemCount` — число позиций, `quantityCount` — количество единиц товара.\n`photoKey` — ключ файла. Позиции каталога содержат `imageId` и `imageUrl` для чтения через API с bearer-токеном.\n`selectedOptions` позиции содержит сохранённые memory и color. Изменения каталога их и цену заказа не меняют.\nСтатус оплаты не зависит от этапа заказа. Отслеживание доступно при `available=true`;\nссылка может отсутствовать даже при наличии номера.\n\n## Обращения к менеджеру\n\n`POST /api/client/orders/{id}/requests` требует заголовок `Idempotency-Key` с новым UUID:\n\n```json\n{ \"type\": \"data_correction\", \"message\": \"Исправьте номер дома в адресе\" }\n```\n\nТип `contact_manager` означает просьбу связаться с клиентом; сообщение можно пропустить.\nДля `data_correction` нужен непустой текст. Максимум — 2000 символов.\nОбращение не изменяет заказ. Оно сохраняется для обработки менеджером;\nавтоматическая отправка в бот пока не подключена.\nПри сетевом повторе сохраняйте UUID и тело: первый запрос возвращает `201`, повтор — `200`,\nизменённое тело с тем же UUID — `409`. Лимит — 10 запросов в минуту на внешний аккаунт.\n\n## Связывание Telegram и MAX\n\nСоздайте код через `POST /api/client/account-links`. В другом мессенджере вызовите\n`/accept` с `linkToken`. В первом подтвердите `/confirm` с `candidateIdentityId`.\nКод действует 10 минут. Только после финального подтверждения оба аккаунта видят общие заказы.\nСовпадение имён, телефонов или числовых ID не связывает аккаунты автоматически.\n\n## Подключение браузера\n\nНа сервере задайте `FRONTEND_ALLOWED_ORIGINS` в `.env`: адреса frontend через запятую,\nнапример `http://localhost:5173,https://frontend.example.com`. Пути и `*` запрещены.\nПри работе через ngrok можно добавить заголовок `ngrok-skip-browser-warning: 1`.\nВсе ответы `/api` имеют `Cache-Control: no-store`.\n\nОшибки: `400` — неверные поля; `401` — нужна авторизация; `403` — неверный кабинет;\n`404` — объект недоступен; `409` — конфликт; `410` — код связывания истёк;\n`429` — превышен лимит; `503` при входе — не настроен бот.",
     "version": "1.0"
   },
   "servers": [
     {
-      "url": "http://f45b-13-143-179-6.ngrok-free.app/"
+      "url": "http://69c8-13-143-179-7.ngrok-free.app/"
     }
   ],
   "paths": {
@@ -33,7 +33,7 @@
             "description": "Требуется авторизация"
           },
           "403": {
-            "description": "Нет доступа к клиентскому кабинету"
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
@@ -49,7 +49,7 @@
           "Orders"
         ],
         "summary": "Получить справочник клиентских этапов",
-        "description": "Только видимые клиенту code, name и isTerminal. Используйте code для фильтра status. Внутренние этапы и шаблоны уведомлений исключены.",
+        "description": "Только видимые клиенту code, name, description, route и isTerminal. Используйте code для фильтра status. Внутренние этапы и шаблоны уведомлений исключены.",
         "responses": {
           "200": {
             "description": "OK",
@@ -68,7 +68,7 @@
             "description": "Требуется авторизация"
           },
           "403": {
-            "description": "Нет доступа к клиентскому кабинету"
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
@@ -84,7 +84,7 @@
           "Authentication"
         ],
         "summary": "Войти через Telegram или MAX",
-        "description": "Для клиента: audience=client, provider=telegram или max. Передайте исходную подписанную строку initData из SDK. Сервер выдаст accessToken и expiresAt. Менеджер: audience=manager, provider=telegram; нужна назначенная роль. Данные одного бота нельзя использовать для входа через другой.",
+        "description": "Передайте исходную подписанную строку initData из SDK. Для клиента: audience=client, provider=telegram или max. При запуске Telegram по ссылке заказа initData содержит start_param=order_…: сервер атомарно находит/создаёт пользователя, привязывает свободный заказ и выдаёт сессию с orderId. Повторный вход по ссылке разрешён только владельцу; чужая, отозванная или неизвестная ссылка — 404 без создания сессии. Без start_param — обычный вход. Коды из неподписанных полей тела не применяются. Возврат из Platega: подписанный start_param=checkout_<UUID без дефисов>. API проверяет доступ владельца или связанного аккаунта и возвращает orderId без привязки и изменения заказа. Неизвестный или чужой заказ — 404. Ссылки заказа и возврата принимаются только клиентским Telegram-ботом. Менеджер: audience=manager, provider=telegram; нужен активный аккаунт менеджера с привязанным Telegram. Неизвестные менеджеры не регистрируются. Данные разных ботов несовместимы.",
         "parameters": [
           {
             "name": "audience",
@@ -124,6 +124,16 @@
               }
             }
           },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {
@@ -136,6 +146,16 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -179,7 +199,7 @@
             "description": "Требуется авторизация"
           },
           "403": {
-            "description": "Нет доступа к клиентскому кабинету"
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
@@ -204,7 +224,7 @@
             "description": "Требуется авторизация"
           },
           "403": {
-            "description": "Нет доступа к клиентскому кабинету"
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
@@ -296,7 +316,7 @@
             "description": "Требуется авторизация"
           },
           "403": {
-            "description": "Нет доступа к клиентскому кабинету"
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
@@ -328,7 +348,7 @@
             "description": "Требуется авторизация"
           },
           "403": {
-            "description": "Нет доступа к клиентскому кабинету"
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
@@ -344,7 +364,7 @@
           "Orders"
         ],
         "summary": "Получить карточку заказа",
-        "description": "Передайте UUID заказа в id. Ответ содержит товары, характеристики, суммы, получателя, доставку и опубликованную историю. Внутренние заметки и служебные данные исключены. Чужой и неопубликованный заказ возвращают 404.",
+        "description": "Передайте UUID заказа в id. Ответ содержит товары, фиксированные attributes, выбранные selectedOptions (memory/color), суммы, получателя, доставку и опубликованную историю. Цена и параметры — снимок при добавлении товара. Внутренние заметки и служебные данные исключены. Чужой и неопубликованный заказ возвращают 404.",
         "parameters": [
           {
             "name": "id",
@@ -367,14 +387,90 @@
               }
             }
           },
+          "404": {
+            "description": "Not Found"
+          },
           "401": {
             "description": "Требуется авторизация"
           },
           "403": {
-            "description": "Нет доступа к клиентскому кабинету"
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/client/orders/{id}/delivery": {
+      "put": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Выбрать получение заказа из Авито перед оплатой",
+        "description": "Только собственный заказ из Авито в awaiting_confirmation, до clientConfirmedAt. revision — из GET заказа. method=cdek_pickup: обязательны city, address, pickupCode и pickupName из выбранного ПВЗ. method=ivanovo_office: бесплатное получение в офисе MAJLIS в Иваново, поля ПВЗ не нужны. СДЭК оплачивается отдельно перевозчику; сумма заказа не меняется. Ответ содержит новую revision и requiresDeliverySelection=false. После выбора вызывайте POST /confirm с новой revision. Чужой заказ — 404, устаревшая версия или запрещённое состояние — 409.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectClientDeliveryCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientOrderDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
@@ -390,7 +486,7 @@
           "Orders"
         ],
         "summary": "Получить данные отслеживания",
-        "description": "available=true при наличии трек-номера. url может быть null; выдаются только абсолютные HTTP(S)-ссылки без учётных данных. Интеграция с API перевозчика пока не подключена.",
+        "description": "available=true при наличии трек-номера. url может быть null; выдаются только абсолютные HTTP(S)-ссылки без учётных данных. История событий СДЭК доступна в events после подключения синхронизации.",
         "parameters": [
           {
             "name": "id",
@@ -413,523 +509,14 @@
               }
             }
           },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к клиентскому кабинету"
-          },
-          "404": {
-            "description": "Not Found"
-          }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ]
-      }
-    },
-    "/api/client/accounts": {
-      "get": {
-        "tags": [
-          "Accounts"
-        ],
-        "summary": "Получить связанные аккаунты",
-        "description": "Возвращает текущий и подтверждённо связанный аккаунт Telegram/MAX. Незавершённая заявка не открывает доступ к заказам.",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/LinkedAccount"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к клиентскому кабинету"
-          }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ]
-      }
-    },
-    "/api/client/account-links": {
-      "post": {
-        "tags": [
-          "Accounts"
-        ],
-        "summary": "Создать код связывания аккаунтов",
-        "description": "Шаг 1: вызовите в исходном мессенджере без тела. linkToken выдаётся только при создании и действует 10 минут. Новый код отменяет прежнюю незавершённую заявку. Передайте код в другой мессенджер.",
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreatedAccountLink"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к клиентскому кабинету"
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ]
-      }
-    },
-    "/api/client/account-links/accept": {
-      "post": {
-        "tags": [
-          "Accounts"
-        ],
-        "summary": "Принять код в другом мессенджере",
-        "description": "Шаг 2: войдите в другом мессенджере и передайте linkToken в теле. Кандидат закрепляется за заявкой. Доступ к общим заказам появится только после подтверждения в исходном аккаунте.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AcceptLinkCommand"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AccountLinkView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к клиентскому кабинету"
-          },
           "404": {
             "description": "Not Found"
           },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Gone",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ]
-      }
-    },
-    "/api/client/account-links/{id}": {
-      "get": {
-        "tags": [
-          "Accounts"
-        ],
-        "summary": "Получить состояние связывания",
-        "description": "Доступно участникам заявки. Возвращает статус, срок, исходный аккаунт и кандидата. Одноразовый код в ответ не входит.",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AccountLinkView"
-                }
-              }
-            }
-          },
           "401": {
             "description": "Требуется авторизация"
           },
           "403": {
-            "description": "Нет доступа к клиентскому кабинету"
-          },
-          "404": {
-            "description": "Not Found"
-          }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ]
-      }
-    },
-    "/api/client/account-links/{id}/confirm": {
-      "post": {
-        "tags": [
-          "Accounts"
-        ],
-        "summary": "Подтвердить связь в исходном аккаунте",
-        "description": "Шаг 3: проверьте профиль кандидата и передайте candidateIdentityId из ответа accept. Подтвердить может только исходный аккаунт. После успеха оба аккаунта видят общие заказы; роли и владельцы сохраняются.",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConfirmLinkCommand"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AccountLinkView"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к клиентскому кабинету"
-          },
-          "404": {
-            "description": "Not Found"
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "410": {
-            "description": "Gone",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ]
-      }
-    },
-    "/api/client/account-links/{id}/cancel": {
-      "post": {
-        "tags": [
-          "Accounts"
-        ],
-        "summary": "Отменить незавершённое связывание",
-        "description": "Любой участник может отменить заявку до подтверждения. Подтверждённая связь этим методом не удаляется.",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AccountLinkView"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к клиентскому кабинету"
-          },
-          "404": {
-            "description": "Not Found"
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ]
-      }
-    },
-    "/api/client/orders/{id}/requests": {
-      "post": {
-        "tags": [
-          "Requests"
-        ],
-        "summary": "Создать обращение по заказу",
-        "description": "Idempotency-Key — новый ненулевой UUID; при сетевом повторе сохраните ключ и тело. type: contact_manager (по умолчанию) или data_correction. message — до 2000 символов; для data_correction обязателен. Пустой объект создаёт просьбу связаться с клиентом. Первый запрос: 201; повтор: 200; иные данные с прежним ключом: 409. Лимит — 10 запросов в минуту. Заказ не меняется; отправка в бот пока не подключена.",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateClientRequestCommand"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ClientRequestDetails"
-                }
-              }
-            }
-          },
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ClientRequestDetails"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к клиентскому кабинету"
-          },
-          "404": {
-            "description": "Not Found"
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Too Many Requests"
-          }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ]
-      },
-      "get": {
-        "tags": [
-          "Requests"
-        ],
-        "summary": "Получить обращения по заказу",
-        "description": "Новые обращения первыми. limit: 1–100 (по умолчанию 20); offset: от 0. Связанные аккаунты видят один список. status: open или resolved; resolvedAt — дата закрытия менеджером.",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "schema": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ClientRequestDetails"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к клиентскому кабинету"
-          },
-          "404": {
-            "description": "Not Found"
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
@@ -1110,6 +697,754 @@
           }
         ]
       }
+    },
+    "/api/client/accounts": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Получить связанные аккаунты",
+        "description": "Возвращает текущий и подтверждённо связанный аккаунт Telegram/MAX. Незавершённая заявка не открывает доступ к заказам.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LinkedAccount"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/client/account-links": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Создать код связывания аккаунтов",
+        "description": "Шаг 1: вызовите в исходном мессенджере без тела. linkToken выдаётся только при создании и действует 10 минут. Новый код отменяет прежнюю незавершённую заявку. Передайте код в другой мессенджер.",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedAccountLink"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/client/account-links/accept": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Принять код в другом мессенджере",
+        "description": "Шаг 2: войдите в другом мессенджере и передайте linkToken в теле. Кандидат закрепляется за заявкой. Доступ к общим заказам появится только после подтверждения в исходном аккаунте.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptLinkCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountLinkView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/client/account-links/{id}": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Получить состояние связывания",
+        "description": "Доступно участникам заявки. Возвращает статус, срок, исходный аккаунт и кандидата. Одноразовый код в ответ не входит.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountLinkView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/client/account-links/{id}/confirm": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Подтвердить связь в исходном аккаунте",
+        "description": "Шаг 3: проверьте профиль кандидата и передайте candidateIdentityId из ответа accept. Подтвердить может только исходный аккаунт. После успеха оба аккаунта видят общие заказы; роли и владельцы сохраняются.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmLinkCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountLinkView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/client/account-links/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Отменить незавершённое связывание",
+        "description": "Любой участник может отменить заявку до подтверждения. Подтверждённая связь этим методом не удаляется.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountLinkView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/client/orders/{id}/requests": {
+      "post": {
+        "tags": [
+          "Requests"
+        ],
+        "summary": "Создать обращение по заказу",
+        "description": "Idempotency-Key — новый ненулевой UUID; при сетевом повторе сохраните ключ и тело. type: contact_manager (по умолчанию) или data_correction. message — до 2000 символов; для data_correction обязателен. Пустой объект создаёт просьбу связаться с клиентом. Первый запрос: 201; повтор: 200; иные данные с прежним ключом: 409. Лимит — 10 запросов в минуту. Заказ не меняется; отправка в бот пока не подключена.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateClientRequestCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRequestDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRequestDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "Requests"
+        ],
+        "summary": "Получить обращения по заказу",
+        "description": "Новые обращения первыми. limit: 1–100 (по умолчанию 20); offset: от 0. Связанные аккаунты видят один список. status: open или resolved; resolvedAt — дата закрытия менеджером.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClientRequestDetails"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/client/orders/{id}/chat/messages": {
+      "get": {
+        "tags": [
+          "Order chat"
+        ],
+        "summary": "Прочитать чат заказа",
+        "description": "Порядок sequence ASC. after=0, limit=50 по умолчанию. Для продолжения передайте nextAfter; при hasMore=true сразу получите следующую страницу. Иначе опрашивайте раз в 3–5 секунд. Чтение не отмечает сообщения прочитанными. unreadCount и lastReadSequence персональны для пользователя. Клиент видит только опубликованные собственные и связанные заказы; недоступный заказ — 404. Менеджеры видят все заказы. canSend=false до публикации и после завершения/отмены/архива.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderChatPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Order chat"
+        ],
+        "summary": "Отправить сообщение в чат заказа",
+        "description": "Только text; пробелы по краям удаляются. Автор и роль берутся из сессии. status=sent означает сохранение и доступность в приложении; доставка в Telegram/MAX и вложения не предусмотрены. Первый запрос — 201, повтор того же ключа/текста этим автором в этом заказе — 200, иной текст — 409. Повтор принятого сообщения работает и после закрытия. Чат не меняет revision заказа. Новый ключ создаёт новое сообщение.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendOrderMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderMessage"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderMessage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/client/orders/{id}/chat/read": {
+      "put": {
+        "tags": [
+          "Order chat"
+        ],
+        "summary": "Отметить чат прочитанным до сообщения включительно",
+        "description": "throughSequence: sequence реально прочитанного сообщения этого заказа или 0. Курсор только растёт; повтор безопасен. Более новые сообщения остаются непрочитанными. Счётчик учитывает сообщения противоположной роли; сообщения коллег не увеличивают счётчик менеджера.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkOrderChatRead"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderChatReadState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1224,6 +1559,26 @@
               "string"
             ]
           },
+          "expectedFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "expectedTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryEvent"
+            }
+          },
           "shippedAt": {
             "type": [
               "null",
@@ -1272,6 +1627,34 @@
       "ClientOrderDetails": {
         "type": "object",
         "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "clientConfirmedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "requiresDeliverySelection": {
+            "type": "boolean"
+          },
+          "payment": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PaymentDetails"
+              }
+            ]
+          },
           "clientComment": {
             "type": [
               "null",
@@ -1340,6 +1723,12 @@
               "$ref": "#/components/schemas/ClientOrderEvent"
             }
           },
+          "schedule": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderScheduleStep"
+            }
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -1358,6 +1747,22 @@
           },
           "statusName": {
             "type": "string"
+          },
+          "statusDescription": {
+            "type": "string"
+          },
+          "route": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           },
           "isCompleted": {
             "type": "boolean"
@@ -1425,31 +1830,6 @@
               "null",
               "string"
             ]
-          },
-          "revision": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int64"
-          },
-          "clientConfirmedAt": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "format": "date-time"
-          },
-          "payment": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/PaymentDetails"
-              }
-            ]
           }
         }
       },
@@ -1484,6 +1864,26 @@
       "ClientOrderItem": {
         "type": "object",
         "properties": {
+          "productId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "imageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "imageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -1546,6 +1946,12 @@
             "additionalProperties": {
               "type": "string"
             }
+          },
+          "selectedOptions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         }
       },
@@ -1560,6 +1966,12 @@
           },
           "isTerminal": {
             "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
           }
         }
       },
@@ -1584,6 +1996,22 @@
           },
           "statusName": {
             "type": "string"
+          },
+          "statusDescription": {
+            "type": "string"
+          },
+          "route": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           },
           "isCompleted": {
             "type": "boolean"
@@ -1716,7 +2144,8 @@
           "available",
           "carrier",
           "number",
-          "url"
+          "url",
+          "events"
         ],
         "type": "object",
         "properties": {
@@ -1740,6 +2169,12 @@
               "null",
               "string"
             ]
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryEvent"
+            }
           }
         }
       },
@@ -1781,6 +2216,24 @@
             "$ref": "#/components/schemas/AccountLinkView"
           },
           "linkToken": {
+            "type": "string"
+          }
+        }
+      },
+      "DeliveryEvent": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "city": {
             "type": "string"
           }
         }
@@ -1877,10 +2330,20 @@
             "type": "string"
           },
           "botKey": {
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
           "user": {
             "$ref": "#/components/schemas/LoginUser"
+          },
+          "orderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -1905,6 +2368,7 @@
           "providerUserId": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
+              "null",
               "integer",
               "string"
             ],
@@ -1924,6 +2388,22 @@
           },
           "role": {
             "type": "string"
+          }
+        }
+      },
+      "MarkOrderChatRead": {
+        "required": [
+          "throughSequence"
+        ],
+        "type": "object",
+        "properties": {
+          "throughSequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -1941,65 +2421,24 @@
           }
         }
       },
-      "ProblemDetails": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "title": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "status": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "null",
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "detail": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "instance": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "SessionInfo": {
+      "OrderChatPage": {
         "required": [
-          "id",
-          "provider",
-          "providerUserId",
-          "audience",
-          "botKey",
-          "displayName",
-          "username",
-          "role"
+          "items",
+          "nextAfter",
+          "hasMore",
+          "unreadCount",
+          "lastReadSequence",
+          "canSend"
         ],
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderMessage"
+            }
           },
-          "provider": {
-            "type": "string"
-          },
-          "providerUserId": {
+          "nextAfter": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "integer",
@@ -2007,25 +2446,103 @@
             ],
             "format": "int64"
           },
-          "audience": {
+          "hasMore": {
+            "type": "boolean"
+          },
+          "unreadCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "lastReadSequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "canSend": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OrderChatReadState": {
+        "required": [
+          "lastReadSequence",
+          "unreadCount"
+        ],
+        "type": "object",
+        "properties": {
+          "lastReadSequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "unreadCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "OrderMessage": {
+        "required": [
+          "id",
+          "sequence",
+          "orderId",
+          "authorId",
+          "authorRole",
+          "authorName",
+          "text",
+          "createdAt",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "authorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "authorRole": {
             "type": "string"
           },
-          "botKey": {
+          "authorName": {
             "type": "string"
           },
-          "displayName": {
-            "type": [
-              "null",
-              "string"
-            ]
+          "text": {
+            "type": "string"
           },
-          "username": {
-            "type": [
-              "null",
-              "string"
-            ]
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
-          "role": {
+          "status": {
             "type": "string"
           }
         }
@@ -2043,6 +2560,71 @@
               "string"
             ],
             "format": "int64"
+          }
+        }
+      },
+      "OrderScheduleStep": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "dayFrom": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "dayTo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "baselineFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "baselineTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "expectedFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "expectedTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -2097,6 +2679,161 @@
             ]
           }
         }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SelectClientDeliveryCommand": {
+        "required": [
+          "revision",
+          "method"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "method": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pickupCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pickupName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SendOrderMessage": {
+        "required": [
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attachments": {}
+        }
+      },
+      "SessionInfo": {
+        "required": [
+          "id",
+          "provider",
+          "providerUserId",
+          "audience",
+          "botKey",
+          "displayName",
+          "username",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "providerUserId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "audience": {
+            "type": "string"
+          },
+          "botKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "username": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "role": {
+            "type": "string"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -2118,10 +2855,16 @@
       "name": "Authentication"
     },
     {
+      "name": "Payments"
+    },
+    {
       "name": "Accounts"
     },
     {
       "name": "Requests"
+    },
+    {
+      "name": "Order chat"
     }
   ]
 }

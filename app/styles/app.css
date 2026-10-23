@@ -1168,3 +1168,8 @@ main {
 }
 .manager-questions::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .manager-questions button { flex: 0 0 auto; min-height: 44px; }
+
+/* Touch targets preserve text size while making the whole action easy to tap. */
+button.text-button.correction, button.text-button.all-orders { min-height:44px; padding-block:12px; }
+.calendar > .split > button { min-width:44px; min-height:44px; display:grid; place-items:center; }
+.profile-identity { overflow-wrap:anywhere; }
