@@ -1,0 +1,68 @@
+stages: [test, deploy]
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH != "dev"'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH'
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH == "dev"'
+
+default:
+  image: docker:28.5.2-cli
+  tags: [saas-linux-small-amd64]
+  interruptible: true
+
+build:
+  stage: test
+  timeout: 20m
+  services:
+    - name: docker:28.5.2-dind
+      alias: docker
+      command: ["--mtu=1360"]
+      variables:
+        HEALTHCHECK_TCP_PORT: "2376"
+  variables:
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_CERTDIR: /certs
+    DOCKER_TLS_VERIFY: "1"
+    DOCKER_CERT_PATH: /certs/client
+  before_script:
+    - apk add --no-cache bash python3
+    - bash -n scripts/ci-deploy-staging.sh
+    - python3 -m unittest discover -s tests/deployment -v
+  script:
+    - image_tag="$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA-$CI_PIPELINE_ID"
+    - printf 'CLIENT_IMAGE=\n' > deployment.env
+    - docker build --pull --tag "$image_tag" .
+    - sh scripts/check-image.sh "$image_tag"
+    - |
+      if [ "$CI_COMMIT_BRANCH" = dev ] && [ "$CI_PIPELINE_SOURCE" != merge_request_event ]; then
+        export DOCKER_CONFIG="$(mktemp -d)"
+        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+        printf '%s' "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
+        docker push "$image_tag"
+        client_image=$(docker image inspect --format '{{index .RepoDigests 0}}' "$image_tag")
+        printf 'CLIENT_IMAGE=%s\n' "$client_image" > deployment.env
+      fi
+  artifacts:
+    reports:
+      dotenv: deployment.env
+    expire_in: 1 day
+
+deploy-staging:
+  image: alpine:3.22
+  stage: deploy
+  needs: [build]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev" && $CI_PIPELINE_SOURCE != "merge_request_event" && $STAGING_DEPLOY_ENABLED != "false"'
+  timeout: 15m
+  interruptible: false
+  resource_group: majlis-client-staging
+  environment:
+    name: staging
+    url: https://client.inside-test.ru
+  before_script:
+    - apk add --no-cache bash git openssh-client
+  script:
+    - bash scripts/ci-deploy-staging.sh

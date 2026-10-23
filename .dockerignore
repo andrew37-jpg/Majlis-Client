@@ -1,0 +1,16 @@
+.git
+.idea
+.run
+node_modules
+.nuxt
+.output
+dist
+.data
+.env*
+verification
+*.md
+*.log
+**/__pycache__
+**/*.pyc
+deployment.env
+.junie

@@ -1,0 +1,155 @@
+<script setup>
+import { ref, watch, onScopeDispose } from "vue";
+import { useApp } from "~/stores/app.js";
+import { useService } from "~/composables/useService.js";
+import { useResource } from "~/composables/useResource.js";
+import { createRequestSender } from "~/services/requests.js";
+import ResourceState from "~/components/ui/ResourceState.vue";
+import Icon from "~/components/ui/Icon.vue";
+const app = useApp(),
+  { service } = useService();
+const question = ref("Где сейчас заказ?"),
+  busy = ref(false),
+  error = ref(""),
+  sent = ref(false);
+const send = createRequestSender(service.createRequest);
+let alive = true;
+onScopeDispose(() => {
+  alive = false;
+});
+const {
+  data,
+  loading,
+  error: loadError,
+  load,
+} = useResource(async (signal, append = false) => {
+  const id = app.selection?.id;
+  if (!id) return null;
+  const previous = append === true ? rows.value : [];
+  const page = await service.requests(
+    id,
+    { limit: 20, offset: previous.length },
+    signal,
+  );
+  return { rows: [...previous, ...page], hasMore: page.length === 20 };
+});
+const rows = ref([]);
+watch(data, (value) => {
+  if (value) rows.value = value.rows;
+});
+watch(
+  () => app.selection?.id,
+  () => {
+    rows.value = [];
+    sent.value = false;
+    error.value = "";
+    load();
+  },
+  { immediate: true },
+);
+async function submit() {
+  if (busy.value) return;
+  if (!app.selection) {
+    app.open("choose");
+    return;
+  }
+  const id = app.selection.id;
+  busy.value = true;
+  error.value = "";
+  sent.value = false;
+  try {
+    await send(id, "contact_manager", question.value);
+    if (alive && app.selection?.id === id) {
+      sent.value = true;
+      await load();
+    }
+  } catch (e) {
+    if (alive && app.selection?.id === id && e.name !== "AbortError")
+      error.value = e.message;
+  } finally {
+    if (alive) busy.value = false;
+  }
+}
+</script>
+<template>
+  <section class="manager-heading">
+    <span class="avatar manager-avatar big"><Icon name="chat" /></span>
+    <h1>Менеджер</h1>
+    <p>Обращения по вашему заказу</p>
+  </section>
+  <button class="card row full manager-order-picker" :disabled="busy" @click="app.open('choose')">
+    <span class="thumb" aria-hidden="true"><Icon name="box" /></span><span class="row-content"
+      ><small>Вопрос по заказу</small
+      ><strong>{{
+        app.selection?.previewName || app.selection?.number || "Выберите заказ"
+      }}</strong></span
+    >
+  </button>
+  <div class="section-label">Быстрый вопрос</div>
+  <div class="chips manager-questions">
+    <button
+      v-for="q in ['Где сейчас заказ?', 'Можно быстрее?', 'Изменить доставку']"
+      :key="q"
+      :disabled="busy"
+      :class="{ selected: question === q }"
+      @click="
+        question = q;
+        sent = false;
+      "
+    >
+      {{ q }}
+    </button>
+  </div>
+  <button class="button primary" :disabled="busy" @click="submit">
+    <Icon name="chat" />{{ busy ? "Сохраняем…" : `Спросить: ${question}` }}
+  </button>
+  <p v-if="sent" class="success" role="status">Обращение сохранено сервером.</p>
+  <p v-if="error" class="error" role="alert">{{ error }}</p>
+  <p class="center muted">
+    Обращение сохраняется вместе с номером заказа. Отправка уведомления в бот не
+    подтверждена.
+  </p>
+  <button
+    class="text-button correction"
+    :disabled="busy"
+    @click="
+      app.selection
+        ? app.open('correction', { order: app.selection })
+        : app.open('choose')
+    "
+  >
+    Нашли ошибку в данных? Сообщить
+  </button>
+  <ResourceState
+    v-if="app.selection"
+    :loading="loading"
+    :error="loadError"
+    :empty="!!data && !rows.length"
+    @retry="load()"
+    ><div class="card">
+      <h3>Ваши обращения</h3>
+      <div v-for="r in rows" :key="r.id" class="item">
+        <p>{{ r.message || "Просьба связаться" }}</p>
+        <small>{{
+          r.status === "resolved"
+            ? "Закрыто"
+            : r.status === "open"
+              ? "Открыто"
+              : r.status || "Статус не передан"
+        }}</small>
+      </div>
+    </div>
+    <button
+      v-if="data?.hasMore"
+      class="button"
+      :disabled="loading"
+      @click="load(true)"
+    >
+      Ещё обращения
+    </button></ResourceState
+  >
+  <button class="button" disabled>Общий вопрос менеджеру</button>
+  <p class="muted">
+    Общий чат пока не подключён. Доступно обращение по выбранному заказу.
+  </p>
+</template>
