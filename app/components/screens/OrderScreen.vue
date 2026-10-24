@@ -74,7 +74,7 @@ async function copy() {
 }
 function manager() {
   app.selection = order.value;
-  router.push("/manager");
+  router.push({path:"/chats",query:{order:order.value.id}});
 }
 </script>
 <template>
@@ -145,7 +145,7 @@ function manager() {
       </div>
       <div class="card detail-rows">
         <button class="row" @click="items = !items">
-          <ProductThumb :name="order.previewName" /><span class="row-content"
+          <ProductThumb :name="order.previewName" :image-url="order.items?.[0]?.imageUrl" /><span class="row-content"
             ><strong>Состав</strong><small>{{ order.previewName }}</small></span
           ><b>{{ money(order.total, order.currency) }}</b
           ><Icon name="arrow" />

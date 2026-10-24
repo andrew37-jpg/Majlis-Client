@@ -32,8 +32,8 @@ Telegram `window.Telegram.WebApp.initData` → `POST /api/auth/client/telegram`;
 
 ## CORS
 
-На backend: `FRONTEND_ALLOWED_ORIGINS` — точные origins через запятую, включая `http://localhost:3000` только если локальная проверка согласована. Без путей и `*`.
-Methods GET, POST, OPTIONS; allow headers Authorization, Content-Type, Idempotency-Key; при использовании туннеля также ngrok-skip-browser-warning.
+На backend: `FRONTEND_ALLOWED_ORIGINS` — точные origins через запятую, включая `http://localhost:3001` только если локальная проверка согласована. Без путей и `*`.
+Methods GET, POST, PUT, OPTIONS; allow headers Authorization, Content-Type, Idempotency-Key; при использовании туннеля также ngrok-skip-browser-warning.
 Expose headers X-Total-Count, X-Has-More; OPTIONS до Bearer-проверки. Клиент явно использует credentials: omit и cache: no-store. Cookie-сессия не используется, CORS не обходится, дополнительного API-прокси нет.
 
 ## Совместная сквозная приёмка

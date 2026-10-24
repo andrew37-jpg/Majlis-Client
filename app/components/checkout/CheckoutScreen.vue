@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "#imports";
 import { useService } from "~/composables/useService.js";
 import { useApp } from "~/stores/app.js";
 import { adaptOrder, money, dateRange } from "~/services/adapters/order.js";
+import { checkoutDecision } from "~/services/checkout.js";
 import { paymentState } from "~/services/payments.js";
 import { canChangeDelivery } from "~/services/delivery.js";
 import {
@@ -258,34 +259,17 @@ async function pay() {
   try {
     const previous = order.value;
     await refresh();
-    if (paid.value) return;
-    if (
-      String(previous.revision) !== String(order.value.revision) ||
-      String(previous.total) !== String(order.value.total)
-    ) {
-      checked.value = false;
-      throw new Error(
-        "Данные заказа обновились. Проверьте сумму и состав перед оплатой.",
-      );
-    }
-    if (priceExpiry.value && priceExpiry.value.getTime() <= Date.now())
-      throw new Error(
-        "Срок действия цены истёк. Уточните актуальную стоимость у менеджера.",
-      );
-    if (!order.value.delivery?.recipientName || !order.value.delivery?.phone) {
+    const next = checkoutDecision(order.value, previous, checked.value);
+    if (next === "success") return;
+    if (next === "recipient" || next === "pickup") {
       busy.value = false;
-      await change("recipient");
+      await change(next);
       return;
     }
-    if (order.value.requiresDeliverySelection) {
+    if (next === "checking") {
       busy.value = false;
-      await change("pickup");
+      checkPayment();
       return;
-    }
-    if (!checked.value) {
-      throw new Error(
-        "Подтвердите получателя, состав и место получения заказа.",
-      );
     }
     let s = paymentState(order.value);
     if (s.canConfirm) {

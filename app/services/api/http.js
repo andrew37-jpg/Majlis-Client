@@ -34,7 +34,14 @@ export function createHttp({
   };
   async function request(
     path,
-    { method = "GET", body, headers = {}, signal, auth = true, allowSessionChange = false } = {},
+    {
+      method = "GET",
+      body,
+      headers = {},
+      signal,
+      auth = true,
+      allowSessionChange = false,
+    } = {},
   ) {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
     const configError = configurationError(baseUrl);
@@ -72,8 +79,19 @@ export function createHttp({
         cache: "no-store",
         credentials: "omit",
       });
-      if (signal?.aborted || (sessionGeneration !== generation && !allowSessionChange))
+      if (
+        signal?.aborted ||
+        (sessionGeneration !== generation && !allowSessionChange)
+      )
         throw new DOMException("Aborted", "AbortError");
+      if (response.headers.get("ngrok-error-code")) {
+        const error = new ApiError(
+          503,
+          "Сервис временно недоступен. Повторите позже.",
+        );
+        error.code = "backend_unavailable";
+        throw error;
+      }
       const text = response.status === 204 ? "" : await response.text();
       let data = null;
       try {
@@ -85,7 +103,10 @@ export function createHttp({
             "Получен некорректный ответ. Попробуйте позже.",
           );
       }
-      if (signal?.aborted || (sessionGeneration !== generation && !allowSessionChange))
+      if (
+        signal?.aborted ||
+        (sessionGeneration !== generation && !allowSessionChange)
+      )
         throw new DOMException("Aborted", "AbortError");
       if (!response.ok) {
         if (response.status === 401 && sessionGeneration === generation) {

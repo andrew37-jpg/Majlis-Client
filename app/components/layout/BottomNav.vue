@@ -3,7 +3,7 @@ import Icon from "../ui/Icon.vue";
 const items = [
   ["/", "home", "Главная"],
   ["/catalog", "grid", "Каталог"],
-  ["/manager", "chat", "Менеджер"],
+  ["/chats", "chat", "Чаты"],
   ["/profile", "user", "Профиль"],
 ];
 </script>
