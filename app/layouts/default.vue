@@ -12,6 +12,7 @@ const hasNav = computed(
   () =>
     !route.path.startsWith("/orders/") && !route.path.startsWith("/result/"),
 );
+const checkoutLayout = computed(() => /^\/orders\/[^/]+$/.test(route.path) && route.query.details !== "1");
 let cleanup;
 function back() {
   const event = new Event("majlis:checkout-back", { cancelable: true });
@@ -43,9 +44,13 @@ watch(
 </script>
 <template>
   <div class="app-frame" :class="{ 'has-nav': hasNav }">
-    <main :inert="!!app.sheet"><slot /></main>
+    <main :class="{ 'checkout-main': checkoutLayout }" :inert="!!app.sheet"><slot /></main>
     <BottomNav v-if="hasNav" :inert="!!app.sheet" />
     <SheetHost v-if="app.authorized" :key="app.sessionVersion" />
     <div v-if="app.notice" class="toast" role="status">{{ app.notice }}</div>
   </div>
 </template>
+
+<style scoped>
+main.checkout-main { padding: 0; }
+</style>

@@ -362,8 +362,8 @@ function product(i) {
 </script>
 <template>
   <section
-    class="phone"
-    :class="{ depth: sheet, 'buyer-shake': shake }"
+    class="buyer-phone"
+    :class="{ 'buyer-depth': sheet, 'buyer-shake': shake }"
     :inert="!!sheet"
   >
     <header v-if="!telegram()?.initData">
@@ -373,7 +373,7 @@ function product(i) {
     </header>
     <button
       v-if="!['checkout', 'success', 'checking'].includes(view)"
-      class="back"
+      class="buyer-back"
       @click="change('checkout')"
     >
       ‹ Назад
@@ -381,42 +381,42 @@ function product(i) {
     <p v-if="!order && !error">Загружаем заказ…</p>
     <template v-if="order">
       <template v-if="view === 'checkout'">
-        <div class="source">
+        <div class="buyer-source">
           <span>{{ order.source === "avito" ? "Заказ с Авито" : "Заказ" }}</span
           ><button @click="copy">
             {{ order.number || "Без номера" }} <Icon name="copy" />
           </button>
         </div>
-        <h1 class="amount">{{ total }}</h1>
-        <p class="sub">
+        <h1 class="buyer-amount">{{ total }}</h1>
+        <p class="buyer-sub">
           {{ dateRange(order.expectedFrom, order.expectedTo) }} · ожидаемый срок
           доставки
         </p>
-        <div class="status">
+        <div class="buyer-status">
           <span>{{ order.statusName }}</span
           ><small v-if="priceExpiry"
             >цена действует до
             {{ priceExpiry.toLocaleDateString("ru-RU") }}</small
           >
         </div>
-        <div class="caption">
+        <div class="buyer-caption">
           СОСТАВ
           <span>{{ order.itemCount ?? order.items?.length ?? 0 }} ПОЗ.</span>
         </div>
-        <div class="card items">
+        <div class="buyer-card buyer-items">
           <button
             v-for="i in order.items"
             :key="i.id"
-            class="row"
+            class="buyer-row"
             @click="product(i)"
           >
-            <span class="thumb"
+            <span class="buyer-thumb"
               ><img
                 v-if="safeUrl(i.imageUrl)"
                 :src="i.imageUrl"
                 :alt="i.name" /><Icon v-else name="box"
             /></span>
-            <div class="grow">
+            <div class="buyer-grow">
               <b>{{ i.name }}</b
               ><small
                 >{{ Object.values(i.attributes || {}).join(" · ") }} ·
@@ -425,23 +425,23 @@ function product(i) {
             </div>
             <strong>{{ money(i.lineAmount, order.currency) }}</strong>
           </button>
-          <p v-if="!order.items?.length" class="sub">
+          <p v-if="!order.items?.length" class="buyer-sub">
             Состав заказа не предоставлен.
           </p>
         </div>
-        <div class="caption">ПРОВЕРЬТЕ ДАННЫЕ <span>ДАННЫЕ ЗАКАЗА</span></div>
-        <div class="card">
-          <button class="row" @click="sheet = 'recipient'">
-            <span class="icon"><Icon name="user" /></span>
-            <div class="grow">
+        <div class="buyer-caption">ПРОВЕРЬТЕ ДАННЫЕ <span>ДАННЫЕ ЗАКАЗА</span></div>
+        <div class="buyer-card">
+          <button class="buyer-row" @click="sheet = 'recipient'">
+            <span class="buyer-icon"><Icon name="user" /></span>
+            <div class="buyer-grow">
               <b>{{ order.delivery?.recipientName || "Уточнить получателя" }}</b
               ><small>{{ order.delivery?.phone || "Телефон не указан" }}</small>
             </div>
             <Icon name="arrow" /></button
-          ><button class="row" @click="change('pickup')">
-            <span class="icon"><Icon name="truck" /></span>
-            <div class="grow">
-              <b :class="{ link: !order.delivery?.pickupCode }">{{
+          ><button class="buyer-row" @click="change('pickup')">
+            <span class="buyer-icon"><Icon name="truck" /></span>
+            <div class="buyer-grow">
+              <b :class="{ 'buyer-link': !order.delivery?.pickupCode }">{{
                 deliveryLabel
               }}</b
               ><small>{{
@@ -454,23 +454,23 @@ function product(i) {
             <Icon name="arrow" />
           </button>
         </div>
-        <button class="card row after" @click="sheet = 'after'">
-          <span class="icon"><Icon name="shield" /></span>
-          <div class="grow">
+        <button class="buyer-card buyer-row buyer-after" @click="sheet = 'after'">
+          <span class="buyer-icon"><Icon name="shield" /></span>
+          <div class="buyer-grow">
             <b>Что будет после оплаты</b
             ><small>Этапы выполнения заказа и связь с менеджером</small>
           </div>
           <Icon name="arrow" />
         </button>
-        <button class="textlink" @click="change('chat')">
+        <button class="buyer-textlink" @click="change('chat')">
           Вопрос менеджеру
         </button>
-        <button v-if="state.canPrepare" class="textlink" @click="checkPayment">
+        <button v-if="state.canPrepare" class="buyer-textlink" @click="checkPayment">
           Проверить оплату
         </button>
       </template>
       <template v-else-if="view === 'product'">
-        <div class="product-image">
+        <div class="buyer-product-image">
           <img
             v-if="safeUrl(item.imageUrl)"
             :src="item.imageUrl"
@@ -478,7 +478,7 @@ function product(i) {
           /><span v-else>Изображение не предоставлено</span>
         </div>
         <h1>{{ item.name }}</h1>
-        <div class="pills">
+        <div class="buyer-pills">
           <span
             v-for="(value, key) in item.selectedOptions || item.attributes"
             :key="key"
@@ -486,24 +486,24 @@ function product(i) {
           ><span>{{ item.quantity }} шт.</span>
         </div>
         <h2>{{ money(item.lineAmount, order.currency) }}</h2>
-        <div class="caption">ХАРАКТЕРИСТИКИ</div>
-        <div class="card specs">
+        <div class="buyer-caption">ХАРАКТЕРИСТИКИ</div>
+        <div class="buyer-card buyer-specs">
           <div v-for="(value, key) in item.attributes" :key="key">
             <small>{{ key }}</small
             ><span>{{ value }}</span>
           </div>
-          <p v-if="!Object.keys(item.attributes || {}).length" class="sub">
+          <p v-if="!Object.keys(item.attributes || {}).length" class="buyer-sub">
             Характеристики не предоставлены.
           </p>
         </div>
         <button
           v-if="safeUrl(item.productUrl)"
-          class="textlink"
+          class="buyer-textlink"
           @click="openExternal(item.productUrl)"
         >
           Страница товара в магазине ↗</button
         ><button
-          class="textlink muted"
+          class="buyer-textlink buyer-muted"
           @click="
             app.chatDrafts[order.id] = `Вопрос о товаре: ${item.name}. `;
             change('chat');
@@ -514,7 +514,7 @@ function product(i) {
       </template>
       <template v-else-if="view === 'pickup'"
         ><h1>Пункт выдачи</h1>
-        <p class="sub">
+        <p class="buyer-sub">
           СДЭК ·
           {{
             pickup?.city || order.delivery?.city || "Выберите город на карте"
@@ -524,10 +524,10 @@ function product(i) {
           v-if="canChangeDelivery(order)"
           :disabled="busy"
           @choose="(code) => (staged = code)" />
-        <p v-else class="sub">
+        <p v-else class="buyer-sub">
           Изменение доставки для этого заказа недоступно.
         </p>
-        <p class="sub">
+        <p class="buyer-sub">
           {{
             staged
               ? `Выбран ПВЗ ${staged}. Подтвердите выбор внизу.`
@@ -538,34 +538,34 @@ function product(i) {
       /></template>
       <template v-else-if="view === 'recipient'"
         ><h1>Получатель</h1>
-        <div class="card specs">
+        <div class="buyer-card buyer-specs">
           <p>{{ order.delivery?.recipientName || "Не указан" }}</p>
           <p>{{ order.delivery?.phone || "Телефон не указан" }}</p>
         </div>
-        <button class="textlink" @click="change('chat')">
+        <button class="buyer-textlink" @click="change('chat')">
           Уточнить данные у менеджера
         </button></template
       >
       <template v-else-if="view === 'chat'"
-        ><div class="manager">
-          <div class="avatar"><Icon name="user" /></div>
+        ><div class="buyer-manager">
+          <div class="buyer-avatar"><Icon name="user" /></div>
           <h1>Менеджер</h1>
-          <p class="sub">Вопрос по вашему заказу</p>
+          <p class="buyer-sub">Вопрос по вашему заказу</p>
         </div>
-        <div class="card row">
-          <span class="thumb"
+        <div class="buyer-card buyer-row">
+          <span class="buyer-thumb"
             ><img
               v-if="safeUrl(order.items?.[0]?.imageUrl)"
               :src="order.items[0].imageUrl"
               alt="" /><Icon v-else name="box"
           /></span>
-          <div class="grow">
+          <div class="buyer-grow">
             <small>Вопрос по заказу</small><b>{{ order.previewName }}</b>
           </div>
-          <small class="link">{{ order.number }}</small>
+          <small class="buyer-link">{{ order.number }}</small>
         </div>
-        <div class="caption">БЫСТРЫЙ ВОПРОС</div>
-        <div class="questions">
+        <div class="buyer-caption">БЫСТРЫЙ ВОПРОС</div>
+        <div class="buyer-questions">
           <button
             v-for="q in [
               'Можно другой цвет?',
@@ -581,8 +581,8 @@ function product(i) {
         <OrderChat empty-prompt :order-id="order.id"
       /></template>
       <template v-else-if="view === 'checking'"
-        ><div v-if="!elapsed && !outcome" class="spinner" />
-        <h1 class="checking">
+        ><div v-if="!elapsed && !outcome" class="buyer-spinner" />
+        <h1 class="buyer-checking">
           {{
             elapsed
               ? "Оплата пока не подтверждена"
@@ -591,7 +591,7 @@ function product(i) {
                 : "Проверяем оплату"
           }}
         </h1>
-        <p class="sub">
+        <p class="buyer-sub">
           {{
             elapsed
               ? "Проверьте статус позже. Не оплачивайте повторно, пока не выяснен результат."
@@ -600,24 +600,24 @@ function product(i) {
                 : "Банк подтверждает платёж…"
           }}
         </p>
-        <button v-if="elapsed || outcome" class="primary" @click="checkPayment">
+        <button v-if="elapsed || outcome" class="buyer-primary" @click="checkPayment">
           Проверить ещё раз</button
-        ><button class="textlink" @click="change('checkout')">
+        ><button class="buyer-textlink" @click="change('checkout')">
           Вернуться к заказу
         </button></template
       >
       <template v-else-if="view === 'success'"
-        ><p class="sub">Заказ {{ order.number }} оплачен</p>
-        <h1 class="amount">
+        ><p class="buyer-sub">Заказ {{ order.number }} оплачен</p>
+        <h1 class="buyer-amount">
           {{ dateRange(order.expectedFrom, order.expectedTo) }}
         </h1>
-        <p class="sub">ожидаемый срок доставки</p>
-        <p class="status paid">
+        <p class="buyer-sub">ожидаемый срок доставки</p>
+        <p class="buyer-status buyer-paid">
           <span>Оплачено</span
           >{{ money(order.payment.amount, order.payment.currency) }}
         </p>
-        <div class="card row">
-          <span class="thumb"
+        <div class="buyer-card buyer-row">
+          <span class="buyer-thumb"
             ><img
               v-if="safeUrl(order.items?.[0]?.imageUrl)"
               :src="order.items[0].imageUrl"
@@ -628,15 +628,15 @@ function product(i) {
             ><small>{{ order.number }} · {{ total }}</small>
           </div>
         </div>
-        <div class="card row">
-          <span class="icon"><Icon name="shield" /></span>
+        <div class="buyer-card buyer-row">
+          <span class="buyer-icon"><Icon name="shield" /></span>
           <div>
             <b>Следите за этапами выполнения</b
             ><small>История заказа и отслеживание доступны в приложении</small>
           </div>
         </div>
-        <div class="card row">
-          <span class="icon"><Icon name="truck" /></span>
+        <div class="buyer-card buyer-row">
+          <span class="buyer-icon"><Icon name="truck" /></span>
           <div>
             <b>{{ deliveryLabel }}</b
             ><small>{{ pickup?.addressFull || order.delivery?.address }}</small>
@@ -646,10 +646,10 @@ function product(i) {
       <footer
         v-if="['checkout', 'product', 'pickup', 'success'].includes(view)"
       >
-        <div class="actions">
+        <div class="buyer-actions">
           <button
             v-if="!nativeMain"
-            class="primary"
+            class="buyer-primary"
             :disabled="busy || (view === 'pickup' && !canChangeDelivery(order))"
             @click="primary"
           >
@@ -666,7 +666,7 @@ function product(i) {
             }}</button
           ><button
             v-if="view === 'checkout'"
-            class="round"
+            class="buyer-round"
             aria-label="Отправить оплату другому человеку"
             @click="sheet = 'payfor'"
           >
@@ -686,7 +686,7 @@ function product(i) {
         >
       </footer>
     </template>
-    <div v-if="error" class="live-error" role="alert">
+    <div v-if="error" class="buyer-live-error" role="alert">
       {{ error
       }}<button
         v-if="!order"
@@ -712,10 +712,10 @@ function product(i) {
     @close="sheet = null"
   >
     <template v-if="sheet === 'payfor'"
-      ><p class="sub">
+      ><p class="buyer-sub">
         Заказ остаётся вашим. Для передачи оплаты нужна защищённая ссылка.
       </p>
-      <div class="preview">
+      <div class="buyer-preview">
         <strong>Оплата заказа {{ order.number }}</strong>
         <p>{{ order.previewName }} · {{ total }}</p>
       </div>
@@ -723,28 +723,28 @@ function product(i) {
         Оплата другим человеком пока недоступна. Уточните возможность у
         менеджера.
       </p>
-      <button class="button primary" disabled>Выбрать чат</button
-      ><button class="button" disabled>Скопировать ссылку</button></template
+      <button class="buyer-button buyer-primary" disabled>Выбрать чат</button
+      ><button class="buyer-button" disabled>Скопировать ссылку</button></template
     >
     <template v-else-if="sheet === 'method'"
       ><p>Оплата всего заказа · {{ total }}</p>
-      <p class="sub">
+      <p class="buyer-sub">
         Переход на защищённую страницу оплаты по ссылке сервера.
       </p>
-      <label class="live-confirm"
+      <label class="buyer-live-confirm"
         ><input v-model="checked" type="checkbox" />Получатель, состав и место
         получения указаны верно</label
       >
-      <button class="button primary" :disabled="busy" @click="pay">
+      <button class="buyer-button buyer-primary" :disabled="busy" @click="pay">
         Продолжить к оплате
       </button></template
     >
     <template v-else-if="sheet === 'recipient'"
       ><p>{{ order.delivery?.recipientName || "Имя не указано" }}</p>
       <p>{{ order.delivery?.phone || "Телефон не указан" }}</p>
-      <p class="sub">Для изменения данных свяжитесь с менеджером.</p>
+      <p class="buyer-sub">Для изменения данных свяжитесь с менеджером.</p>
       <button
-        class="button primary"
+        class="buyer-button buyer-primary"
         @click="
           sheet = null;
           change('chat');
@@ -765,7 +765,7 @@ function product(i) {
         приложении.
       </p>
       <button
-        class="button primary"
+        class="buyer-button buyer-primary"
         @click="router.push({ path: route.path, query: { details: '1' } })"
       >
         История и отслеживание
