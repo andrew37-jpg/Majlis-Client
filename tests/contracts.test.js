@@ -180,7 +180,8 @@ test("numeric strings, nulls, unknown statuses and independent payment status", 
   assert.equal(o.total, "120000.5");
   assert.equal(o.itemCount, 2);
   assert.equal(o.quantityCount, 4);
-  assert.equal(o.paymentLabel, "awaiting_review");
+  assert.equal(o.paymentLabel, "Статус оплаты уточняется");
+  assert.equal(o.paymentStatus, "awaiting_review");
   assert.equal(o.delivery, null);
   assert.equal(o.statusName, "Статус уточняется");
   assert.equal(adaptOrder({ total: null }).total, null);

@@ -12,6 +12,7 @@ import {
 import { checkoutDecision } from "~/services/checkout.js";
 import { dateParts } from "~/services/order-presentation.js";
 import { paymentState } from "~/services/payments.js";
+import { runPaymentCommand } from "~/services/payment-command.js";
 import { orderEntryView, orderLocation } from "~/services/order-navigation.js";
 import { canChangeDelivery } from "~/services/delivery.js";
 import {
@@ -111,7 +112,9 @@ let disposed = false,
 let entryResolved = false;
 const controller = new AbortController();
 async function refresh() {
-  const dto = await service.order(route.params.id, controller.signal);
+  return applyOrder(await service.order(route.params.id, controller.signal));
+}
+async function applyOrder(dto) {
   if (disposed) return;
   order.value = adaptOrder({
     ...dto,
@@ -149,6 +152,8 @@ async function refresh() {
       })
       .catch(() => {});
   if (paid.value) {
+    // A successful read resolves an earlier ambiguous command/network error.
+    error.value = "";
     view.value = "success";
     if (!successHaptic) {
       successHaptic = true;
@@ -316,14 +321,17 @@ async function pay() {
     }
     let s = paymentState(order.value);
     if (s.canConfirm) {
-      order.value = adaptOrder(
-        await service.confirmOrder(
+      await applyOrder(
+        await runPaymentCommand(
+          service,
+          "confirmOrder",
           order.value.id,
           order.value.revision,
           controller.signal,
         ),
       );
       s = paymentState(order.value);
+      if (s.paid) return;
       if (s.failed) {
         outcome.value = order.value.payment.status;
         view.value = "failed";
@@ -331,14 +339,17 @@ async function pay() {
       }
     }
     if (s.canPrepare && !s.checkoutUrl) {
-      order.value = adaptOrder(
-        await service.preparePayment(
+      await applyOrder(
+        await runPaymentCommand(
+          service,
+          "preparePayment",
           order.value.id,
           order.value.revision,
           controller.signal,
         ),
       );
       s = paymentState(order.value);
+      if (s.paid) return;
     }
     if (s.checkoutUrl) {
       openExternal(s.checkoutUrl);

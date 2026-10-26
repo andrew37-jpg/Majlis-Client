@@ -17,7 +17,12 @@ export function adaptOrder(dto) {
     itemCount: numeric(dto.itemCount),
     quantityCount: numeric(dto.quantityCount),
     statusName: dto.statusName || "Статус уточняется",
-    paymentLabel: dto.paymentStatus || "Статус оплаты уточняется",
+    paymentLabel:
+      dto.paymentStatus === "paid"
+        ? "Оплачено"
+        : dto.paymentStatus === "refunded"
+          ? "Возвращено"
+          : "Статус оплаты уточняется",
     items: dto.items?.map((i) => ({
       ...i,
       quantity: numeric(i.quantity),

@@ -2,12 +2,12 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Majlis Client API",
-    "description": "API клиентского приложения в Telegram и MAX. Оба мессенджера используют одни методы.\nНиже описаны запросы, параметры, тела ответов и коды ошибок.\nВ разделе каждого метода доступны примеры кода и отправка запроса к текущему серверу.\n\n## Начало работы\n\n1. Получите исходную строку `initData` из SDK клиентского Telegram-бота или MAX.\n2. Выполните `POST /api/auth/client/telegram` или `POST /api/auth/client/max`:\n\n```json\n{ \"initData\": \"исходная подписанная строка SDK\" }\n```\n\n3. Сохраните `accessToken` из ответа в памяти приложения.\n4. Введите его в поле Bearer авторизации этой страницы. В приложении передавайте\n   заголовок `Authorization: Bearer <accessToken>`.\n\nСессия по умолчанию действует 8 часов. При `401` откройте Mini App заново и повторите вход\nсо свежими данными. При `503` проверьте токен бота на сервере.\nНастоящие токены и `initData` не передавайте в URL и не сохраняйте в журнале браузера.\n\n## Заказы и доступ\n\nДля главного экрана используйте `GET /api/client/orders/summary` и\n`GET /api/client/orders?scope=active&limit=20&offset=0`.\n`scope=completed` включает завершённые и отменённые заказы.\n`status` фильтрует по коду из `/api/client/order-statuses`, `q` ищет часть номера или названия товара.\nСписок — JSON-массив. Число результатов и наличие следующей страницы передаются\nв заголовках `X-Total-Count` и `X-Has-More`.\n\nВ пути карточки передавайте UUID `id`, а не номер вида `MJL-000123`.\nКлиент видит только опубликованные собственные и подтверждённо связанные заказы.\nЧужой, неопубликованный и несуществующий заказ возвращают `404`.\nВнутренние заметки и служебный аудит скрыты.\nПри входе по персональной ссылке передавайте исходную initData с подписанным start_param=order_…\nв обычный `POST /api/auth/client/telegram`. Дополнительные поля тела не нужны.\nСервер регистрирует пользователя при необходимости, привязывает заказ и возвращает orderId вместе с сессией.\nПо orderId загрузите карточку. Без start_param остаётся обычный вход и список заказов.\nПовторная ссылка открывает заказ владельцу; чужая, отозванная или неизвестная возвращает 404.\nПосле привязки заказ виден в кабинете до оплаты, в том числе связанному MAX.\nСтатус awaiting_confirmation означает «Ожидает подтверждения».\nИсправления можно запросить через обращения.\n\n## Проверка заказа и оплата\n\n1. Загрузите карточку и покажите получателя, город, товары и сумму.\n2. Кнопка Далее вызывает POST /api/client/orders/{id}/confirm с revision из карточки.\n3. Ответ содержит clientConfirmedAt и payment; этап — awaiting_payment.\n4. Кнопка Оплатить открывает payment.checkoutUrl. Сумма — только товары; доставку оплачивают отдельно в СДЭК.\n5. Оба результата Platega возвращают в Telegram Main Mini App клиентского бота.\n   URL строится сервером: https://t.me/<bot>?startapp=checkout_<UUID без дефисов>.\n   Передайте свежую подписанную initData в POST /api/auth/client/telegram и загрузите orderId из ответа.\n   Сервер проверяет доступ к опубликованному заказу; ссылка не привязывает владельца и не меняет оплату.\n   Перечитывайте карточку раз в 3–5 секунд, пока она открыта.\n6. paymentStatus=paid означает оплату; сервер сам переводит заказ в confirmed.\n\nВозврат с платёжной страницы не подтверждает оплату.\nДля возврата нужен TELEGRAM_CLIENT_BOT_USERNAME и настроенная Main Mini App; отдельные URL возврата не задаются.\nclientConfirmedAt означает проверку данных, confirmedAt — начало исполнения после оплаты.\npayment=null до первой попытки. Статусы payment: creating, pending, succeeded, failed, cancelled, expired, refunded.\ncheckoutUrl=null, если ссылка истекла, оплата недоступна или требуется проверка.\nПри requiresReview=true скройте оплату и предложите обратиться к менеджеру.\nПосле failed/cancelled/expired запросите POST /api/client/orders/{id}/payment с текущей revision.\nИстечение времени ссылки само по себе не разрешает новый платёж до подтверждения Platega.\nПовтор confirm с исходной revision принятого подтверждения безопасен. Другие старые версии дают 409.\nОшибка создания может вернуть 200 с failed/provider_rejected или creating/creation_unknown; читайте тело.\n503 при отключённой Platega не меняет заказ. total=subtotal; старое deliveryAmount в оплату не входит.\n\nСуммы передаются в валюте `currency`. Даты событий — ISO 8601 UTC, сроки — `YYYY-MM-DD`.\n`itemCount` — число позиций, `quantityCount` — количество единиц товара.\n`photoKey` — ключ файла. Позиции каталога содержат `imageId` и `imageUrl` для чтения через API с bearer-токеном.\n`selectedOptions` позиции содержит сохранённые memory и color. Изменения каталога их и цену заказа не меняют.\nСтатус оплаты не зависит от этапа заказа. Отслеживание доступно при `available=true`;\nссылка может отсутствовать даже при наличии номера.\n\n## Обращения к менеджеру\n\n`POST /api/client/orders/{id}/requests` требует заголовок `Idempotency-Key` с новым UUID:\n\n```json\n{ \"type\": \"data_correction\", \"message\": \"Исправьте номер дома в адресе\" }\n```\n\nТип `contact_manager` означает просьбу связаться с клиентом; сообщение можно пропустить.\nДля `data_correction` нужен непустой текст. Максимум — 2000 символов.\nОбращение не изменяет заказ. Оно сохраняется для обработки менеджером;\nавтоматическая отправка в бот пока не подключена.\nПри сетевом повторе сохраняйте UUID и тело: первый запрос возвращает `201`, повтор — `200`,\nизменённое тело с тем же UUID — `409`. Лимит — 10 запросов в минуту на внешний аккаунт.\n\n## Связывание Telegram и MAX\n\nСоздайте код через `POST /api/client/account-links`. В другом мессенджере вызовите\n`/accept` с `linkToken`. В первом подтвердите `/confirm` с `candidateIdentityId`.\nКод действует 10 минут. Только после финального подтверждения оба аккаунта видят общие заказы.\nСовпадение имён, телефонов или числовых ID не связывает аккаунты автоматически.\n\n## Подключение браузера\n\nНа сервере задайте `FRONTEND_ALLOWED_ORIGINS` в `.env`: адреса frontend через запятую,\nнапример `http://localhost:5173,https://frontend.example.com`. Пути и `*` запрещены.\nПри работе через ngrok можно добавить заголовок `ngrok-skip-browser-warning: 1`.\nВсе ответы `/api` имеют `Cache-Control: no-store`.\n\nОшибки: `400` — неверные поля; `401` — нужна авторизация; `403` — неверный кабинет;\n`404` — объект недоступен; `409` — конфликт; `410` — код связывания истёк;\n`429` — превышен лимит; `503` при входе — не настроен бот.",
+    "description": "API клиентского приложения в Telegram и MAX. Оба мессенджера используют одни методы.\nНиже описаны запросы, параметры, тела ответов и коды ошибок.\nВ разделе каждого метода доступны примеры кода и отправка запроса к текущему серверу.\n\n## Начало работы\n\n1. Получите исходную строку `initData` из SDK клиентского Telegram-бота или MAX.\n2. Выполните `POST /api/auth/client/telegram` или `POST /api/auth/client/max`:\n\n```json\n{ \"initData\": \"исходная подписанная строка SDK\" }\n```\n\n3. Сохраните `accessToken` из ответа в памяти приложения.\n4. Введите его в поле Bearer авторизации этой страницы. В приложении передавайте\n   заголовок `Authorization: Bearer <accessToken>`.\n\nСессия по умолчанию действует 8 часов. При `401` откройте Mini App заново и повторите вход\nсо свежими данными. При `503` проверьте токен бота на сервере.\nНастоящие токены и `initData` не передавайте в URL и не сохраняйте в журнале браузера.\n\n## Заказы и доступ\n\nДля главного экрана используйте `GET /api/client/orders/summary` и\n`GET /api/client/orders?scope=active&limit=20&offset=0`.\n`scope=completed` включает завершённые и отменённые заказы.\n`status` фильтрует по коду из `/api/client/order-statuses`, `q` ищет часть номера или названия товара.\nСписок — JSON-массив. Число результатов и наличие следующей страницы передаются\nв заголовках `X-Total-Count` и `X-Has-More`.\n\nВ пути карточки передавайте UUID `id`, а не номер вида `MJL-000123`.\nКлиент видит только опубликованные собственные и подтверждённо связанные заказы.\nЧужой, неопубликованный и несуществующий заказ возвращают `404`.\nВнутренние заметки и служебный аудит скрыты.\nПри входе по персональной ссылке передавайте исходную initData с подписанным start_param=order_…\nв обычный `POST /api/auth/client/telegram`. Дополнительные поля тела не нужны.\nСервер регистрирует пользователя при необходимости, привязывает заказ и возвращает orderId вместе с сессией.\nПо orderId загрузите карточку. Без start_param остаётся обычный вход и список заказов.\nПовторная ссылка открывает заказ владельцу; чужая, отозванная или неизвестная возвращает 404.\nПосле привязки заказ виден в кабинете до оплаты, в том числе связанному MAX.\nСтатус awaiting_confirmation означает «Ожидает подтверждения».\nИсправления можно запросить через обращения.\n\n## Проверка заказа и оплата\n\n1. Загрузите карточку и покажите получателя, город, товары и сумму.\n2. При requiresDeliverySelection=true предложите ПВЗ СДЭК или офис в Иваново.\n   PUT /api/client/orders/{id}/delivery: revision, method=cdek_pickup, pickupCode.\n   Для офиса method=ivanovo_office, pickupCode не нужен. Выбор доступен всем заказам до clientConfirmedAt.\n   Адрес ПВЗ: GET /api/shipping/cdek/pickup-points/{code} с bearer.\n   Виджет: servicePath=/api/shipping/cdek/widget, без bearer; ключ Яндекс.Карт нужен отдельно.\n   В заказе city/address/pickupName ПВЗ равны null. При сбое СДЭК — 503, заказ не меняется.\n   Кнопка Далее вызывает POST /api/client/orders/{id}/confirm с новой revision.\n3. Ответ содержит clientConfirmedAt и payment; этап — awaiting_payment.\n4. Кнопка Оплатить открывает payment.checkoutUrl. Сумма — только товары; доставку оплачивают отдельно в СДЭК.\n5. Оба результата Platega возвращают в Telegram Main Mini App клиентского бота.\n   URL строится сервером: https://t.me/<bot>?startapp=checkout_<UUID без дефисов>.\n   Передайте свежую подписанную initData в POST /api/auth/client/telegram и загрузите orderId из ответа.\n   Сервер проверяет доступ к опубликованному заказу; ссылка не привязывает владельца и не меняет оплату.\n   Перечитывайте карточку раз в 3–5 секунд, пока она открыта.\n6. paymentStatus=paid означает оплату; сервер сам переводит заказ в confirmed.\n\nВозврат с платёжной страницы не подтверждает оплату.\nДля возврата нужен TELEGRAM_CLIENT_BOT_USERNAME и настроенная Main Mini App; отдельные URL возврата не задаются.\nclientConfirmedAt означает проверку данных, confirmedAt — начало исполнения после оплаты.\npayment=null до первой попытки. Статусы payment: creating, pending, succeeded, failed, cancelled, expired, refunded.\ncheckoutUrl=null, если ссылка истекла, оплата недоступна или требуется проверка.\nПри requiresReview=true скройте оплату и предложите обратиться к менеджеру.\nПосле failed/cancelled/expired запросите POST /api/client/orders/{id}/payment с текущей revision.\nИстечение времени ссылки само по себе не разрешает новый платёж до подтверждения Platega.\nПовтор confirm с исходной revision принятого подтверждения безопасен. Другие старые версии дают 409.\nОшибка создания может вернуть 200 с failed/provider_rejected или creating/creation_unknown; читайте тело.\n503 при отключённой Platega не меняет заказ. total=subtotal; старое deliveryAmount в оплату не входит.\n\nСуммы передаются в валюте `currency`. Даты событий — ISO 8601 UTC, сроки — `YYYY-MM-DD`.\n`itemCount` — число позиций, `quantityCount` — количество единиц товара.\n`photoKey` — ключ файла. Позиции каталога содержат `imageId` и `imageUrl` для чтения через API с bearer-токеном.\n`selectedOptions` позиции содержит сохранённые memory и color. Изменения каталога их и цену заказа не меняют.\nСтатус оплаты не зависит от этапа заказа. Отслеживание доступно при `available=true`;\nссылка может отсутствовать даже при наличии номера.\n\n## Обращения к менеджеру\n\n`POST /api/client/orders/{id}/requests` требует заголовок `Idempotency-Key` с новым UUID:\n\n```json\n{ \"type\": \"data_correction\", \"message\": \"Исправьте номер дома в адресе\" }\n```\n\nТип `contact_manager` означает просьбу связаться с клиентом; сообщение можно пропустить.\nДля `data_correction` нужен непустой текст. Максимум — 2000 символов.\nОбращение не изменяет заказ. Оно сохраняется для обработки менеджером;\nавтоматическая отправка в бот пока не подключена.\nПри сетевом повторе сохраняйте UUID и тело: первый запрос возвращает `201`, повтор — `200`,\nизменённое тело с тем же UUID — `409`. Лимит — 10 запросов в минуту на внешний аккаунт.\n\n## Связывание Telegram и MAX\n\nСоздайте код через `POST /api/client/account-links`. В другом мессенджере вызовите\n`/accept` с `linkToken`. В первом подтвердите `/confirm` с `candidateIdentityId`.\nКод действует 10 минут. Только после финального подтверждения оба аккаунта видят общие заказы.\nСовпадение имён, телефонов или числовых ID не связывает аккаунты автоматически.\n\n## Подключение браузера\n\nНа сервере задайте `FRONTEND_ALLOWED_ORIGINS` в `.env`: адреса frontend через запятую,\nнапример `http://localhost:5173,https://frontend.example.com`. Пути и `*` запрещены.\nПри работе через ngrok можно добавить заголовок `ngrok-skip-browser-warning: 1`.\nВсе ответы `/api` имеют `Cache-Control: no-store`.\n\nОшибки: `400` — неверные поля; `401` — нужна авторизация; `403` — неверный кабинет;\n`404` — объект недоступен; `409` — конфликт; `410` — код связывания истёк;\n`429` — превышен лимит; `503` при входе — не настроен бот.",
     "version": "1.0"
   },
   "servers": [
     {
-      "url": "http://69c8-13-143-179-7.ngrok-free.app/"
+      "url": "http://ef82-91-92-33-204.ngrok-free.app/"
     }
   ],
   "paths": {
@@ -69,6 +69,182 @@
           },
           "403": {
             "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/shipping/cdek/pickup-points/{code}": {
+      "get": {
+        "tags": [
+          "Delivery"
+        ],
+        "summary": "Получить актуальный адрес ПВЗ по коду",
+        "description": "Для клиента и менеджера. Возвращает code, city, address, addressFull, workTime и координаты. Кеш до часа. Неизвестный или недоступный для выдачи ПВЗ — 404; СДЭК отключён или недоступен — 503.",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CdekPickupPoint"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/api/shipping/cdek/widget": {
+      "get": {
+        "tags": [
+          "Delivery"
+        ],
+        "summary": "Серверный обработчик официального виджета СДЭК",
+        "description": "Укажите URL в servicePath. action=offices или byCoordinate возвращает только ПВЗ с выдачей. action=calculate: POST application/json для расчёта тарифов. Произвольные методы API СДЭК недоступны. Без bearer; лимит 60 запросов в минуту на IP. Ошибки параметров — 400, сбой СДЭК — 503.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonElement"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Delivery"
+        ],
+        "summary": "Серверный обработчик официального виджета СДЭК",
+        "description": "Укажите URL в servicePath. action=offices или byCoordinate возвращает только ПВЗ с выдачей. action=calculate: POST application/json для расчёта тарифов. Произвольные методы API СДЭК недоступны. Без bearer; лимит 60 запросов в минуту на IP. Ошибки параметров — 400, сбой СДЭК — 503.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonElement"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -387,14 +563,14 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found"
-          },
           "401": {
             "description": "Требуется авторизация"
           },
           "403": {
             "description": "Нет доступа к этому кабинету"
+          },
+          "404": {
+            "description": "Not Found"
           }
         },
         "security": [
@@ -409,8 +585,8 @@
         "tags": [
           "Orders"
         ],
-        "summary": "Выбрать получение заказа из Авито перед оплатой",
-        "description": "Только собственный заказ из Авито в awaiting_confirmation, до clientConfirmedAt. revision — из GET заказа. method=cdek_pickup: обязательны city, address, pickupCode и pickupName из выбранного ПВЗ. method=ivanovo_office: бесплатное получение в офисе MAJLIS в Иваново, поля ПВЗ не нужны. СДЭК оплачивается отдельно перевозчику; сумма заказа не меняется. Ответ содержит новую revision и requiresDeliverySelection=false. После выбора вызывайте POST /confirm с новой revision. Чужой заказ — 404, устаревшая версия или запрещённое состояние — 409.",
+        "summary": "Выбрать получение заказа перед оплатой",
+        "description": "Любой доступный клиенту заказ в awaiting_confirmation, до clientConfirmedAt, кроме архивного. revision — из GET заказа. method=cdek_pickup: обязателен только pickupCode из выбранного ПВЗ. Код проверяется через СДЭК. Город, адрес и название ПВЗ не сохраняются. Недоступный код — 400, сбой СДЭК — 503 без изменения заказа. method=ivanovo_office: бесплатное получение в офисе MAJLIS в Иваново, поля ПВЗ не нужны. СДЭК оплачивается отдельно перевозчику; сумма заказа не меняется. Ответ содержит новую revision и requiresDeliverySelection=false. После выбора вызывайте POST /confirm с новой revision. Чужой заказ — 404, устаревшая версия или запрещённое состояние — 409.",
         "parameters": [
           {
             "name": "id",
@@ -453,6 +629,12 @@
               }
             }
           },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          },
           "404": {
             "description": "Not Found"
           },
@@ -466,11 +648,15 @@
               }
             }
           },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -509,14 +695,14 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found"
-          },
           "401": {
             "description": "Требуется авторизация"
           },
           "403": {
             "description": "Нет доступа к этому кабинету"
+          },
+          "404": {
+            "description": "Not Found"
           }
         },
         "security": [
@@ -532,7 +718,7 @@
           "Payments"
         ],
         "summary": "Подтвердить данные заказа и подготовить оплату",
-        "description": "Кнопка Далее после проверки получателя, города и товаров. Передайте revision из GET заказа. Сохраняет clientConfirmedAt, переводит awaiting_confirmation → awaiting_payment и создаёт ссылку Platega на сумму товаров. Ответ — актуальная карточка с payment. Повтор с исходной revision подтверждения безопасен и не создаёт второй платёж. payment.status=creating означает обработку; failed — доступен POST /payment; requiresReview=true — нужна помощь менеджера. 503: Platega отключена, заказ не изменён. Чужой или неопубликованный заказ — 404.",
+        "description": "Кнопка Далее после проверки получателя, доставки и товаров. Для ПВЗ достаточно pickupCode. Передайте revision из GET заказа. Сохраняет clientConfirmedAt, переводит awaiting_confirmation → awaiting_payment и создаёт ссылку Platega на сумму товаров. Ответ — актуальная карточка с payment. Повтор с исходной revision подтверждения безопасен и не создаёт второй платёж. payment.status=creating означает обработку; failed — доступен POST /payment; requiresReview=true — нужна помощь менеджера. При Platega:Enabled=false оплата сразу подтверждается локально, заказ переходит в confirmed без checkoutUrl. Чужой или неопубликованный заказ — 404.",
         "parameters": [
           {
             "name": "id",
@@ -575,6 +761,12 @@
               }
             }
           },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          },
           "404": {
             "description": "Not Found"
           },
@@ -597,12 +789,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
@@ -618,7 +804,7 @@
           "Payments"
         ],
         "summary": "Получить или повторно создать ссылку оплаты",
-        "description": "Только после подтверждения данных клиентом. Передайте текущую revision. Существующий активный платёж переиспользуется. После подтверждённой отмены/истечения/отказа создаётся новая попытка. Истечение checkoutUrl по времени само по себе не разрешает новую попытку: дождитесь сверки статуса. При creating или requiresReview повторный запрос Platega не отправляется. Ответ — карточка заказа.",
+        "description": "Только после подтверждения данных клиентом. Передайте текущую revision. Существующий активный платёж переиспользуется. После подтверждённой отмены/истечения/отказа создаётся новая попытка. Истечение checkoutUrl по времени само по себе не разрешает новую попытку: дождитесь сверки статуса. При creating или requiresReview повторный запрос Platega не отправляется. При Platega:Enabled=false новый платёж сразу подтверждается локально. Ответ — карточка заказа.",
         "parameters": [
           {
             "name": "id",
@@ -661,6 +847,12 @@
               }
             }
           },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          },
           "404": {
             "description": "Not Found"
           },
@@ -683,12 +875,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
@@ -751,6 +937,12 @@
               }
             }
           },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -760,12 +952,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
@@ -803,9 +989,6 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found"
-          },
           "400": {
             "description": "Bad Request",
             "content": {
@@ -815,6 +998,15 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          },
+          "404": {
+            "description": "Not Found"
           },
           "409": {
             "description": "Conflict",
@@ -835,12 +1027,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
@@ -879,14 +1065,14 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found"
-          },
           "401": {
             "description": "Требуется авторизация"
           },
           "403": {
             "description": "Нет доступа к этому кабинету"
+          },
+          "404": {
+            "description": "Not Found"
           }
         },
         "security": [
@@ -935,6 +1121,12 @@
               }
             }
           },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          },
           "404": {
             "description": "Not Found"
           },
@@ -957,12 +1149,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
@@ -1001,6 +1187,12 @@
               }
             }
           },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          },
           "404": {
             "description": "Not Found"
           },
@@ -1013,12 +1205,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
@@ -1066,8 +1252,8 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "description": "Created",
+          "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1076,8 +1262,8 @@
               }
             }
           },
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -1096,6 +1282,12 @@
               }
             }
           },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          },
           "404": {
             "description": "Not Found"
           },
@@ -1111,12 +1303,6 @@
           },
           "429": {
             "description": "Too Many Requests"
-          },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
@@ -1180,9 +1366,6 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found"
-          },
           "400": {
             "description": "Bad Request",
             "content": {
@@ -1198,6 +1381,9 @@
           },
           "403": {
             "description": "Нет доступа к этому кабинету"
+          },
+          "404": {
+            "description": "Not Found"
           }
         },
         "security": [
@@ -1270,14 +1456,14 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found"
-          },
           "401": {
             "description": "Требуется авторизация"
           },
           "403": {
             "description": "Нет доступа к этому кабинету"
+          },
+          "404": {
+            "description": "Not Found"
           }
         },
         "security": [
@@ -1323,8 +1509,8 @@
           "required": true
         },
         "responses": {
-          "201": {
-            "description": "Created",
+          "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1333,8 +1519,8 @@
               }
             }
           },
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -1353,6 +1539,12 @@
               }
             }
           },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          },
           "404": {
             "description": "Not Found"
           },
@@ -1365,12 +1557,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
@@ -1429,14 +1615,14 @@
               }
             }
           },
-          "404": {
-            "description": "Not Found"
-          },
           "401": {
             "description": "Требуется авторизация"
           },
           "403": {
             "description": "Нет доступа к этому кабинету"
+          },
+          "404": {
+            "description": "Not Found"
           }
         },
         "security": [
@@ -1496,6 +1682,54 @@
                 "$ref": "#/components/schemas/LinkedAccount"
               }
             ]
+          }
+        }
+      },
+      "CdekPickupPoint": {
+        "required": [
+          "code",
+          "city",
+          "address",
+          "addressFull",
+          "workTime",
+          "longitude",
+          "latitude"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "addressFull": {
+            "type": "string"
+          },
+          "workTime": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "longitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "latitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -2285,6 +2519,7 @@
           }
         }
       },
+      "JsonElement": {},
       "LinkedAccount": {
         "type": "object",
         "properties": {
@@ -2739,25 +2974,7 @@
               "string"
             ]
           },
-          "city": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "address": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
           "pickupCode": {
-            "type": [
-              "null",
-              "string"
-            ]
-          },
-          "pickupName": {
             "type": [
               "null",
               "string"
@@ -2850,6 +3067,9 @@
     },
     {
       "name": "Orders"
+    },
+    {
+      "name": "Delivery"
     },
     {
       "name": "Authentication"

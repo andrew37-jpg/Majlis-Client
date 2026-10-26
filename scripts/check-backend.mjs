@@ -22,7 +22,7 @@ try {
   });
   console.log(JSON.stringify(result, null, 2));
   console.log(
-    "Только preflight известных операций. Это не проверка авторизации, shipping, response headers успешного авторизованного ответа или полного E2E. См. docs/LIVE_ACCEPTANCE.md.",
+    "Только доступность и preflight известных операций, включая shipping. Это не проверка авторизации, ответов СДЭК, сохранения, платежа или E2E. corsPolicyWarnings отдельно отражает расхождение с документацией. См. docs/LIVE_ACCEPTANCE.md.",
   );
   process.exitCode = result.knownOperationsPreflightReady ? 0 : 1;
 } catch (e) {

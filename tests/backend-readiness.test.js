@@ -147,3 +147,78 @@ test("offline tunnel is never reported as a passing CORS/contract check", async 
   assert.equal(report.publishedKnownContract, false);
   assert.equal(report.knownOperationsPreflightReady, false);
 });
+
+test("wildcard origin is compatible with credentialless fetch, but not cookie credentials", () => {
+  const r = new Response(null, {
+    status: 204,
+    headers: {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, PUT",
+      "Access-Control-Allow-Headers":
+        "authorization,content-type,idempotency-key",
+    },
+  });
+  assert.equal(
+    corsPreflightOk(r, origin, "POST", ["authorization", "content-type"]),
+    true,
+  );
+  assert.equal(
+    corsPreflightOk(r, origin, "POST", ["authorization"], {
+      credentials: "include",
+    }),
+    false,
+  );
+  const wrong = new Response(null, {
+    status: 204,
+    headers: {
+      "Access-Control-Allow-Origin": "https://another.example.test",
+      "Access-Control-Allow-Methods": "GET",
+      "Access-Control-Allow-Headers": "authorization",
+    },
+  });
+  assert.equal(corsPreflightOk(wrong, origin, "GET", ["authorization"]), false);
+});
+
+test("shipping checks cover the public SDK bridge without disclosing buyer bearer", () => {
+  const cases = preflightCases("telegram", true);
+  const widget = cases.filter((c) => c.path === "/api/shipping/cdek/widget");
+  assert.equal(widget.length, 2);
+  assert.ok(widget.every((c) => !c.headers.includes("authorization")));
+  assert.ok(
+    widget.every((c) => !c.headers.includes("ngrok-skip-browser-warning")),
+  );
+  assert.ok(
+    widget.find((c) => c.method === "POST").headers.includes("content-type"),
+  );
+  const point = cases.find(
+    (c) => c.path === "/api/shipping/cdek/pickup-points/PREFLIGHT",
+  );
+  assert.ok(point.headers.includes("authorization"));
+});
+
+test("working wildcard preflights expose policy warning without claiming live E2E", async () => {
+  const result = await checkBackend({
+    base,
+    origin,
+    fetcher: async (url, o) => {
+      if (o.method !== "OPTIONS")
+        return new URL(url).pathname === "/openapi/client.json"
+          ? Response.json(contract)
+          : new Response(null, { status: 401 });
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods":
+            o.headers["Access-Control-Request-Method"],
+          "Access-Control-Allow-Headers":
+            o.headers["Access-Control-Request-Headers"],
+        },
+      });
+    },
+  });
+  assert.equal(result.knownOperationsPreflightReady, true);
+  assert.equal(result.corsPolicyWarnings.length, 1);
+  assert.equal(result.shippingIntegrationTested, false);
+  assert.equal(result.endToEndTested, false);
+});

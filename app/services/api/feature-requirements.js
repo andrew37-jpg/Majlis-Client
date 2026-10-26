@@ -18,6 +18,11 @@ export const featureRequirements = {
     ["post", "/api/client/orders/{id}/payment"],
   ],
   delivery: [["put", "/api/client/orders/{id}/delivery"]],
+  shipping: [
+    ["get", "/api/shipping/cdek/pickup-points/{code}"],
+    ["get", "/api/shipping/cdek/widget"],
+    ["post", "/api/shipping/cdek/widget"],
+  ],
   chat: [
     ["get", "/api/client/orders/{id}/chat/messages"],
     ["post", "/api/client/orders/{id}/chat/messages"],

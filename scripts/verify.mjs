@@ -6,6 +6,7 @@ const tests = readdirSync("tests")
 for (const args of [
   ["scripts/generate-api-types.mjs"],
   ["scripts/check-contract.mjs"],
+  ["node_modules/typescript/bin/tsc", "--project", "tsconfig.contracts.json"],
   ["--test", ...tests],
   ["scripts/nuxt.mjs", "build"],
 ]) {

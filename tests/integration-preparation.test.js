@@ -44,3 +44,11 @@ test("offline tunnel is reported as unavailable and does not clear session", asy
   );
   assert.equal(invalidated, false);
 });
+
+test("shipping contract drift is not hidden by a passing orders contract", () => {
+  const changed = structuredClone(contract);
+  delete changed.paths["/api/shipping/cdek/widget"].post;
+  const report = inspectContract(changed);
+  assert.equal(report.features.shipping.supported, false);
+  assert.equal(report.features.orders.supported, true);
+});

@@ -8,6 +8,7 @@ import { useApp } from "~/stores/app.js";
 import { useRouter } from "#imports";
 import { adaptOrder, money } from "~/services/adapters/order.js";
 import { paymentState } from "~/services/payments.js";
+import { runPaymentCommand } from "~/services/payment-command.js";
 import { openExternal } from "~/integrations/telegram/index.js";
 const props = defineProps({ orderId: { type: String, required: true } });
 const emit = defineEmits(["busy", "updated"]);
@@ -71,7 +72,9 @@ function refresh() {
 function confirm() {
   if (!checked.value || !state.value.canConfirm || mustRefresh.value) return;
   return perform(() =>
-    service.confirmOrder(
+    runPaymentCommand(
+      service,
+      "confirmOrder",
       props.orderId,
       order.value.revision,
       controller.signal,
@@ -81,7 +84,9 @@ function confirm() {
 function prepare() {
   if (!state.value.canPrepare || mustRefresh.value) return;
   return perform(() =>
-    service.preparePayment(
+    runPaymentCommand(
+      service,
+      "preparePayment",
       props.orderId,
       order.value.revision,
       controller.signal,

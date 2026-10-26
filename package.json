@@ -18,7 +18,8 @@
     "api:sync": "node scripts/sync-api.mjs",
     "verify": "node scripts/verify.mjs",
     "test:live": "node scripts/check-backend.mjs",
-    "package:frontend": "node scripts/package-frontend.mjs"
+    "package:frontend": "node scripts/package-frontend.mjs",
+    "check:types": "tsc --project tsconfig.contracts.json"
   },
   "dependencies": {
     "@cdek-it/widget": "4.1.0",
@@ -29,6 +30,7 @@
   },
   "devDependencies": {
     "node": "22.22.3",
-    "prettier": "3.6.2"
+    "prettier": "3.6.2",
+    "typescript": "5.9.3"
   }
 }

@@ -235,6 +235,7 @@ if (scenario === "chat-long") {
 let readSequence = "0";
 const json = (v, status = 200, headers = {}) =>
   new Response(JSON.stringify(v), { status, headers });
+let paymentReadFailed = false;
 const fetcher = async (url, opts) => {
   calls.value++;
   await new Promise((resolve, reject) => {
@@ -377,6 +378,11 @@ const fetcher = async (url, opts) => {
         expiresAt: "2099-01-01",
       },
     });
+    // Test the documented immediate server confirmation without a bank redirect.
+    if (["audit-server-paid", "audit-server-paid-read-error"].includes(scenario)) {
+      Object.assign(dto, {statusCode:"confirmed",paymentStatus:"paid",paid:dto.total});
+      dto.payment={status:"succeeded",amount:dto.total,currency:dto.currency,confirmedAt:"2026-10-26T00:00:00Z",checkoutUrl:null};
+    }
     if (scenario === "audit-provider-rejected")
       dto.payment = {
         id,
@@ -390,6 +396,10 @@ const fetcher = async (url, opts) => {
         requiresReview: false,
       };
     return json(dto);
+  }
+  if (url.endsWith("/" + id) && scenario === "audit-server-paid-read-error" && paymentPosts.value > 0 && !paymentReadFailed) {
+    paymentReadFailed = true;
+    return json({}, 503);
   }
   if (url.endsWith("/" + id)) return json(dto);
   return json({}, 404);
@@ -439,6 +449,11 @@ const app = createApp({
   setup() {
     return () =>
       h("div", [
+        h("aside", {
+          "data-testid": "test-mode-banner",
+          role: "note",
+          style: "position:relative;z-index:10000;background:#ffd866;color:#15151d;padding:7px 12px;text-align:center;font:600 12px sans-serif",
+        }, "ТЕСТОВЫЙ РЕЖИМ · данные fixtures · реальный API не вызывается"),
         !visual
           ? h(
               "aside",

@@ -16,9 +16,15 @@ export function preflightCases(provider = "telegram", skipWarning = false) {
       const path = template
         .replace("{audience}", "client")
         .replace("{provider}", provider)
-        .replaceAll("{id}", "00000000-0000-4000-8000-000000000001");
+        .replaceAll("{id}", "00000000-0000-4000-8000-000000000001")
+        .replaceAll("{code}", "PREFLIGHT");
       const headers = [];
-      if (!template.includes("{audience}")) headers.push("authorization");
+      // SDK widget calls use the public bridge. Never send the buyer token to it.
+      // Live GET validation confirms this route is reachable without bearer;
+      // OpenAPI security currently contradicts its own description.
+      const publicWidget = template === "/api/shipping/cdek/widget";
+      if (!template.includes("{audience}") && !publicWidget)
+        headers.push("authorization");
       // Match bodies actually sent by createApi, not HTTP method alone.
       if (
         ["put", "post"].includes(method) &&
@@ -31,11 +37,20 @@ export function preflightCases(provider = "telegram", skipWarning = false) {
         headers.push("content-type");
       if (method === "post" && /\/(requests|chat\/messages)$/.test(template))
         headers.push("idempotency-key");
-      if (skipWarning) headers.push("ngrok-skip-browser-warning");
+      if (skipWarning && !publicWidget)
+        headers.push("ngrok-skip-browser-warning");
       return { path, method: method.toUpperCase(), headers };
     });
 }
-export function corsPreflightOk(response, origin, method, headers) {
+export function corsPreflightOk(
+  response,
+  origin,
+  method,
+  headers,
+  { credentials = "omit" } = {},
+) {
+  const credentialed = credentials === "include";
+  const allowedOrigin = response.headers.get("access-control-allow-origin");
   const values = (name) =>
     (response.headers.get(name) || "").toLowerCase().split(/[,\s]+/);
   const methods = values("access-control-allow-methods");
@@ -43,12 +58,17 @@ export function corsPreflightOk(response, origin, method, headers) {
   return (
     response.ok &&
     !response.headers.get("ngrok-error-code") &&
-    // Match the backend's documented explicit-origin policy.
-    response.headers.get("access-control-allow-origin") === origin &&
-    (methods.includes(method.toLowerCase()) || methods.includes("*")) &&
+    (allowedOrigin === origin || (!credentialed && allowedOrigin === "*")) &&
+    (!credentialed ||
+      response.headers.get("access-control-allow-credentials") === "true") &&
+    (methods.includes(method.toLowerCase()) ||
+      (!credentialed && methods.includes("*"))) &&
     headers.every(
       (h) =>
-        allowed.includes(h) || (h !== "authorization" && allowed.includes("*")),
+        allowed.includes(h) ||
+        (!credentialed &&
+          h.toLowerCase() !== "authorization" &&
+          allowed.includes("*")),
     )
   );
 }
@@ -112,6 +132,10 @@ export async function checkBackend({
       });
       return {
         ...c,
+        status: r?.status ?? null,
+        allowOrigin: r?.headers.get("access-control-allow-origin") ?? null,
+        explicitOriginPolicy:
+          r?.headers.get("access-control-allow-origin") === origin,
         ok: !!r && corsPreflightOk(r, origin, c.method, c.headers),
       };
     }),
@@ -141,6 +165,12 @@ export async function checkBackend({
     preflights,
     knownOperationsPreflightReady:
       apiReachable && publishedKnownContract && preflights.every((c) => c.ok),
+    // Browser compatibility and the documentation's stricter policy are separate.
+    corsPolicyWarnings: preflights.some((c) => c.allowOrigin === "*")
+      ? [
+          "Сервер возвращает wildcard origin; OpenAPI требует явные FRONTEND_ALLOWED_ORIGINS. Согласуйте политику с backend.",
+        ]
+      : [],
     requiresPublishedContract: contract?.requiresPublishedContract || null,
     authenticatedResponseHeadersTested: false,
     shippingIntegrationTested: false,

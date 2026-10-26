@@ -1,6 +1,6 @@
 {
   "source": "openapi.json",
-  "sha256": "62c943572b16f6e98cca308f11644ef5bd0c6a26a6e000357ddcc94d70c28fdc",
+  "sha256": "243a1f9d8b046c2b4017e56d441a6f76b531b647d8f8a504e55c4f62efea8b71",
   "features": {
     "auth": {
       "supported": true,
@@ -23,6 +23,10 @@
       "missing": []
     },
     "delivery": {
+      "supported": true,
+      "missing": []
+    },
+    "shipping": {
       "supported": true,
       "missing": []
     },

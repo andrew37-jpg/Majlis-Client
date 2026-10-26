@@ -4,9 +4,10 @@ import SupportContact from "~/components/ui/SupportContact.vue";
 <template>
   <h1 class="page-title">Каталог</h1>
   <section class="card state" role="status">
-    <p>Каталог пока недоступен.</p>
+    <p>Каталог ещё не подключён.</p>
     <p class="muted">
-      Товары и цены не загружены. Попробуйте позже или обратитесь к менеджеру.
+      Для подбора товара обратитесь к менеджеру. Оформление доступно по
+      персональной ссылке на заказ.
     </p>
   </section>
   <SupportContact />
