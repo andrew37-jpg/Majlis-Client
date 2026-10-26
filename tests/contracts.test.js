@@ -67,7 +67,17 @@ test("array and pagination headers, UUID and exact bodyless linking", async () =
     fetcher: async (url, opts) => {
       calls.push({ url, opts });
       return new Response(
-        JSON.stringify(url.includes("/orders?") ? [{ id }] : { id, status: "pending", expiresAt: "2099-01-01", request: {id, status: "pending", expiresAt: "2099-01-01"}, linkToken: "test-only" }),
+        JSON.stringify(
+          url.includes("/orders?")
+            ? [{ id }]
+            : {
+                id,
+                status: "pending",
+                expiresAt: "2099-01-01",
+                request: { id, status: "pending", expiresAt: "2099-01-01" },
+                linkToken: "test-only",
+              },
+        ),
         { headers: { "X-Total-Count": "45", "X-Has-More": "true" } },
       );
     },
@@ -152,7 +162,7 @@ test("duplicate press is blocked while submitting", async () => {
   );
   const first = send(id, "contact_manager", "hello");
   await assert.rejects(send(id, "contact_manager", "hello"));
-  resolve({});
+  resolve({ id });
   await first;
   assert.equal(count, 1);
 });
@@ -167,7 +177,7 @@ test("numeric strings, nulls, unknown statuses and independent payment status", 
     items: [{ quantity: "2", lineAmount: "400" }],
     delivery: null,
   });
-  assert.equal(o.total, 120000.5);
+  assert.equal(o.total, "120000.5");
   assert.equal(o.itemCount, 2);
   assert.equal(o.quantityCount, 4);
   assert.equal(o.paymentLabel, "awaiting_review");
@@ -254,7 +264,18 @@ test("every API service operation resolves to a method and path present in suppl
       )
         return new Response("[]");
       if (url.endsWith("/logout")) return new Response(null, { status: 204 });
-      return new Response(JSON.stringify({id, user: {}, accounts: [], available: false, status: "pending", expiresAt: "2099-01-01", request: {id, status: "pending", expiresAt: "2099-01-01"}, linkToken: "test-only"}));
+      return new Response(
+        JSON.stringify({
+          id,
+          user: {},
+          accounts: [],
+          available: false,
+          status: "pending",
+          expiresAt: "2099-01-01",
+          request: { id, status: "pending", expiresAt: "2099-01-01" },
+          linkToken: "test-only",
+        }),
+      );
     },
   });
   const a = createApi(h);

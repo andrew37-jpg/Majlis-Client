@@ -1,5 +1,6 @@
+import { rememberedPosition } from "./services/navigation-context.js";
 export default {
   scrollBehavior(to, from, savedPosition) {
-    return savedPosition || { top: 0 };
+    return savedPosition || rememberedPosition(to.fullPath) || { top: 0 };
   },
 };

@@ -1,4 +1,6 @@
 <script setup>
+import DeliverySelector from "../orders/DeliverySelector.vue";
+import { canChangeDelivery } from "~/services/delivery.js";
 import PickupPoint from "../orders/PickupPoint.vue";
 import PaymentPanel from "../orders/PaymentPanel.vue";
 import ProductThumb from "../orders/ProductThumb.vue";
@@ -13,7 +15,7 @@ const { service } = useService();
 import { money, dateRange, dateLabel } from "../../services/adapters/order.js";
 import { createRequestSender } from "../../services/requests.js";
 import { copyText, openExternal } from "../../integrations/telegram/index.js";
-import { downloadCalendar } from "../../utils/calendar.js";
+import { calendarOrders, downloadCalendar } from "../../utils/calendar.js";
 const app = useApp(),
   router = useRouter(),
   busy = ref(false),
@@ -171,6 +173,31 @@ function choose(o) {
   app.selection = o;
   app.sheet = null;
 }
+function saveDelivery(body) {
+  const context = s.value;
+  run(async (current) => {
+    try {
+      const updated = await service.selectDelivery(
+        context.order.id,
+        body,
+        controller.signal,
+      );
+      current();
+      context.order = updated;
+      context.onUpdated?.(updated);
+      app.notify("Место получения сохранено");
+    } catch (e) {
+      // A failed response may follow a completed write. Read the revision before retrying.
+      try {
+        const fresh = await service.order(context.order.id, controller.signal);
+        current();
+        context.order = fresh;
+        context.onUpdated?.(fresh);
+      } catch {}
+      throw e;
+    }
+  });
+}
 function exportCalendar() {
   run(async (current) => {
     const list = (s.value.orders || []).filter((o) =>
@@ -298,8 +325,14 @@ function cancelLink() {
       <button class="button primary" @click="detail(order)">
         Открыть заказ
       </button></template
-    ><template v-else-if="s.type === 'delivery'"
-      ><div v-if="order.delivery" class="card">
+    ><template v-else-if="s.type === 'delivery'">
+      <DeliverySelector
+        v-if="canChangeDelivery(order)"
+        :order="order"
+        :disabled="busy"
+        @save="saveDelivery"
+      />
+      <div v-if="order.delivery" class="card">
         <div
           v-for="[label, key] in [
             ['Получатель', 'recipientName'],
@@ -308,7 +341,7 @@ function cancelLink() {
             ['Адрес', 'address'],
             ['Пункт выдачи', 'pickupName'],
             ['Код ПВЗ', 'pickupCode'],
-            ['Способ', 'deliveryType'],
+            ['Способ', 'method'],
           ].filter(
             ([, key]) =>
               !order.delivery.pickupCode ||
@@ -318,7 +351,16 @@ function cancelLink() {
           class="row"
         >
           <small>{{ label }}</small
-          ><span>{{ order.delivery[key] || "Не указан" }}</span>
+          ><span>{{
+            key === "method"
+              ? {
+                  cdek_pickup: "Пункт выдачи СДЭК",
+                  ivanovo_office: "Офис MAJLIS в Иваново",
+                }[order.delivery[key]] ||
+                order.delivery[key] ||
+                "Не указан"
+              : order.delivery[key] || "Не указан"
+          }}</span>
         </div>
       </div>
       <p v-else>Данные доставки пока не указаны.</p>
@@ -462,7 +504,7 @@ function cancelLink() {
     ><template v-else-if="s.type === 'calendar'"
       ><p class="muted">Добавим ожидаемые даты. Сроки могут измениться.</p>
       <label
-        v-for="o in (s.orders || []).filter((o) => o.expectedFrom)"
+        v-for="o in calendarOrders(s.orders || [])"
         :key="o.id"
         class="choice"
         :class="{ selected: selected.includes(o.id) }"
@@ -473,7 +515,7 @@ function cancelLink() {
           ></span
         ></label
       >
-      <p v-if="!(s.orders || []).some((o) => o.expectedFrom)">
+      <p v-if="!calendarOrders(s.orders || []).length">
         Нет заказов с ожидаемыми датами.
       </p>
       <button

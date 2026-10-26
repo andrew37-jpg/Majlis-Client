@@ -1,0 +1,13 @@
+Figma copy VvxJTeuuqyEfxjznCCPorV, downloaded 2026-10-22.
+background.png and order icons: get_design_context node 35:7599.
+plus.svg: node 35:7603.
+nav-orders.svg, nav-links.svg, nav-more.svg: node 35:7593 (inactive variants).
+nav-today.svg: node 35:7594 (without notification indicator).
+Original SVG root dimensions preserved. Copy icon uses a 12px visual slot with
+transform scale(.5), matching the order-number component's compact presentation.
+No reference product photos, Telegram chrome, or demo record content included.
+Onest: ../fonts/Onest.ttf, Google Fonts ofl/onest, license Onest-OFL.txt.
+
+wordmark.svg: glyph outlines generated locally from the bundled Unbounded.ttf via CoreText (MAJLIS, 44px); startup logo has no font network dependency. Loading screen is a technical fallback, not the unreceived Figma splash state.
+
+22 Oct 2026: bg-light.webp and ReferenceIcon.vue SVG paths from public Claude artifact VhPqeafh8MyUWsXG7kAp5f, iframe /_f/1792661814-3001/. Demo data not included.

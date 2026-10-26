@@ -95,7 +95,7 @@ p {
     transform 0.25s,
     filter 0.25s;
 }
-.buyer-phone.depth {
+.buyer-phone.buyer-depth {
   transform: scale(0.96);
   filter: brightness(0.6);
   pointer-events: none;
@@ -168,9 +168,9 @@ header i {
 .buyer-status small {
   font-size: 13px;
 }
-.buyer-status.paid span {
+.buyer-status.buyer-paid span {
   background: #158c7444;
-  color: #72e6bc;
+  color: var(--green);
 }
 .buyer-demo-date {
   font-size: 10px;
@@ -911,20 +911,47 @@ body,
 .buyer-shake .cdek-widget {
   animation: live-shake 0.3s;
 }
-.buyer-phone > header ~ :not(footer) {
+.buyer-phone > :not(header):not(footer):not(.buyer-live-error) {
   animation: live-enter 460ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
-.buyer-phone > :nth-child(3) {
+.buyer-phone > :nth-child(2):not(header):not(footer) {
   animation-delay: 38ms;
 }
-.buyer-phone > :nth-child(4) {
+.buyer-phone > :nth-child(3):not(header):not(footer) {
   animation-delay: 76ms;
 }
-.buyer-phone > :nth-child(5) {
+.buyer-phone > :nth-child(4):not(header):not(footer) {
   animation-delay: 114ms;
 }
-.buyer-phone > :nth-child(n + 6):not(footer) {
+.buyer-phone > :nth-child(5):not(header):not(footer) {
   animation-delay: 152ms;
+}
+.buyer-phone > :nth-child(6):not(header):not(footer) {
+  animation-delay: 190ms;
+}
+.buyer-phone > :nth-child(7):not(header):not(footer) {
+  animation-delay: 228ms;
+}
+.buyer-phone > :nth-child(8):not(header):not(footer) {
+  animation-delay: 266ms;
+}
+.buyer-phone > :nth-child(9):not(header):not(footer) {
+  animation-delay: 304ms;
+}
+.buyer-phone > :nth-child(10):not(header):not(footer) {
+  animation-delay: 342ms;
+}
+.buyer-phone > :nth-child(11):not(header):not(footer) {
+  animation-delay: 380ms;
+}
+.buyer-phone > :nth-child(12):not(header):not(footer) {
+  animation-delay: 418ms;
+}
+.buyer-phone > :nth-child(13):not(header):not(footer) {
+  animation-delay: 456ms;
+}
+.buyer-phone > :nth-child(14):not(header):not(footer) {
+  animation-delay: 494ms;
 }
 @keyframes live-enter {
   from {
@@ -953,10 +980,266 @@ body,
 }
 
 /* Explicit component baseline: global element rules must not leak into checkout. */
-.buyer-phone { font-size: 15px; margin-top: 0; }
-h1, h2, h3 { font-family: inherit; padding: 0; }
-h2 { margin: 0.83em 0; line-height: normal; }
-p { margin: 1em 0; }
-svg { width: 20px; height: 20px; flex-shrink: 0; }
-.buyer-button { display: block; width: 100%; min-height: 54px; padding: 17px 20px; border-radius: 40px; background: #232438; margin-top: 9px; }
-.buyer-button.buyer-primary { background: white; color: #10121b; }
+.buyer-phone {
+  font-size: 15px;
+  margin-top: 0;
+}
+h1,
+h2,
+h3 {
+  font-family: inherit;
+  padding: 0;
+}
+h2 {
+  margin: 0.83em 0;
+  line-height: normal;
+}
+p {
+  margin: 1em 0;
+}
+svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.buyer-button {
+  display: block;
+  width: 100%;
+  min-height: 54px;
+  padding: 17px 20px;
+  border-radius: 40px;
+  background: #232438;
+  margin-top: 9px;
+}
+.buyer-button.buyer-primary {
+  background: white;
+  color: #10121b;
+}
+
+/* Figma foundations: Onest text, Unbounded dates, amounts and headings. */
+.buyer-phone {
+  font-family: var(--font);
+  padding-top: 24px;
+}
+h1,
+h2 {
+  font-family: var(--heading);
+  font-weight: 500;
+}
+h1 {
+  font-size: 32px;
+  line-height: 0.95;
+  letter-spacing: -0.05em;
+}
+.buyer-amount {
+  font-family: var(--heading);
+  font-size: clamp(32px, 13.333vw, 52px);
+  font-weight: 500;
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+  overflow-wrap: anywhere;
+  margin-top: 18px;
+}
+.buyer-source button,
+.buyer-row strong {
+  font-family: var(--heading);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+.buyer-row strong {
+  font-size: 14px;
+}
+.buyer-row .buyer-grow,
+.buyer-row b {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.buyer-caption {
+  flex-wrap: wrap;
+}
+.buyer-source {
+  flex-wrap: wrap;
+}
+.buyer-phone footer {
+  padding-bottom: calc(
+    8px + max(var(--safe-bottom), env(safe-area-inset-bottom))
+  );
+}
+.buyer-phone .buyer-product-image img {
+  height: 210px;
+  max-width: 100%;
+}
+.buyer-questions {
+  scroll-snap-type: x proximity;
+}
+.buyer-questions button {
+  scroll-snap-align: start;
+}
+.buyer-live-confirm {
+  font-size: 13px;
+}
+@media (max-width: 350px) {
+  .buyer-row {
+    flex-wrap: wrap;
+  }
+  .buyer-row strong {
+    margin-left: auto;
+  }
+  .buyer-row .buyer-grow {
+    flex-basis: 55%;
+  }
+}
+
+.buyer-phone .buyer-success-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px;
+  font: 500 clamp(48px, 17.95vw, 70px) / 0.9 var(--heading);
+  letter-spacing: -0.06em;
+  margin: 18px 4px 10px;
+}
+.buyer-success-date small {
+  display: inline;
+  font: 500 clamp(24px, 8.2vw, 32px) / 0.9 var(--heading);
+  letter-spacing: -0.04em;
+  color: var(--accent);
+}
+.buyer-phone .buyer-success-date-full {
+  font-size: 40px;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+.buyer-thumb svg {
+  color: #737381;
+}
+/* Figma Body/Name and Caption/S at the 390px reference width. */
+.buyer-row b {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.buyer-caption {
+  font-size: 12px;
+}
+@media (max-width: 350px) {
+  .buyer-row b {
+    font-size: 15px;
+  }
+  .buyer-caption {
+    font-size: 10px;
+  }
+}
+
+.buyer-amount em {
+  margin-left: 12px;
+  font-size: clamp(24px, 8.2vw, 32px);
+  letter-spacing: -0.04em;
+}
+
+/* 390px client references with current local fonts. */
+.buyer-phone {
+  padding-inline: 12px;
+  margin-top: -12px;
+}
+.buyer-phone .buyer-card.buyer-row {
+  padding: 14px 15px;
+}
+.buyer-phone .buyer-row {
+  padding-block: 12px;
+  min-height: 67px;
+}
+.buyer-phone .buyer-row b {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.buyer-phone .buyer-row small {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.buyer-phone .buyer-thumb {
+  width: 42px;
+  height: 42px;
+}
+.buyer-phone .buyer-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+}
+.buyer-phone .buyer-caption {
+  font-size: 11px;
+  letter-spacing: 0.07em;
+  margin-top: 22px;
+  padding-inline: 6px;
+  margin-bottom: 8px;
+}
+/* Align source/amount/status centers with C-04-01 (390px) after font replacement. */
+.buyer-source button {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 7px 12px;
+}
+.buyer-amount {
+  margin-top: 12px;
+}
+.buyer-phone .buyer-sub {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.buyer-phone .buyer-status {
+  margin-top: 14px;
+}
+.buyer-phone .buyer-status span {
+  padding-block: 5px;
+}
+/* Nested product and question layouts share only navigation, not checkout spacing. */
+.buyer-phone[data-view="product"],
+.buyer-phone[data-view="chat"],
+.buyer-phone[data-view="pickup"],
+.buyer-phone[data-view="recipient"] {
+  padding-top: 0;
+  margin-top: 0;
+}
+.buyer-back {
+  display: block;
+  padding: 0 6px;
+  line-height: 20px;
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+.buyer-product-image {
+  margin-top: 0;
+  height: 230px;
+}
+.buyer-phone[data-view="product"] h2 {
+  line-height: 1.1;
+  margin: 22px 4px 24px;
+}
+.buyer-manager {
+  margin-top: 26px;
+  margin-bottom: 22px;
+}
+.buyer-avatar {
+  width: 88px;
+  height: 88px;
+}
+.buyer-manager h1 {
+  margin: 14px 0 12px;
+}
+.buyer-manager .buyer-sub {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.buyer-primary {
+  font-weight: 600;
+}
+.buyer-pills span {
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 4px 10px;
+}
+.buyer-phone[data-view="product"] h1 {
+  margin-top: 20px;
+  margin-bottom: 12px;
+}

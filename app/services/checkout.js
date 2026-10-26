@@ -1,15 +1,15 @@
-import { numeric } from "./adapters/order.js";
+import { compareDecimal } from "./decimal.js";
 import { paymentState } from "./payments.js";
 
 // Only server DTOs enter this decision. No fallback products, totals or local paid flags.
 export function checkoutDecision(order, previous, confirmed, now = Date.now()) {
   const state = paymentState(order, now);
-  if (state.paid) return "success";
+  if (state.paid && !state.refunded) return "success";
   if (!order?.id || !Array.isArray(order.items) || !order.items.length)
     throw new Error("Состав заказа не загружен. Обновите данные заказа.");
   if (
-    numeric(order.total) === null ||
-    numeric(order.total) <= 0 ||
+    compareDecimal(order.total, "0") === null ||
+    compareDecimal(order.total, "0") <= 0 ||
     !order.currency
   )
     throw new Error(
@@ -33,8 +33,8 @@ export function checkoutDecision(order, previous, confirmed, now = Date.now()) {
     return "recipient";
   if (order.requiresDeliverySelection === true) return "pickup";
   if (state.review) throw new Error("Платёж требует проверки менеджером.");
-  if (state.creating) return "checking";
-  if (!state.canConfirm && !state.canPrepare)
+  if (state.creating || state.checking) return "checking";
+  if (!state.canConfirm && !state.canPrepare && !state.checkoutUrl)
     throw new Error("Оплата недоступна для текущего состояния заказа.");
   if (!confirmed)
     throw new Error("Подтвердите получателя, состав и место получения заказа.");

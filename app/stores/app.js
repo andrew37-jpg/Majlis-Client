@@ -1,3 +1,4 @@
+import { clearPositions } from "../services/navigation-context.js";
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { useService } from "../composables/useService.js";
@@ -10,8 +11,10 @@ export const useApp = defineStore("app", () => {
     authError = ref(""),
     authLoading = ref(false),
     authStatus = ref(null),
+    views = ref({}),
     chatDrafts = ref({}),
     chatStates = ref({}),
+    questionStates = ref({}),
     profile = ref(null),
     sheet = ref(null),
     notice = ref(""),
@@ -26,8 +29,11 @@ export const useApp = defineStore("app", () => {
   function clearSession() {
     ++generation;
     service.clearSession();
+    clearPositions();
+    views.value = {};
     chatDrafts.value = {};
     chatStates.value = {};
+    questionStates.value = {};
     authorized.value = false;
     profile.value = selection.value = sheet.value = null;
     scope.value = "all";
@@ -53,7 +59,16 @@ export const useApp = defineStore("app", () => {
       const result = await service.profile();
       if (current !== generation) return;
       profile.value = result;
-      if (session.orderId) await router.replace("/orders/" + session.orderId);
+      if (session.orderId)
+        await router.replace({
+          path: "/orders/" + session.orderId,
+          // Documented signed checkout_ return controls only verification; server owns access/payment.
+          query: new URLSearchParams(raw)
+            .get("start_param")
+            ?.startsWith("checkout_")
+            ? { checkout: "1", verify: "1" }
+            : {},
+        });
       if (current !== generation) return;
       authorized.value = true;
     } catch (e) {
@@ -74,10 +89,10 @@ export const useApp = defineStore("app", () => {
     authError.value =
       "Сессия завершена. Откройте приложение заново через бота.";
   }
-  function notify(text) {
+  function notify(text, duration = 2600) {
     notice.value = text;
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => (notice.value = ""), 4500);
+    noticeTimer = setTimeout(() => (notice.value = ""), duration);
   }
   function open(type, data = {}) {
     sheet.value = { type, ...data };
@@ -101,8 +116,10 @@ export const useApp = defineStore("app", () => {
     }
   }
   return {
+    views,
     chatDrafts,
     chatStates,
+    questionStates,
     authorized,
     authError,
     authLoading,

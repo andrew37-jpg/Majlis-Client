@@ -1,4 +1,4 @@
-import { configurationError } from "./config.js";
+import { configurationError, shouldSkipNgrokWarning } from "./config.js";
 export class ApiError extends Error {
   constructor(status, message, errors = {}) {
     super(message);
@@ -25,10 +25,13 @@ export function createHttp({
   timeout = 15000,
 }) {
   let generation = 0;
+  const active = new Set();
   let token = null,
     expires = 0;
   const setSession = (session) => {
     ++generation;
+    for (const controller of active) controller.abort();
+    active.clear();
     token = session?.accessToken || null;
     expires = Date.parse(session?.expiresAt || "") || 0;
   };
@@ -41,6 +44,7 @@ export function createHttp({
       signal,
       auth = true,
       allowSessionChange = false,
+      responseType = "json",
     } = {},
   ) {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
@@ -53,6 +57,7 @@ export function createHttp({
     }
     const sessionGeneration = generation;
     const controller = new AbortController();
+    if (auth && !allowSessionChange) active.add(controller);
     const abort = () => controller.abort(signal?.reason);
     if (signal?.aborted) abort();
     else signal?.addEventListener("abort", abort, { once: true });
@@ -65,11 +70,7 @@ export function createHttp({
       const h = { Accept: "application/json", ...headers };
       if (body !== undefined) h["Content-Type"] = "application/json";
       if (auth) h.Authorization = `Bearer ${token}`;
-      if (
-        development &&
-        (ngrokWarning ||
-          /(^|\.)ngrok(-free)?\.(app|io)$/.test(new URL(baseUrl).hostname))
-      )
+      if (shouldSkipNgrokWarning(baseUrl, { development, ngrokWarning }))
         h["ngrok-skip-browser-warning"] = "1";
       const response = await fetcher(baseUrl.replace(/\/$/, "") + path, {
         method,
@@ -92,6 +93,17 @@ export function createHttp({
         error.code = "backend_unavailable";
         throw error;
       }
+      if (responseType === "blob" && response.ok) {
+        if (!response.headers.get("Content-Type")?.startsWith("image/"))
+          throw new ApiError(
+            502,
+            "Сервер вернул неподдерживаемое изображение.",
+          );
+        const data = await response.blob();
+        if (signal?.aborted || sessionGeneration !== generation)
+          throw new DOMException("Aborted", "AbortError");
+        return { data, headers: response.headers, status: response.status };
+      }
       const text = response.status === 204 ? "" : await response.text();
       let data = null;
       try {
@@ -113,12 +125,21 @@ export function createHttp({
           setSession(null);
           onUnauthorized();
         }
-        throw new ApiError(
+        const error = new ApiError(
           response.status,
           messages[response.status] ||
             "Не удалось выполнить запрос. Попробуйте позже.",
           data?.errors || {},
         );
+        if (response.status === 429) {
+          const retry = response.headers.get("Retry-After");
+          const seconds = Number(retry);
+          error.retryAfterMs =
+            retry && Number.isFinite(seconds)
+              ? Math.max(0, seconds * 1000)
+              : Math.max(0, Date.parse(retry) - Date.now()) || 60000;
+        }
+        throw error;
       }
       return { data, headers: response.headers, status: response.status };
     } catch (error) {
@@ -135,9 +156,23 @@ export function createHttp({
           : "Нет связи с сервером. Проверьте подключение.",
       );
     } finally {
+      active.delete(controller);
       clearTimeout(timer);
       signal?.removeEventListener("abort", abort);
     }
   }
-  return { request, setSession };
+  async function image(value, { signal } = {}) {
+    const url = new URL(value, baseUrl);
+    if (
+      url.origin !== new URL(baseUrl).origin ||
+      url.username ||
+      url.password ||
+      url.protocol !== "https:"
+    )
+      throw new ApiError(403, "Источник изображения недоступен.");
+    return (
+      await request(url.pathname + url.search, { signal, responseType: "blob" })
+    ).data;
+  }
+  return { request, setSession, image };
 }

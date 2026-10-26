@@ -5,6 +5,7 @@ import { useService } from "~/composables/useService.js";
 import { createChatSender, mergeMessages } from "~/services/chat.js";
 const props = defineProps({
   emptyPrompt: Boolean,
+  conversation: Boolean,
   orderId: { type: String, required: true },
 });
 const app = useApp(),
@@ -43,6 +44,18 @@ let alive = true,
   marking = false;
 const visible = () =>
   document.visibilityState === "visible" && !app.sheet && app.authorized;
+function messageDay(value) {
+  const date = new Date(value);
+  return Number.isFinite(date.getTime())
+    ? date.toLocaleDateString("ru-RU", { day: "numeric", month: "long" })
+    : "Дата не указана";
+}
+function messageTime(value) {
+  const date = new Date(value);
+  return Number.isFinite(date.getTime())
+    ? date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })
+    : "—";
+}
 async function markRead() {
   if (marking || !visible() || BigInt(seenSequence) <= BigInt(readSequence))
     return;
@@ -92,6 +105,7 @@ async function refresh(advance = false) {
   fetching = true;
   refreshing.value = true;
   error.value = "";
+  let retryDelay = 4000;
   try {
     {
       const page = await service.chatMessages(
@@ -114,6 +128,7 @@ async function refresh(advance = false) {
     await observeRows();
   } catch (e) {
     if (alive && e.name !== "AbortError") error.value = e.message;
+    if (e.status === 429) retryDelay = e.retryAfterMs || 60000;
   } finally {
     fetching = false;
     refreshing.value = false;
@@ -122,7 +137,7 @@ async function refresh(advance = false) {
       timer = setTimeout(() => {
         if (visible()) refresh();
         else schedule();
-      }, 4000);
+      }, retryDelay);
     }
   }
 }
@@ -135,6 +150,7 @@ function schedule() {
     }, 4000);
 }
 function visibilityChanged() {
+  clearTimeout(timer);
   if (visible()) {
     observeRows();
     refresh();
@@ -176,8 +192,12 @@ onScopeDispose(() => {
 });
 </script>
 <template>
-  <section class="card order-chat" aria-label="Чат заказа">
-    <h3>
+  <section
+    class="card order-chat"
+    :class="{ 'chat-conversation': conversation }"
+    aria-label="Чат заказа"
+  >
+    <h3 :class="{ 'sr-only': conversation }">
       Чат заказа
       <small v-if="unread !== '0'">Непрочитанных: {{ unread }}</small>
     </h3>
@@ -189,24 +209,40 @@ onScopeDispose(() => {
       aria-live="polite"
       aria-label="Сообщения заказа"
     >
-      <article
-        v-for="m in rows"
-        :key="m.id"
-        class="chat-message"
-        :class="{ 'from-client': m.authorRole === 'client' }"
-      >
-        <strong>{{ m.authorName }}</strong>
-        <p>{{ m.text }}</p>
-        <small
-          >{{ new Date(m.createdAt).toLocaleString("ru-RU") }} ·
-          {{ m.status === "sent" ? "Сохранено в чате" : m.status }}</small
+      <template v-for="(m, index) in rows" :key="m.id">
+        <time
+          v-if="
+            conversation &&
+            (index === 0 ||
+              new Date(rows[index - 1].createdAt).toLocaleDateString(
+                'ru-RU',
+              ) !== new Date(m.createdAt).toLocaleDateString('ru-RU'))
+          "
+          class="chat-day"
+          :datetime="m.createdAt"
+          >{{ messageDay(m.createdAt) }}</time
         >
-        <span
-          :data-sequence="String(m.sequence)"
-          class="read-marker"
-          aria-hidden="true"
-        />
-      </article>
+        <article
+          class="chat-message"
+          :class="{ 'from-client': m.authorRole === 'client' }"
+        >
+          <strong>{{ m.authorName }}</strong>
+          <p>{{ m.text }}</p>
+          <small
+            >{{
+              conversation
+                ? messageTime(m.createdAt)
+                : new Date(m.createdAt).toLocaleString("ru-RU")
+            }}
+            · {{ m.status === "sent" ? "Сохранено в чате" : m.status }}</small
+          >
+          <span
+            :data-sequence="String(m.sequence)"
+            class="read-marker"
+            aria-hidden="true"
+          />
+        </article>
+      </template>
     </div>
     <p v-if="!loading && !error && !rows.length" class="muted">
       Сообщений пока нет.
@@ -225,34 +261,48 @@ onScopeDispose(() => {
     >
       {{ refreshing ? "Загружаем…" : "Загрузить следующие 50 сообщений" }}
     </button>
-    <button v-else class="button" :disabled="refreshing" @click="refresh()">
+    <button
+      v-else-if="!conversation || error || readError"
+      class="button"
+      :disabled="refreshing"
+      @click="refresh()"
+    >
       Обновить чат
     </button>
     <form @submit.prevent="submit">
       <label class="field"
-        >Сообщение менеджеру<textarea
+        ><span :class="{ 'sr-only': conversation }">Сообщение менеджеру</span
+        ><textarea
           v-model="text"
           rows="3"
           :disabled="loading || sending || !canSend"
-          placeholder="Напишите сообщение"
+          :placeholder="conversation ? 'Сообщение' : 'Напишите сообщение'"
         />
       </label>
       <button
         class="button primary"
+        :aria-label="
+          conversation
+            ? sending
+              ? 'Отправляем…'
+              : 'Отправить в чат'
+            : undefined
+        "
         :disabled="
           loading || sending || !canSend || (!text.trim() && !emptyPrompt)
         "
       >
-        {{ sending ? "Отправляем…" : "Отправить в чат" }}
+        <template v-if="conversation"
+          ><span aria-hidden="true">↑</span></template
+        ><template v-else>{{
+          sending ? "Отправляем…" : "Отправить в чат"
+        }}</template>
       </button>
     </form>
     <p v-if="!loading && !canSend" class="muted">
       Отправка сообщений для этого заказа недоступна.
     </p>
-    <p class="muted">
-      Сообщения сохраняются в приложении. Доставка в Telegram/MAX и вложения не
-      поддерживаются.
-    </p>
+    <p class="muted chat-disclaimer">Сообщения сохраняются в приложении.</p>
   </section>
 </template>
 <style scoped>

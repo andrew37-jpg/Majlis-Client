@@ -4,6 +4,7 @@
     <command value="run" />
     <scripts><script value="dev" /></scripts>
     <node-interpreter value="$PROJECT_DIR$/node_modules/node/bin/node" />
-    <envs /><method v="2" />
+    <envs />
+    <method v="2" />
   </configuration>
 </component>

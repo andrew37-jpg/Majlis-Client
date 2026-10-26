@@ -1,3 +1,4 @@
+import { decimal, decimalMoney } from "../decimal.js";
 export const numeric = (v) => {
   if (typeof v !== "number" && typeof v !== "string") return null;
   if (typeof v === "string" && !/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(v))
@@ -12,7 +13,7 @@ export function adaptOrder(dto) {
       throw new Error("Некорректные данные заказа.");
   return {
     ...dto,
-    total: numeric(dto.total),
+    total: decimal(dto.total),
     itemCount: numeric(dto.itemCount),
     quantityCount: numeric(dto.quantityCount),
     statusName: dto.statusName || "Статус уточняется",
@@ -20,27 +21,21 @@ export function adaptOrder(dto) {
     items: dto.items?.map((i) => ({
       ...i,
       quantity: numeric(i.quantity),
-      unitPrice: numeric(i.unitPrice),
-      lineAmount: numeric(i.lineAmount),
+      unitPrice: decimal(i.unitPrice),
+      lineAmount: decimal(i.lineAmount),
     })),
     history: dto.history ?? null,
     delivery: dto.delivery || null,
   };
 }
 // Status and payment semantics are displayed as supplied by the backend.
-export function money(value, currency) {
-  if (numeric(value) === null) return "—";
-  if (!currency)
-    return `${new Intl.NumberFormat("ru-RU").format(Number(value))} (валюта не указана)`;
-  try {
-    return new Intl.NumberFormat("ru-RU", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: Number(value) % 1 ? 2 : 0,
-    }).format(Number(value));
-  } catch {
-    return `${value} ${currency}`;
-  }
+export const money = decimalMoney;
+// Split display only; all amounts still come from the same money() result.
+export function splitMoneyLabel(label) {
+  const parts = String(label).match(/^(.*\d)[\s\u00a0]+([^\d]+)$/u);
+  return parts
+    ? { amount: parts[1], unit: parts[2] }
+    : { amount: String(label), unit: "" };
 }
 export function calendarDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return null;

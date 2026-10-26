@@ -1,10 +1,11 @@
 <script setup>
-import PickupPoint from "~/components/orders/PickupPoint.vue";
-import { canChangeDelivery } from "~/services/delivery.js";
-import OrderChat from "~/components/orders/OrderChat.vue";
-import DeliverySelector from "~/components/orders/DeliverySelector.vue";
+import OrderSchedule from "~/components/orders/OrderSchedule.vue";
+import {
+  orderLocation,
+  orderBackLocation,
+} from "~/services/order-navigation.js";
 import ProductThumb from "~/components/orders/ProductThumb.vue";
-import { ref, watch } from "vue";
+import { ref, watch, onScopeDispose } from "vue";
 import { useRoute, useRouter } from "#imports";
 import { useApp } from "~/stores/app.js";
 import { useResource } from "~/composables/useResource.js";
@@ -19,9 +20,7 @@ const route = useRoute(),
   router = useRouter(),
   app = useApp(),
   history = ref(route.query.history === "1"),
-  items = ref(false),
-  deliveryBusy = ref(false),
-  deliveryError = ref("");
+  items = ref(app.views["order:" + route.params.id]?.items || false);
 const {
   data: order,
   error,
@@ -33,29 +32,27 @@ const {
 watch(
   () => route.params.id,
   () => {
-    history.value = route.query.history === "1";
-    items.value = false;
+    history.value =
+      route.query.history === "1" ||
+      app.views["order:" + route.params.id]?.history ||
+      false;
+    items.value = app.views["order:" + route.params.id]?.items || false;
     load();
   },
   { immediate: true },
 );
-async function saveDelivery(body) {
-  if (deliveryBusy.value) return;
-  deliveryBusy.value = true;
-  deliveryError.value = "";
-  const id = route.params.id;
-  try {
-    const result = await service.selectDelivery(id, body);
-    if (route.params.id === id) order.value = adaptOrder(result);
-  } catch (e) {
-    if (route.params.id === id) {
-      deliveryError.value = e.message;
-      await load();
-    }
-  } finally {
-    deliveryBusy.value = false;
-  }
-}
+watch(
+  () => route.query.history,
+  (value) => {
+    history.value = value === "1";
+  },
+);
+const contextKey = "order:" + route.params.id,
+  session = app.sessionVersion;
+onScopeDispose(() => {
+  if (app.authorized && app.sessionVersion === session)
+    app.views[contextKey] = { history: history.value, items: items.value };
+});
 function open(type) {
   app.open(type, {
     order: order.value,
@@ -74,11 +71,14 @@ async function copy() {
 }
 function manager() {
   app.selection = order.value;
-  router.push({path:"/chats",query:{order:order.value.id}});
+  router.push({ path: "/chats", query: { order: order.value.id } });
 }
 </script>
 <template>
-  <button class="back text-button" @click="router.push('/orders')">
+  <button
+    class="back text-button"
+    @click="router.push(orderBackLocation(route.query))"
+  >
     ‹ Назад</button
   ><ResourceState :loading="loading" :error="error" @retry="load"
     ><template v-if="order"
@@ -87,21 +87,13 @@ function manager() {
           {{ order.number || "Заказ" }}<Icon name="copy" /></button
         ><small>от {{ eventDate(order.createdAt) }}</small>
       </div>
-      <DeliverySelector
-        v-if="canChangeDelivery(order)"
-        :order="order"
-        :disabled="deliveryBusy"
-        @save="saveDelivery"
-      />
-      <p v-if="deliveryError" class="error" role="alert">
-        {{ deliveryError }} Проверьте обновлённый заказ.
-      </p>
-      <PickupPoint :order="order" />
       <OrderHero
         :order="order"
         detail
         @open="open('items')"
-        @pay="open('payment')"
+        @pay="
+          router.push(orderLocation(order.id, 'checkout', route.query.from))
+        "
       />
       <div v-if="true" class="card event-card">
         <div class="split">
@@ -118,7 +110,15 @@ function manager() {
           }}<span>{{ history ? "⌃" : "›" }}</span>
         </button>
       </div>
-      <div v-if="history" class="card timeline">
+      <OrderSchedule
+        v-if="history && order.schedule?.length"
+        :schedule="order.schedule"
+      />
+      <div
+        v-if="history"
+        class="card timeline"
+        aria-label="Фактическая история заказа"
+      >
         <p v-if="!order.history">История не передана сервером.</p>
         <div
           v-for="event in order.history"
@@ -145,7 +145,10 @@ function manager() {
       </div>
       <div class="card detail-rows">
         <button class="row" @click="items = !items">
-          <ProductThumb :name="order.previewName" :image-url="order.items?.[0]?.imageUrl" /><span class="row-content"
+          <ProductThumb
+            :name="order.previewName"
+            :image-url="order.items?.[0]?.imageUrl"
+          /><span class="row-content"
             ><strong>Состав</strong><small>{{ order.previewName }}</small></span
           ><b>{{ money(order.total, order.currency) }}</b
           ><Icon name="arrow" />
@@ -198,7 +201,7 @@ function manager() {
           ><Icon name="arrow" />
         </button>
       </div>
-      <OrderChat :key="order.id" :order-id="order.id" />
+
       <button class="button" @click="manager">
         <Icon name="chat" />Связаться с менеджером</button
       ><button class="text-button correction" @click="open('correction')">

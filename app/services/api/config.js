@@ -16,3 +16,19 @@ export function configurationError(baseUrl, messenger = "telegram") {
   } catch {}
   return "Сервис пока недоступен: проверьте HTTPS-адрес API в настройках приложения.";
 }
+
+// Explicit opt-in must also work in a production build served through ngrok.
+export function shouldSkipNgrokWarning(
+  baseUrl,
+  { development = false, ngrokWarning = false } = {},
+) {
+  if (ngrokWarning === true) return true;
+  try {
+    return (
+      development &&
+      /(^|\.)ngrok(-free)?\.(app|io)$/.test(new URL(baseUrl).hostname)
+    );
+  } catch {
+    return false;
+  }
+}

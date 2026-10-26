@@ -27,6 +27,7 @@ export function query(params = {}) {
 export function createApi(http, provider = "telegram") {
   if (!["telegram", "max"].includes(provider))
     throw new Error("Unsupported auth provider");
+  let authEpoch = 0;
   const checked = (value, array = false) => {
     if (
       array
@@ -98,8 +99,13 @@ export function createApi(http, provider = "telegram") {
   };
   const link = (id) => `/api/client/account-links/${idPath(id)}`;
   return {
-    clearSession: () => http.setSession(null),
+    clearSession: () => {
+      ++authEpoch;
+      http.setSession(null);
+    },
+    imageContent: (url, signal) => http.image(url, { signal }),
     async login(initData) {
+      const epoch = ++authEpoch;
       if (typeof initData !== "string" || !initData.trim())
         throw new Error("Откройте приложение через бота в Telegram или MAX.");
       const s = await post(
@@ -107,6 +113,7 @@ export function createApi(http, provider = "telegram") {
         { initData },
         { auth: false },
       );
+      if (epoch !== authEpoch) throw new DOMException("Aborted", "AbortError");
       if (
         typeof s?.accessToken !== "string" ||
         !s.accessToken.trim() ||
@@ -119,6 +126,7 @@ export function createApi(http, provider = "telegram") {
         );
       }
       if (s.orderId != null) idPath(s.orderId);
+      if (epoch !== authEpoch) throw new DOMException("Aborted", "AbortError");
       http.setSession(s);
       return s;
     },

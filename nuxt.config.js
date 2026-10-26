@@ -4,7 +4,12 @@ export default defineNuxtConfig({
   pages: true,
   devtools: { enabled: false },
   modules: ["@pinia/nuxt"],
-  css: ["~/styles/tokens.css", "~/styles/app.css"],
+  css: [
+    "~/styles/fonts.css",
+    "~/styles/tokens.css",
+    "~/styles/legacy-ui.css",
+    "~/styles/client-ui.css",
+  ],
   devServer: { host: "localhost", port: 3001 },
   runtimeConfig: {
     public: {

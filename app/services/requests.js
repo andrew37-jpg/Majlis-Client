@@ -1,8 +1,10 @@
-export function createRequestSender(send, makeId = () => crypto.randomUUID()) {
-  let previous = null,
-    busy = false;
+export function createRequestSender(
+  send,
+  makeId = () => crypto.randomUUID(),
+  state = {},
+) {
   return async (id, type, message = "") => {
-    if (busy) throw new Error("Отправка уже выполняется");
+    if (state.busy) throw new Error("Отправка уже выполняется");
     const body = { type, message: message.trim() };
     if (
       !["contact_manager", "data_correction"].includes(type) ||
@@ -11,15 +13,24 @@ export function createRequestSender(send, makeId = () => crypto.randomUUID()) {
     )
       throw new Error("Укажите сообщение до 2000 символов.");
     const signature = JSON.stringify({ id, body });
-    if (previous?.signature !== signature)
-      previous = { signature, key: makeId(), body };
-    busy = true;
+    if (state.previous?.signature !== signature)
+      state.previous = { signature, key: makeId(), body };
+    state.busy = true;
     try {
-      const result = await send(id, previous.body, previous.key);
-      previous = null;
+      const result = await send(id, state.previous.body, state.previous.key);
+      if (
+        !result ||
+        typeof result.id !== "string" ||
+        !result.id ||
+        (result.orderId && result.orderId !== id)
+      )
+        throw new Error(
+          "Сервер не подтвердил сохранение обращения. Повторите проверку.",
+        );
+      state.previous = null;
       return result;
     } finally {
-      busy = false;
+      state.busy = false;
     }
   };
 }

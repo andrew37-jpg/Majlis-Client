@@ -1,0 +1,23 @@
+/* Source: MAJLIS_Fonts 2. Verified SHA256: public/fonts/SOURCES.json.
+   Local variable WOFF2; licences are stored alongside each family. */
+@font-face {
+  font-family: "Onest";
+  src: url("/fonts/Onest.woff2?v=758d84cb") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Unbounded";
+  src: url("/fonts/Unbounded.woff2?v=b1bfaaca") format("woff2");
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/Inter.woff2?v=a5a69d41") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}

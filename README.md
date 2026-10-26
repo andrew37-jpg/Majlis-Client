@@ -1,5 +1,7 @@
 # MAJLIS — Nuxt SPA
 
+Текущий пакет клиентских референсов: [`design/majlis-client-2026-10-25`](design/majlis-client-2026-10-25). Сценарии: `05_CLIENT_FLOWS.md`. [Отчёт и границы реализации](docs/reference-implementation/REPORT.md), [матрица физических экранов](docs/reference-implementation/SCREEN_MATRIX.md), [API-пробелы](docs/reference-implementation/API_GAPS.md). Старые отчёты не заменяют этот статус.
+
 Nuxt 4.6.2, JavaScript, Pinia; `ssr: false`, файловые маршруты `app/pages`, общий layout `app/layouts/default.vue`. Повторная миграция и обновление зависимостей не выполнялись.
 
 ## Запуск

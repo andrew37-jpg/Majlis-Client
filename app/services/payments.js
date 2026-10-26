@@ -1,13 +1,24 @@
-// Only the server confirms payment. Opening checkout never changes payment status.
+// Payment facts are server DTO fields, never redirect/query/local flags.
 export function paymentState(order, now = Date.now()) {
   const payment = order?.payment;
   const review = payment?.requiresReview === true;
-  const paid = !!payment?.confirmedAt;
-  const creating = payment?.status === "creating";
+  const refunded =
+    payment?.status === "refunded" || order?.paymentStatus === "refunded";
+  const paid =
+    !refunded &&
+    (order?.paymentStatus === "paid" ||
+      !!payment?.confirmedAt ||
+      payment?.status === "succeeded");
+  const creating =
+    payment?.status === "creating" ||
+    payment?.failureCode === "creation_unknown";
+  const failed = ["failed", "cancelled", "canceled", "expired"].includes(
+    payment?.status,
+  );
   let checkoutUrl = null;
   try {
-    const url = new URL(payment?.checkoutUrl);
-    const expiry = payment?.expiresAt;
+    const url = new URL(payment?.checkoutUrl),
+      expiry = payment?.expiresAt;
     if (
       url.protocol === "https:" &&
       !url.username &&
@@ -16,17 +27,26 @@ export function paymentState(order, now = Date.now()) {
         (Number.isFinite(Date.parse(expiry)) && Date.parse(expiry) > now)) &&
       !review &&
       !paid &&
+      !refunded &&
       !creating &&
-      payment?.status !== "failed"
+      !failed
     )
       checkoutUrl = url.href;
   } catch {
-    /* No usable checkout link yet. */
+    /* No usable server link. */
   }
+  const checking =
+    !review &&
+    !paid &&
+    !refunded &&
+    (creating || (payment?.status === "pending" && !checkoutUrl));
   return {
     review,
     paid,
+    refunded,
     creating,
+    checking,
+    failed,
     checkoutUrl,
     canConfirm:
       order?.requiresDeliverySelection !== true &&
@@ -34,12 +54,15 @@ export function paymentState(order, now = Date.now()) {
       !order?.clientConfirmedAt &&
       !review &&
       !paid &&
+      !refunded &&
       !creating,
     canPrepare:
       order?.statusCode === "awaiting_payment" &&
       !!order?.clientConfirmedAt &&
       !review &&
       !paid &&
-      !creating,
+      !refunded &&
+      !creating &&
+      (!payment || failed),
   };
 }

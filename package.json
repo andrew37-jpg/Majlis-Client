@@ -17,7 +17,8 @@
     "api:contract": "node scripts/check-contract.mjs",
     "api:sync": "node scripts/sync-api.mjs",
     "verify": "node scripts/verify.mjs",
-    "test:live": "node scripts/check-backend.mjs"
+    "test:live": "node scripts/check-backend.mjs",
+    "package:frontend": "node scripts/package-frontend.mjs"
   },
   "dependencies": {
     "@cdek-it/widget": "4.1.0",

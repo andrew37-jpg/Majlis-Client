@@ -1,0 +1,36 @@
+{
+  "sourcePackage": "MAJLIS_Fonts 2",
+  "files": {
+    "public/fonts/Onest.woff2": {
+      "source": "Onest/Onest-Variable.woff2",
+      "sha256": "758d84cb444d291a5d8d5d55e14a4d17e46f08b5450bd220e0fa86504c3d26b8"
+    },
+    "public/fonts/Onest-OFL.txt": {
+      "source": "Onest/OFL.txt",
+      "sha256": "071195d8806e226faeee60259c28ca67b458227af5195a73f5cfcab06e3003bc"
+    },
+    "public/fonts/Unbounded.woff2": {
+      "source": "Unbounded/Unbounded-Variable.woff2",
+      "sha256": "b1bfaacacf4602c601ce870a9bac7cc95bcb1e4f31c7d43d1c206b22c65aa55a"
+    },
+    "public/fonts/Unbounded-OFL.txt": {
+      "source": "Unbounded/OFL.txt",
+      "sha256": "31e5d4e83955e7103c34570dd49b0570ef490800bd65b42923c0dd02445263b3"
+    },
+    "public/fonts/Inter.woff2": {
+      "source": "Inter/Inter-Variable.woff2",
+      "sha256": "a5a69d4125d6d9cff4da40922b48594b63d46a4c6423e3ce3b075db8e7d48e35"
+    },
+    "public/fonts/Inter-OFL.txt": {
+      "source": "Inter/OFL.txt",
+      "sha256": "5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57"
+    }
+  },
+  "usage": {
+    "Onest": "main interface text",
+    "Unbounded": "headings and large amounts/dates",
+    "Inter": "browser fallback Mini App chrome only"
+  },
+  "designEvidence": "reference-font-evidence.json in the supplied font package",
+  "scope": "Buyer application; complete Figma font parity is not asserted"
+}

@@ -1,10 +1,17 @@
+import { paymentState } from "./payments.js";
 import { configurationError } from "./api/config.js";
 // The API remains authoritative for publication, archive state and revision conflicts.
 export function canChangeDelivery(order) {
+  const state = paymentState(order);
   return (
     order?.statusCode === "awaiting_confirmation" &&
     order.clientConfirmedAt == null &&
-    order.isCompleted !== true
+    order.isCompleted !== true &&
+    !state.paid &&
+    !state.refunded &&
+    !state.creating &&
+    !state.review &&
+    order.payment?.status !== "pending"
   );
 }
 export function pickupCode(value) {

@@ -1,0 +1,554 @@
+/* Current source: design/majlis-client-2026-10-25. No screenshots used as UI. */
+:root {
+  --bg: #040509;
+  --surface: rgba(9, 11, 25, 0.88);
+  --line: rgba(255, 255, 255, 0.09);
+  --muted: #90919c;
+  --accent: #b5bfff;
+}
+.app-frame {
+  background: #040509 url("/design/background.png") center top / 100% auto
+    no-repeat;
+}
+main {
+  padding-top: 8px;
+}
+.card {
+  background: rgba(9, 11, 24, 0.88);
+  border: 1px solid var(--line);
+  border-radius: 23px;
+  box-shadow: none;
+}
+.buyer-phone {
+  background: transparent !important;
+  max-width: none !important;
+  padding-inline: 12px;
+}
+.buyer-phone .buyer-status {
+  margin-bottom: 18px;
+}
+.buyer-phone .buyer-success-date small {
+  text-transform: none;
+}
+.page-title {
+  font-size: clamp(32px, 10.5vw, 44px);
+  font-weight: 500;
+  line-height: 0.95;
+}
+.bottom-nav {
+  bottom: calc(34px + max(var(--safe-bottom), env(safe-area-inset-bottom)));
+  border: 1px solid var(--line);
+  border-radius: 36px;
+}
+.user-header {
+  margin-bottom: 36px;
+}
+.hero {
+  margin-top: 30px;
+}
+.hero-caption {
+  font-size: 14px;
+}
+.hero h1.dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 70px;
+  font-weight: 500;
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+}
+.hero h1.dates small {
+  font: 500 32px/0.9 var(--heading);
+  color: #aeb8e2;
+  letter-spacing: -0.04em;
+}
+.hero h1.dates-pending {
+  font-size: 44px;
+  line-height: 0.95;
+}
+.hero .status-line {
+  margin-top: 20px;
+}
+.hero-amount {
+  font-size: 52px !important;
+}
+.event-card {
+  padding: 16px;
+  margin-top: 28px;
+}
+.event-card p {
+  font-size: 16px;
+  line-height: 1.3;
+}
+.client-next {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 14px;
+}
+.client-next .split {
+  gap: 12px;
+  align-items: center;
+}
+.client-next strong {
+  font-size: 15px;
+  font-weight: 500;
+}
+.client-next b {
+  font: 500 16px/1.2 var(--heading);
+}
+.client-progress {
+  display: flex;
+  gap: 5px;
+  margin: 22px 0 10px;
+}
+.client-progress i {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  border-radius: 3px;
+  background: #ffffff35;
+}
+.client-progress .done {
+  background: #fff;
+}
+.client-progress .current::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: white;
+  border: 3px solid #647bd0;
+}
+.client-progress-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.detail-rows .row {
+  padding: 13px 0;
+}
+.order-meta {
+  margin: 12px 0 26px;
+}
+@media (max-width: 350px) {
+  .hero h1.dates {
+    font-size: 56px;
+  }
+  .hero h1.dates small {
+    font-size: 26px;
+  }
+  .hero-amount {
+    font-size: 40px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.schedule-card {
+  padding: 20px 16px !important;
+}
+.schedule-card li {
+  padding-bottom: 28px !important;
+}
+.schedule-card li strong {
+  font-size: 15px;
+  font-weight: 500;
+}
+.schedule-card li small {
+  font-size: 12px;
+}
+.schedule-card .schedule-dot {
+  width: 11px;
+  height: 11px;
+}
+.schedule-card .schedule-completed .schedule-dot {
+  background: #fff;
+  border-color: #fff;
+}
+.schedule-card .schedule-active .schedule-dot {
+  border: 3px solid #fff;
+  background: #354dff;
+  box-shadow: 0 0 0 2px #5364ff;
+}
+.general-chat-gap {
+  padding: 16px;
+  margin: 20px 0;
+}
+.chat-conversation {
+  background: none !important;
+  border: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 112px !important;
+  min-height: calc(var(--viewport-height) - 206px);
+}
+.chat-conversation .chat-feed {
+  max-height: none;
+  overflow: visible;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 300px;
+}
+.chat-conversation .chat-message {
+  max-width: 86%;
+  align-self: flex-start;
+  background: #ffffff0a;
+  border-radius: 18px 18px 18px 5px;
+  padding: 10px 13px;
+  margin: 5px 0;
+}
+.chat-conversation .chat-message.from-client {
+  align-self: flex-end;
+  background: #11185a;
+  border-radius: 18px 18px 5px 18px;
+}
+.chat-conversation .chat-message p {
+  font-size: 14px;
+  line-height: 1.3;
+  margin: 2px 0 5px;
+}
+.chat-conversation .chat-message small {
+  font-size: 10px;
+  text-align: right;
+}
+.chat-conversation .chat-message.from-client strong {
+  display: none;
+}
+.chat-conversation > .button {
+  font-size: 12px;
+  background: none;
+  border: 0;
+  padding: 10px;
+  min-height: 36px;
+  width: auto;
+  align-self: center;
+  margin: 0;
+}
+.chat-conversation form {
+  position: fixed;
+  z-index: 22;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #0b0e20;
+  border: 1px solid #ffffff22;
+  border-radius: 26px;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  width: calc(100% - 20px);
+  max-width: 410px;
+  padding: 3px;
+  bottom: calc(
+    48px + max(var(--safe-bottom), env(safe-area-inset-bottom)) +
+      max(0px, calc(100dvh - var(--viewport-height)))
+  );
+}
+.chat-conversation form .field {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.chat-conversation textarea {
+  min-height: 40px !important;
+  height: 40px;
+  max-height: 110px;
+  background: none !important;
+  border: 0 !important;
+  padding: 10px 12px !important;
+  border-radius: 22px;
+  resize: none;
+  margin: 0;
+}
+.chat-conversation form .button {
+  height: 40px;
+  min-height: 40px;
+  width: 40px;
+  flex: 0 0 40px;
+  border-radius: 50%;
+  padding: 0;
+  margin: 0;
+  font-size: 26px;
+}
+.chat-conversation .chat-disclaimer {
+  font-size: 10px;
+  text-align: center;
+  margin-top: 8px;
+  position: fixed;
+  bottom: calc(
+    104px + max(var(--safe-bottom), env(safe-area-inset-bottom)) +
+      max(0px, calc(100dvh - var(--viewport-height)))
+  );
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 406px;
+  line-height: 14px;
+  margin: 0;
+  color: #90919c;
+}
+.has-conversation .bottom-nav {
+  display: none;
+}
+/* A card that is also a row still needs its inner horizontal inset. */
+
+.app-frame:has(.offline-state) .bottom-nav {
+  display: none;
+}
+
+/* Profile: C-05-06 / C-12-06, 390px reference. Shared data stays server-owned. */
+.profile-screen {
+  margin-inline: -6px;
+}
+.profile-screen .page-title {
+  margin: 24px 6px 24px;
+  font-size: 44px;
+  line-height: 0.95;
+  letter-spacing: -0.055em;
+}
+.profile-screen .profile-identity {
+  margin: 0 6px 24px;
+  width: calc(100% - 12px);
+  gap: 15px;
+  font-size: 16px;
+}
+.profile-screen .profile-identity .avatar {
+  width: 56px;
+  height: 56px;
+  font-size: 20px;
+}
+.profile-screen .profile-identity small {
+  font-size: 12px;
+  margin-top: 4px;
+  color: #aeb8df;
+}
+.profile-screen .section-label {
+  margin: 24px 6px 8px;
+  font-size: 11px;
+  letter-spacing: 0.07em;
+}
+.profile-screen .calendar {
+  padding: 14px 15px 12px;
+  margin-top: 0;
+}
+.profile-screen .calendar-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+}
+.profile-screen .calendar h3 {
+  font: 500 18px/1.2 var(--heading);
+  letter-spacing: -0.045em;
+}
+.profile-screen .calendar-heading small {
+  font-size: 11px;
+  margin-left: auto;
+}
+.profile-screen .calendar-heading button {
+  width: 22px;
+  text-align: center;
+  color: #9da4bd;
+  font-size: 18px;
+  height: 22px;
+}
+.profile-screen .calendar-grid {
+  gap: 6px 2px;
+  margin: 8px 0 16px;
+  margin-bottom: 12px;
+}
+.profile-screen .calendar-grid small {
+  font-size: 10px;
+  line-height: 16px;
+  color: #63677c;
+}
+.profile-screen .calendar-grid button {
+  width: 32px;
+  height: 32px;
+  font-size: 13px;
+  font-weight: 400;
+}
+.profile-screen .calendar-grid button.today {
+  outline: 1.5px solid #b4b6c5;
+  outline-offset: -2px;
+}
+.profile-screen .calendar-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 16px;
+}
+.profile-screen .calendar-legend i {
+  border: 1px solid #d4d4df;
+  border-radius: 2px;
+  width: 9px;
+  height: 9px;
+}
+.profile-screen .calendar-export {
+  margin: 8px 0 0;
+  min-height: 50px;
+  border-radius: 28px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.profile-screen .row {
+  padding: 13px 15px;
+  gap: 12px;
+}
+.profile-screen .row-content strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.profile-screen .row-content small {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.profile-screen .card:not(.calendar) {
+  border-radius: 23px;
+}
+.profile-screen .unavailable-switch {
+  opacity: 0.55;
+  width: 40px;
+  height: 24px;
+}
+@media (max-width: 350px) {
+  .profile-screen .page-title {
+    font-size: 38px;
+  }
+  .profile-screen .calendar h3 {
+    font-size: 15px;
+  }
+  .profile-screen .calendar-heading small {
+    display: none;
+  }
+}
+
+/* Conversation: C-06-02 / C-06-03. Metadata is from the current order DTO. */
+.has-conversation main {
+  padding-top: 0;
+}
+.has-conversation .back {
+  font-size: 14px;
+  margin-bottom: 3px;
+}
+.chat-context {
+  width: calc(100% + 12px);
+  margin: 0 -6px 0;
+  padding: 8px;
+  min-height: 64px;
+  gap: 9px;
+}
+.chat-context .thumb {
+  width: 44px;
+  height: 44px;
+}
+.chat-context .row-content strong {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.chat-context .row-content small {
+  font-size: 11px;
+  margin-top: 4px;
+}
+.chat-context-facts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  max-width: 40%;
+  font-weight: 400;
+}
+.chat-context-facts b {
+  font: 400 11px/1.2 var(--font);
+  padding: 5px 10px;
+  background: #4f659d66;
+  border-radius: 16px;
+}
+.chat-context-facts small {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* Checkout: C-04-01, C-04-06. Compact rows follow the 390px source. */
+
+/* Home: C-01-01. Keep dates/steps dynamic, align the reference rhythm. */
+.home-screen .user-header {
+  margin-top: -12px;
+  margin-bottom: 40px;
+}
+.home-screen .hero > small {
+  margin-top: 4px;
+}
+.home-screen .hero .status-line {
+  margin-top: 16px;
+}
+.home-screen .hero .badge {
+  padding-block: 5px;
+}
+.home-screen .client-progress {
+  margin-top: 18px;
+}
+.home-screen .client-progress-caption,
+.home-screen .client-progress-caption .text-button {
+  line-height: 1.2;
+}
+.home-screen .event-card {
+  margin-inline: -6px;
+  width: calc(100% + 12px);
+}
+.home-screen .event-card p {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.home-screen .client-next {
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.chat-conversation .chat-message strong {
+  font-size: 12px;
+  font-weight: 400;
+  color: #a8aec7;
+}
+.chat-conversation .chat-day {
+  font-size: 10px;
+  line-height: 1.4;
+  color: #90919c;
+  align-self: center;
+  margin: 18px 0 5px;
+}
+.home-screen .event-card > .split small {
+  font-size: 11px;
+  line-height: 1.3;
+}
+.home-screen .client-next > small {
+  font-size: 11px;
+}
+.home-screen .client-next strong {
+  font-size: 14px;
+}
+.profile-screen .profile-identity > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}

@@ -3,9 +3,16 @@ import { ref, computed, onMounted, onScopeDispose, nextTick, watch } from "vue";
 import { useRoute, useRouter } from "#imports";
 import { useService } from "~/composables/useService.js";
 import { useApp } from "~/stores/app.js";
-import { adaptOrder, money, dateRange } from "~/services/adapters/order.js";
+import {
+  adaptOrder,
+  money,
+  dateRange,
+  splitMoneyLabel,
+} from "~/services/adapters/order.js";
 import { checkoutDecision } from "~/services/checkout.js";
+import { dateParts } from "~/services/order-presentation.js";
 import { paymentState } from "~/services/payments.js";
+import { orderEntryView, orderLocation } from "~/services/order-navigation.js";
 import { canChangeDelivery } from "~/services/delivery.js";
 import {
   copyText,
@@ -13,9 +20,10 @@ import {
   telegram,
   safeUrl,
 } from "~/integrations/telegram/index.js";
+import ProductImage from "~/components/orders/ProductImage.vue";
 import CdekWidget from "~/components/orders/CdekWidget.vue";
 import PickupPoint from "~/components/orders/PickupPoint.vue";
-import OrderChat from "~/components/orders/OrderChat.vue";
+import QuestionForm from "~/components/orders/QuestionForm.vue";
 import { bindMainButton } from "~/services/telegram-main-button.js";
 import BottomSheet from "~/components/ui/BottomSheet.vue";
 import Icon from "~/components/ui/Icon.vue";
@@ -58,7 +66,12 @@ watch(
     const from = Number(animatedTotal.value ?? old),
       target = Number(value),
       start = performance.now();
-    if (!Number.isFinite(from) || !Number.isFinite(target)) {
+    if (
+      !Number.isFinite(from) ||
+      !Number.isFinite(target) ||
+      Math.abs(from) > Number.MAX_SAFE_INTEGER / 100 ||
+      Math.abs(target) > Number.MAX_SAFE_INTEGER / 100
+    ) {
       animatedTotal.value = value;
       return;
     }
@@ -75,11 +88,15 @@ watch(
     amountFrame = requestAnimationFrame(tick);
   },
 );
+const totalParts = computed(() => splitMoneyLabel(total.value));
 const priceExpiry = computed(() => {
   const raw = order.value?.price_valid_until;
   return raw && Number.isFinite(Date.parse(raw)) ? new Date(raw) : null;
 });
-const paid = computed(() => !!order.value?.payment?.confirmedAt);
+const paid = computed(() => state.value.paid);
+const paidDate = computed(() =>
+  dateParts(order.value?.expectedFrom, order.value?.expectedTo),
+);
 const pickup = ref(null),
   statuses = ref([]);
 const deliveryLabel = computed(() =>
@@ -91,6 +108,7 @@ let disposed = false,
   timer,
   deadline = 0,
   scroll = 0;
+let entryResolved = false;
 const controller = new AbortController();
 async function refresh() {
   const dto = await service.order(route.params.id, controller.signal);
@@ -101,6 +119,25 @@ async function refresh() {
       dto.statusName ||
       statuses.value.find((s) => s.code === dto.statusCode)?.name,
   });
+  if (!entryResolved) {
+    entryResolved = true;
+    if (orderEntryView(order.value, route.query) === "details") {
+      await router.replace(
+        orderLocation(order.value.id, "details", route.query.from),
+      );
+      return dto;
+    }
+    if (
+      state.value.creating ||
+      state.value.checking ||
+      route.query.verify === "1"
+    ) {
+      // Resume verification after reopening; do not create a second payment.
+      view.value = "checking";
+      deadline = Date.now() + 120000;
+      timer = setTimeout(poll, 3000);
+    }
+  }
   const code = dto.delivery?.pickupCode;
   pickup.value = null;
   if (code)
@@ -130,11 +167,13 @@ async function poll() {
   if (document.visibilityState !== "visible") return;
   if (disposed || view.value !== "checking" || busy.value) return;
   busy.value = true;
+  let retryDelay = 3000;
   try {
     await refresh();
     error.value = "";
   } catch (e) {
     if (e.name !== "AbortError") error.value = e.message;
+    if (e.status === 429) retryDelay = e.retryAfterMs || 60000;
   } finally {
     busy.value = false;
   }
@@ -150,10 +189,11 @@ async function poll() {
     )
   ) {
     outcome.value = order.value.payment.status;
+    view.value = "failed";
     stop();
     return;
   }
-  timer = setTimeout(poll, 3000);
+  timer = setTimeout(poll, retryDelay);
 }
 function checkPayment() {
   stop();
@@ -219,7 +259,10 @@ async function primary() {
   if (busy.value || sheet.value || app.sheet) return;
   if (view.value === "pickup") return savePickup();
   if (view.value === "success")
-    return router.push({ path: route.path, query: { details: "1" } });
+    return router.replace(
+      orderLocation(order.value.id, "details", route.query.from),
+    );
+  if (state.value.creating || state.value.checking) return checkPayment();
   if (
     !order.value?.delivery?.pickupCode &&
     order.value?.delivery?.method !== "ivanovo_office" &&
@@ -281,6 +324,11 @@ async function pay() {
         ),
       );
       s = paymentState(order.value);
+      if (s.failed) {
+        outcome.value = order.value.payment.status;
+        view.value = "failed";
+        return;
+      }
     }
     if (s.canPrepare && !s.checkoutUrl) {
       order.value = adaptOrder(
@@ -296,9 +344,12 @@ async function pay() {
       openExternal(s.checkoutUrl);
       busy.value = false;
       checkPayment();
-    } else if (s.creating) {
+    } else if (s.creating || s.checking) {
       busy.value = false;
       checkPayment();
+    } else if (s.failed) {
+      outcome.value = order.value.payment.status;
+      view.value = "failed";
     } else
       throw new Error(
         s.review
@@ -363,14 +414,10 @@ function product(i) {
 <template>
   <section
     class="buyer-phone"
+    :data-view="view"
     :class="{ 'buyer-depth': sheet, 'buyer-shake': shake }"
     :inert="!!sheet"
   >
-    <header v-if="!telegram()?.initData">
-      <button @click="router.push('/')">Закрыть</button>
-      <div><b>MAJLIS</b><small>мини-приложение</small></div>
-      <i aria-hidden="true" />
-    </header>
     <button
       v-if="!['checkout', 'success', 'checking'].includes(view)"
       class="buyer-back"
@@ -387,7 +434,10 @@ function product(i) {
             {{ order.number || "Без номера" }} <Icon name="copy" />
           </button>
         </div>
-        <h1 class="buyer-amount">{{ total }}</h1>
+        <h1 class="buyer-amount" :aria-label="total">
+          <span>{{ totalParts.amount }}</span>
+          <em v-if="totalParts.unit">{{ totalParts.unit }}</em>
+        </h1>
         <p class="buyer-sub">
           {{ dateRange(order.expectedFrom, order.expectedTo) }} · ожидаемый срок
           доставки
@@ -411,10 +461,7 @@ function product(i) {
             @click="product(i)"
           >
             <span class="buyer-thumb"
-              ><img
-                v-if="safeUrl(i.imageUrl)"
-                :src="i.imageUrl"
-                :alt="i.name" /><Icon v-else name="box"
+              ><ProductImage :image-url="i.imageUrl" :name="i.name"
             /></span>
             <div class="buyer-grow">
               <b>{{ i.name }}</b
@@ -429,7 +476,9 @@ function product(i) {
             Состав заказа не предоставлен.
           </p>
         </div>
-        <div class="buyer-caption">ПРОВЕРЬТЕ ДАННЫЕ <span>ДАННЫЕ ЗАКАЗА</span></div>
+        <div class="buyer-caption">
+          ПРОВЕРЬТЕ ДАННЫЕ <span>ДАННЫЕ ЗАКАЗА</span>
+        </div>
         <div class="buyer-card">
           <button class="buyer-row" @click="sheet = 'recipient'">
             <span class="buyer-icon"><Icon name="user" /></span>
@@ -439,7 +488,7 @@ function product(i) {
             </div>
             <Icon name="arrow" /></button
           ><button class="buyer-row" @click="change('pickup')">
-            <span class="buyer-icon"><Icon name="truck" /></span>
+            <span class="buyer-icon"><Icon name="pin" /></span>
             <div class="buyer-grow">
               <b :class="{ 'buyer-link': !order.delivery?.pickupCode }">{{
                 deliveryLabel
@@ -454,7 +503,10 @@ function product(i) {
             <Icon name="arrow" />
           </button>
         </div>
-        <button class="buyer-card buyer-row buyer-after" @click="sheet = 'after'">
+        <button
+          class="buyer-card buyer-row buyer-after"
+          @click="sheet = 'after'"
+        >
           <span class="buyer-icon"><Icon name="shield" /></span>
           <div class="buyer-grow">
             <b>Что будет после оплаты</b
@@ -465,17 +517,17 @@ function product(i) {
         <button class="buyer-textlink" @click="change('chat')">
           Вопрос менеджеру
         </button>
-        <button v-if="state.canPrepare" class="buyer-textlink" @click="checkPayment">
+        <button
+          v-if="state.canPrepare"
+          class="buyer-textlink"
+          @click="checkPayment"
+        >
           Проверить оплату
         </button>
       </template>
       <template v-else-if="view === 'product'">
         <div class="buyer-product-image">
-          <img
-            v-if="safeUrl(item.imageUrl)"
-            :src="item.imageUrl"
-            :alt="item.name"
-          /><span v-else>Изображение не предоставлено</span>
+          <ProductImage :image-url="item.imageUrl" :name="item.name" />
         </div>
         <h1>{{ item.name }}</h1>
         <div class="buyer-pills">
@@ -492,7 +544,10 @@ function product(i) {
             <small>{{ key }}</small
             ><span>{{ value }}</span>
           </div>
-          <p v-if="!Object.keys(item.attributes || {}).length" class="buyer-sub">
+          <p
+            v-if="!Object.keys(item.attributes || {}).length"
+            class="buyer-sub"
+          >
             Характеристики не предоставлены.
           </p>
         </div>
@@ -542,7 +597,10 @@ function product(i) {
           <p>{{ order.delivery?.recipientName || "Не указан" }}</p>
           <p>{{ order.delivery?.phone || "Телефон не указан" }}</p>
         </div>
-        <button class="buyer-textlink" @click="change('chat')">
+        <button
+          class="buyer-textlink"
+          @click="app.open('correction', { order })"
+        >
           Уточнить данные у менеджера
         </button></template
       >
@@ -554,31 +612,17 @@ function product(i) {
         </div>
         <div class="buyer-card buyer-row">
           <span class="buyer-thumb"
-            ><img
-              v-if="safeUrl(order.items?.[0]?.imageUrl)"
-              :src="order.items[0].imageUrl"
-              alt="" /><Icon v-else name="box"
+            ><ProductImage :image-url="order.items?.[0]?.imageUrl"
           /></span>
           <div class="buyer-grow">
             <small>Вопрос по заказу</small><b>{{ order.previewName }}</b>
           </div>
           <small class="buyer-link">{{ order.number }}</small>
         </div>
-        <div class="buyer-caption">БЫСТРЫЙ ВОПРОС</div>
-        <div class="buyer-questions">
-          <button
-            v-for="q in [
-              'Можно другой цвет?',
-              'Можно быстрее?',
-              'Есть гарантия?',
-            ]"
-            :key="q"
-            @click="app.chatDrafts[order.id] = q"
-          >
-            {{ q }}
-          </button>
-        </div>
-        <OrderChat empty-prompt :order-id="order.id"
+        <QuestionForm
+          :key="order.id"
+          :order-id="order.id"
+          :order-number="order.number"
       /></template>
       <template v-else-if="view === 'checking'"
         ><div v-if="!elapsed && !outcome" class="buyer-spinner" />
@@ -600,32 +644,67 @@ function product(i) {
                 : "Банк подтверждает платёж…"
           }}
         </p>
-        <button v-if="elapsed || outcome" class="buyer-primary" @click="checkPayment">
+        <button
+          v-if="elapsed || outcome"
+          class="buyer-primary"
+          @click="checkPayment"
+        >
           Проверить ещё раз</button
         ><button class="buyer-textlink" @click="change('checkout')">
           Вернуться к заказу
         </button></template
       >
+      <template v-else-if="view === 'failed'">
+        <span class="result-icon"><Icon name="alert" /></span>
+        <h1>Оплата не прошла</h1>
+        <p class="buyer-sub">
+          Платёжный статус обновлён сервером. Проверьте заказ перед новой
+          попыткой.
+        </p>
+        <button class="buyer-button buyer-primary" @click="change('checkout')">
+          Повторить оплату
+        </button>
+        <button class="buyer-button" @click="change('chat')">
+          Написать менеджеру
+        </button>
+      </template>
       <template v-else-if="view === 'success'"
         ><p class="buyer-sub">Заказ {{ order.number }} оплачен</p>
-        <h1 class="buyer-amount">
-          {{ dateRange(order.expectedFrom, order.expectedTo) }}
+        <h1
+          class="buyer-success-date"
+          :class="{ 'buyer-success-date-full': !paidDate.days }"
+        >
+          <template v-if="paidDate.days"
+            ><span>{{ paidDate.days }}</span>
+            <small>{{ paidDate.unit }}</small></template
+          >
+          <template v-else>{{ paidDate.label }}</template>
         </h1>
         <p class="buyer-sub">ожидаемый срок доставки</p>
         <p class="buyer-status buyer-paid">
           <span>Оплачено</span
-          >{{ money(order.payment.amount, order.payment.currency) }}
+          >{{
+            money(
+              order.payment?.amount ?? order.paid,
+              order.payment?.currency || order.currency,
+            )
+          }}
         </p>
         <div class="buyer-card buyer-row">
           <span class="buyer-thumb"
-            ><img
-              v-if="safeUrl(order.items?.[0]?.imageUrl)"
-              :src="order.items[0].imageUrl"
-              alt="" /><Icon v-else name="box"
+            ><ProductImage :image-url="order.items?.[0]?.imageUrl"
           /></span>
           <div>
             <b>{{ order.previewName }}</b
-            ><small>{{ order.number }} · {{ total }}</small>
+            ><small
+              >{{ order.number }} ·
+              {{
+                money(
+                  order.payment?.amount ?? order.paid,
+                  order.payment?.currency || order.currency,
+                )
+              }}</small
+            >
           </div>
         </div>
         <div class="buyer-card buyer-row">
@@ -636,7 +715,7 @@ function product(i) {
           </div>
         </div>
         <div class="buyer-card buyer-row">
-          <span class="buyer-icon"><Icon name="truck" /></span>
+          <span class="buyer-icon"><Icon name="pin" /></span>
           <div>
             <b>{{ deliveryLabel }}</b
             ><small>{{ pickup?.addressFull || order.delivery?.address }}</small>
@@ -699,6 +778,7 @@ function product(i) {
   <BottomSheet
     v-if="sheet"
     swipe
+    variant="checkout"
     :busy="busy"
     :title="
       {
@@ -724,7 +804,9 @@ function product(i) {
         менеджера.
       </p>
       <button class="buyer-button buyer-primary" disabled>Выбрать чат</button
-      ><button class="buyer-button" disabled>Скопировать ссылку</button></template
+      ><button class="buyer-button" disabled>
+        Скопировать ссылку
+      </button></template
     >
     <template v-else-if="sheet === 'method'"
       ><p>Оплата всего заказа · {{ total }}</p>
@@ -747,10 +829,10 @@ function product(i) {
         class="buyer-button buyer-primary"
         @click="
           sheet = null;
-          change('chat');
+          app.open('correction', { order });
         "
       >
-        Уточнить у менеджера
+        Передать исправления менеджеру
       </button></template
     >
     <template v-else-if="sheet === 'terms'"
@@ -766,7 +848,9 @@ function product(i) {
       </p>
       <button
         class="buyer-button buyer-primary"
-        @click="router.push({ path: route.path, query: { details: '1' } })"
+        @click="
+          router.push(orderLocation(order.id, 'history', route.query.from))
+        "
       >
         История и отслеживание
       </button></template

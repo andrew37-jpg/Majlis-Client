@@ -5,16 +5,19 @@ import { canChangeDelivery } from "~/services/delivery.js";
 const props = defineProps({ order: Object, disabled: Boolean });
 const emit = defineEmits(["save"]);
 const method = ref(""),
-  showMap = ref(false);
+  showMap = ref(false),
+  draftPickup = ref("");
 watch(
   () => [props.order?.id, props.order?.revision],
   () => {
     method.value = "";
+    draftPickup.value = "";
     showMap.value = false;
   },
   { immediate: true },
 );
 watch(method, () => {
+  draftPickup.value = "";
   showMap.value = false;
 });
 function save(code) {
@@ -57,7 +60,19 @@ function save(code) {
         >
           Открыть карту СДЭК
         </button>
-        <CdekWidget v-if="showMap" :disabled="disabled" @choose="save" />
+        <CdekWidget
+          v-if="showMap"
+          :disabled="disabled"
+          @choose="(code) => (draftPickup = code)"
+        />
+        <button
+          v-if="draftPickup"
+          class="button primary"
+          :disabled="disabled"
+          @click="save(draftPickup)"
+        >
+          Выбрать · {{ draftPickup }}
+        </button>
       </template>
       <button
         v-if="method === 'ivanovo_office'"

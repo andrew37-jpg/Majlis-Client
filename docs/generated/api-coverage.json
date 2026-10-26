@@ -1,0 +1,53 @@
+{
+  "source": "openapi.json",
+  "sha256": "62c943572b16f6e98cca308f11644ef5bd0c6a26a6e000357ddcc94d70c28fdc",
+  "features": {
+    "auth": {
+      "supported": true,
+      "missing": []
+    },
+    "profile": {
+      "supported": true,
+      "missing": []
+    },
+    "orders": {
+      "supported": true,
+      "missing": []
+    },
+    "statuses": {
+      "supported": true,
+      "missing": []
+    },
+    "payment": {
+      "supported": true,
+      "missing": []
+    },
+    "delivery": {
+      "supported": true,
+      "missing": []
+    },
+    "chat": {
+      "supported": true,
+      "missing": []
+    },
+    "accounts": {
+      "supported": true,
+      "missing": []
+    },
+    "requests": {
+      "supported": true,
+      "missing": []
+    }
+  },
+  "requiresPublishedContract": {
+    "catalog": "Каталог: список, поиск, фильтры и карточка товара",
+    "cart": "Корзина: чтение, позиции, количество, оформление",
+    "accessories": "Аксессуары: совместимость и изменение состава заказа",
+    "recipient": "Сохранение получателя с контролем revision",
+    "sharedPayment": "Подготовка защищённой ссылки оплаты другим человеком",
+    "preferences": "Сохранение уведомлений и привязка заказа по коду",
+    "manager": "Создание и правка заказов, шаблоны, этапы и нормы менеджера",
+    "generalChat": "Общий чат с менеджером без orderId"
+  },
+  "fullySpecified": false
+}
