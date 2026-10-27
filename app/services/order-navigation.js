@@ -26,14 +26,14 @@ export function orderLocation(id, mode = "details", from) {
       : mode === "checkout"
         ? { checkout: "1" }
         : { details: "1" };
-  if (from === "home") query.from = "home";
+  if (["home", "profile"].includes(from)) query.from = from;
   return { path: `/orders/${id}`, query };
 }
 
 export const usesOrderDetails = (query) =>
   query.details === "1" || query.history === "1";
 export const orderBackLocation = (query) =>
-  query.from === "home" ? "/" : "/orders";
+  query.from === "home" ? "/" : query.from === "profile" ? "/profile" : "/orders";
 
 export function orderEntryView(order, query) {
   if (usesOrderDetails(query)) return "details";

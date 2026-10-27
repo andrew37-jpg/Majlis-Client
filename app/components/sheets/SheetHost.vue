@@ -42,7 +42,7 @@ const titles = {
   tracking: "Отслеживание",
   correction: "Ошибка в данных",
   choose: "По какому заказу?",
-  bind: "Привязать заказ",
+  bind: "Привязать заказ по коду",
   name: "Изменить имя",
   accounts: "Другой мессенджер",
   calendar: "В календарь телефона",
@@ -52,7 +52,7 @@ const titles = {
 };
 const title = computed(() =>
   s.value?.type === "payment"
-    ? "Оплата заказа"
+    ? `Оплата ${money(order.value?.total, order.value?.currency)}`
     : titles[s.value?.type] || "Информация",
 );
 const dirty = computed(
@@ -131,7 +131,7 @@ function close() {
 }
 function detail(o) {
   app.sheet = null;
-  router.push("/orders/" + o.id);
+  router.push({ path: "/orders/" + o.id, query: { details: "1" } });
 }
 function copy(value) {
   run(async (current) => {
@@ -267,19 +267,22 @@ function cancelLink() {
     v-if="s"
     :key="s.type"
     :title="title"
+    :variant="
+      ['payment', 'items', 'correction'].includes(s.type)
+        ? 'reference'
+        : undefined
+    "
+    swipe
     :dirty="dirty"
     :busy="busy"
     @close="close"
     ><p
       v-if="
-        order &&
-        ['items', 'payment', 'delivery', 'tracking', 'correction'].includes(
-          s.type,
-        )
+        order && ['items', 'payment', 'delivery', 'tracking'].includes(s.type)
       "
-      class="muted"
+      class="muted sheet-subtitle"
     >
-      {{ order.number
+      {{ s.type === "payment" ? "Заказ " + order.number + "." : order.number
       }}<template v-if="s.type === 'items'">
         · {{ order.itemCount ?? "—" }} позиции,
         {{ order.quantityCount ?? "—" }} шт. ·
@@ -297,29 +300,30 @@ function cancelLink() {
         <p v-if="!order?.items">Состав не передан сервером.</p>
         <p v-else-if="!order.items.length">В заказе нет позиций.</p>
         <div v-for="i in order?.items" :key="i.id" class="row">
-          <ProductThumb v-if="s.type === 'items'" :name="i.name" />
+          <ProductThumb
+            v-if="i.imageUrl"
+            :name="i.name"
+            :image-url="i.imageUrl"
+          /><span v-else class="thumb delivery-icon"
+            ><Icon name="phone"
+          /></span>
           <div class="row-content">
             <strong>{{ i.name }}</strong
             ><small v-if="s.type === 'items'"
               >{{ i.quantity ?? "—" }} шт.
-              {{
-                Object.entries(i.attributes || {})
-                  .map(([k, v]) => `${k}: ${v}`)
-                  .join(" · ")
-              }}</small
-            ><button
-              v-if="i.productUrl"
-              class="text-button accent"
-              @click="external(i.productUrl)"
-            >
-              Товар в магазине ↗
-            </button>
+            </small>
           </div>
           <b>{{ money(i.lineAmount, order.currency) }}</b>
         </div>
-        <div class="row">
-          <span>Доставка до {{ order?.delivery?.carrier || "получателя" }}</span
-          ><b>{{ money(order?.deliveryAmount, order?.currency) }}</b>
+        <div class="row delivery-item">
+          <span class="thumb delivery-icon"><Icon name="truck" /></span>
+          <div class="row-content">
+            <strong
+              >Доставка до
+              {{ order?.delivery?.carrier || "получателя" }}</strong
+            ><small>до пункта выдачи</small>
+          </div>
+          <b>{{ money(order?.deliveryAmount, order?.currency) }}</b>
         </div>
       </div>
       <button class="button primary" @click="detail(order)">
@@ -402,7 +406,9 @@ function cancelLink() {
       v-else-if="s.type === 'correction'"
       @submit.prevent="submitCorrection"
     >
-      <p class="muted">Сообщите, какие данные нужно проверить.</p>
+      <p class="muted sheet-subtitle">
+        Заказ {{ order.number }}. Менеджер проверит и исправит.
+      </p>
       <label
         v-for="c in [
           'Получатель или телефон',
@@ -413,7 +419,13 @@ function cancelLink() {
         :key="c"
         class="choice"
         :class="{ selected: category === c }"
-        ><input v-model="category" type="radio" :value="c" />{{ c }}</label
+        ><input
+          v-model="category"
+          type="radio"
+          name="correction-category"
+          :value="c"
+          :disabled="busy || !!success"
+        />{{ c }}</label
       ><label class="field"
         ><span class="sr-only">Что не так?</span
         ><textarea
@@ -421,7 +433,7 @@ function cancelLink() {
           maxlength="1900"
           placeholder="Что не так? Например: телефон +7 900…"
           rows="3"
-          :disabled="busy"
+          :disabled="busy || !!success"
         /></label
       ><button class="button primary" :disabled="busy || !!success">
         {{ busy ? "Сохраняем…" : "Отправить менеджеру" }}
@@ -442,8 +454,8 @@ function cancelLink() {
     >
     <template v-else-if="s.type === 'bind'">
       <p class="muted">
-        Привязка заказа по коду пока не подключена. Необходим отдельный метод
-        API.
+        Привязка по коду пока недоступна. Откройте персональную ссылку менеджера
+        в Telegram.
       </p>
       <label class="field">Код<input disabled placeholder="Код заказа" /></label
       ><button class="button primary" disabled>Привязать</button>
@@ -582,3 +594,144 @@ function cancelLink() {
     </p></BottomSheet
   >
 </template>
+
+<style scoped>
+.sheet-subtitle {
+  font-size: 13px;
+  color: #9394a3;
+  line-height: 1.4;
+  margin: 6px 0 17px;
+}
+.sheet-items {
+  margin: 16px 0;
+  padding: 0 14px;
+  border-radius: 24px;
+  background: #0b0d1d66;
+}
+.sheet-items .row {
+  padding: 12px 0;
+  gap: 12px;
+  min-height: 69px;
+  border-bottom: 1px solid #ffffff14;
+}
+.sheet-items .row:last-child {
+  border: 0;
+}
+.sheet-items .thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: #ffffff13;
+}
+.sheet-items strong {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.sheet-items small {
+  font-size: 13px;
+  color: #9394a3;
+  margin-top: 4px;
+}
+.sheet-items b {
+  font: 500 16px/1.2 var(--heading);
+  letter-spacing: -0.05em;
+  flex-shrink: 0;
+}
+.delivery-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #b7b7c5;
+  flex-shrink: 0;
+}
+form .choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  min-height: 53px;
+  margin: 8px 0;
+  background: #ffffff14;
+  border: 1.5px solid transparent;
+  border-radius: 28px;
+  font-size: 16px;
+}
+form .choice.selected {
+  border-color: white;
+}
+form .choice input {
+  appearance: none;
+  flex-shrink: 0;
+  margin: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid #858696;
+  background: transparent;
+}
+form .choice input:checked {
+  border: 6px solid white;
+  background: #222437;
+}
+form .field {
+  margin: 14px 0 16px;
+}
+form textarea {
+  border: 0;
+  border-radius: 26px;
+  min-height: 85px;
+  background: #ffffff14;
+  padding: 14px 15px;
+  font: 16px/1.4 var(--font);
+  resize: vertical;
+}
+form .button.primary,
+.sheet-items + .button.primary {
+  min-height: 56px;
+  font-size: 17px;
+  font-weight: 600;
+}
+</style>
+<style scoped>
+form .choice.selected {
+  box-shadow: none !important;
+}
+form textarea {
+  height: 82px;
+  min-height: 82px;
+  margin-top: 0;
+}
+form .button.primary {
+  margin: 0;
+}
+</style>
+<style scoped>
+.sheet-subtitle {
+  margin-bottom: 13px;
+}
+.sheet-items .row {
+  min-height: 65px;
+  padding-block: 10px;
+}
+.sheet-items + .button.primary {
+  margin-bottom: 0;
+}
+form .choice {
+  min-height: 51px;
+  padding-block: 12px;
+}
+form .field {
+  margin: 8px 0;
+}
+</style>
+<style scoped>
+form textarea {
+  resize: none;
+}
+form textarea:placeholder-shown {
+  white-space: nowrap;
+  overflow-x: hidden;
+  text-overflow: ellipsis;
+}
+</style>

@@ -1,5 +1,14 @@
 // Published operations only. A database table is not a client API contract.
 export const featureRequirements = {
+  catalog: [
+    ["get", "/api/client/categories"],
+    ["get", "/api/client/products"],
+    ["get", "/api/client/products/{id}"],
+  ],
+  media: [
+    ["get", "/api/media/images/{id}/content"],
+    ["get", "/api/media/images/{id}/url"],
+  ],
   auth: [
     ["post", "/api/auth/{audience}/{provider}"],
     ["get", "/api/auth/me"],
@@ -43,7 +52,6 @@ export const featureRequirements = {
 };
 // No route names or DTOs are guessed for operations not present in the saved contract.
 export const unpublishedFeatures = {
-  catalog: "Каталог: список, поиск, фильтры и карточка товара",
   cart: "Корзина: чтение, позиции, количество, оформление",
   accessories: "Аксессуары: совместимость и изменение состава заказа",
   recipient: "Сохранение получателя с контролем revision",

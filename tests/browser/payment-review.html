@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><title>MAJLIS — оплата и шторки</title
+  ><style>
+    body {
+      margin: 0;
+      background: #202127;
+      color: white;
+      font: 14px/18px system-ui;
+    }
+    nav {
+      padding: 12px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    a {
+      color: #bec8ff;
+    }
+    button {
+      cursor: pointer;
+    }
+    iframe {
+      display: block;
+      border: 0;
+      margin: auto;
+      width: 390px;
+      max-width: 100%;
+    }
+  </style>
+  <nav>
+    ТЕСТОВЫЕ ДАННЫЕ · <a href="?state=1">Оплата получена</a
+    ><a href="?state=2">Отказ банка</a><a href="?state=3">Заказ привязан</a
+    ><a href="?state=4">Ссылка отменена</a
+    ><a href="?state=5">Ссылка не найдена</a><a href="?state=6">Шторка оплаты</a
+    ><a href="?state=7">Состав заказа</a><a href="?state=8">Ошибка в данных</a
+    ><button id="paid">Тест: оплатить</button
+    ><button id="failed">Тест: банк отказал</button>
+  </nav>
+  <iframe title="Сценарий оплаты на тестовых данных"></iframe>
+  <script>
+    const q = new URLSearchParams(location.search),
+      s = Math.min(8, Math.max(1, Number(q.get("state")) || 1)),
+      w = Number(q.get("width")) || 390,
+      f = document.querySelector("iframe");
+    document.body.style.minWidth = w + 24 + "px";
+    f.style.width = w + "px";
+    f.style.height = (Number(q.get("height")) || 844) + "px";
+    const id = "a1000000-0000-4000-8000-000000000001";
+    f.src =
+      (s >= 3 && s <= 5
+        ? "/result/reference"
+        : s === 7
+          ? "/"
+          : "/orders/" + id) +
+      (s <= 2 ? "?checkout=1" : "?details=1") +
+      "&case=payment-ref-" +
+      s +
+      "&visual=1";
+    for (const kind of ["paid", "failed"])
+      document.getElementById(kind).onclick = () =>
+        f.contentWindow.postMessage(
+          { type: "reference-bank", kind },
+          location.origin,
+        );
+  </script>
+</html>

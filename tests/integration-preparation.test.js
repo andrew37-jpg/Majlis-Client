@@ -10,7 +10,8 @@ test("published contract covers configured client operations", () => {
   const report = inspectContract(contract);
   assert.ok(Object.values(report.features).every((f) => f.supported));
   assert.equal(report.fullySpecified, false);
-  assert.ok(report.requiresPublishedContract.catalog);
+  assert.equal(report.features.catalog.supported, true);
+  assert.ok(report.requiresPublishedContract.cart);
 });
 test("contract drift identifies missing payment operation", () => {
   const changed = structuredClone(contract);

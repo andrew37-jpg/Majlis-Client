@@ -1,3 +1,4 @@
+import { createCatalogApi } from "./catalog.js";
 import { ApiError } from "./http.js";
 import { pickupCode } from "../delivery.js";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -99,6 +100,7 @@ export function createApi(http, provider = "telegram") {
   };
   const link = (id) => `/api/client/account-links/${idPath(id)}`;
   return {
+    ...createCatalogApi(http),
     clearSession: () => {
       ++authEpoch;
       http.setSession(null);

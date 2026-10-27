@@ -2,12 +2,12 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Majlis Client API",
-    "description": "API клиентского приложения в Telegram и MAX. Оба мессенджера используют одни методы.\nНиже описаны запросы, параметры, тела ответов и коды ошибок.\nВ разделе каждого метода доступны примеры кода и отправка запроса к текущему серверу.\n\n## Начало работы\n\n1. Получите исходную строку `initData` из SDK клиентского Telegram-бота или MAX.\n2. Выполните `POST /api/auth/client/telegram` или `POST /api/auth/client/max`:\n\n```json\n{ \"initData\": \"исходная подписанная строка SDK\" }\n```\n\n3. Сохраните `accessToken` из ответа в памяти приложения.\n4. Введите его в поле Bearer авторизации этой страницы. В приложении передавайте\n   заголовок `Authorization: Bearer <accessToken>`.\n\nСессия по умолчанию действует 8 часов. При `401` откройте Mini App заново и повторите вход\nсо свежими данными. При `503` проверьте токен бота на сервере.\nНастоящие токены и `initData` не передавайте в URL и не сохраняйте в журнале браузера.\n\n## Заказы и доступ\n\nДля главного экрана используйте `GET /api/client/orders/summary` и\n`GET /api/client/orders?scope=active&limit=20&offset=0`.\n`scope=completed` включает завершённые и отменённые заказы.\n`status` фильтрует по коду из `/api/client/order-statuses`, `q` ищет часть номера или названия товара.\nСписок — JSON-массив. Число результатов и наличие следующей страницы передаются\nв заголовках `X-Total-Count` и `X-Has-More`.\n\nВ пути карточки передавайте UUID `id`, а не номер вида `MJL-000123`.\nКлиент видит только опубликованные собственные и подтверждённо связанные заказы.\nЧужой, неопубликованный и несуществующий заказ возвращают `404`.\nВнутренние заметки и служебный аудит скрыты.\nПри входе по персональной ссылке передавайте исходную initData с подписанным start_param=order_…\nв обычный `POST /api/auth/client/telegram`. Дополнительные поля тела не нужны.\nСервер регистрирует пользователя при необходимости, привязывает заказ и возвращает orderId вместе с сессией.\nПо orderId загрузите карточку. Без start_param остаётся обычный вход и список заказов.\nПовторная ссылка открывает заказ владельцу; чужая, отозванная или неизвестная возвращает 404.\nПосле привязки заказ виден в кабинете до оплаты, в том числе связанному MAX.\nСтатус awaiting_confirmation означает «Ожидает подтверждения».\nИсправления можно запросить через обращения.\n\n## Проверка заказа и оплата\n\n1. Загрузите карточку и покажите получателя, город, товары и сумму.\n2. При requiresDeliverySelection=true предложите ПВЗ СДЭК или офис в Иваново.\n   PUT /api/client/orders/{id}/delivery: revision, method=cdek_pickup, pickupCode.\n   Для офиса method=ivanovo_office, pickupCode не нужен. Выбор доступен всем заказам до clientConfirmedAt.\n   Адрес ПВЗ: GET /api/shipping/cdek/pickup-points/{code} с bearer.\n   Виджет: servicePath=/api/shipping/cdek/widget, без bearer; ключ Яндекс.Карт нужен отдельно.\n   В заказе city/address/pickupName ПВЗ равны null. При сбое СДЭК — 503, заказ не меняется.\n   Кнопка Далее вызывает POST /api/client/orders/{id}/confirm с новой revision.\n3. Ответ содержит clientConfirmedAt и payment; этап — awaiting_payment.\n4. Кнопка Оплатить открывает payment.checkoutUrl. Сумма — только товары; доставку оплачивают отдельно в СДЭК.\n5. Оба результата Platega возвращают в Telegram Main Mini App клиентского бота.\n   URL строится сервером: https://t.me/<bot>?startapp=checkout_<UUID без дефисов>.\n   Передайте свежую подписанную initData в POST /api/auth/client/telegram и загрузите orderId из ответа.\n   Сервер проверяет доступ к опубликованному заказу; ссылка не привязывает владельца и не меняет оплату.\n   Перечитывайте карточку раз в 3–5 секунд, пока она открыта.\n6. paymentStatus=paid означает оплату; сервер сам переводит заказ в confirmed.\n\nВозврат с платёжной страницы не подтверждает оплату.\nДля возврата нужен TELEGRAM_CLIENT_BOT_USERNAME и настроенная Main Mini App; отдельные URL возврата не задаются.\nclientConfirmedAt означает проверку данных, confirmedAt — начало исполнения после оплаты.\npayment=null до первой попытки. Статусы payment: creating, pending, succeeded, failed, cancelled, expired, refunded.\ncheckoutUrl=null, если ссылка истекла, оплата недоступна или требуется проверка.\nПри requiresReview=true скройте оплату и предложите обратиться к менеджеру.\nПосле failed/cancelled/expired запросите POST /api/client/orders/{id}/payment с текущей revision.\nИстечение времени ссылки само по себе не разрешает новый платёж до подтверждения Platega.\nПовтор confirm с исходной revision принятого подтверждения безопасен. Другие старые версии дают 409.\nОшибка создания может вернуть 200 с failed/provider_rejected или creating/creation_unknown; читайте тело.\n503 при отключённой Platega не меняет заказ. total=subtotal; старое deliveryAmount в оплату не входит.\n\nСуммы передаются в валюте `currency`. Даты событий — ISO 8601 UTC, сроки — `YYYY-MM-DD`.\n`itemCount` — число позиций, `quantityCount` — количество единиц товара.\n`photoKey` — ключ файла. Позиции каталога содержат `imageId` и `imageUrl` для чтения через API с bearer-токеном.\n`selectedOptions` позиции содержит сохранённые memory и color. Изменения каталога их и цену заказа не меняют.\nСтатус оплаты не зависит от этапа заказа. Отслеживание доступно при `available=true`;\nссылка может отсутствовать даже при наличии номера.\n\n## Обращения к менеджеру\n\n`POST /api/client/orders/{id}/requests` требует заголовок `Idempotency-Key` с новым UUID:\n\n```json\n{ \"type\": \"data_correction\", \"message\": \"Исправьте номер дома в адресе\" }\n```\n\nТип `contact_manager` означает просьбу связаться с клиентом; сообщение можно пропустить.\nДля `data_correction` нужен непустой текст. Максимум — 2000 символов.\nОбращение не изменяет заказ. Оно сохраняется для обработки менеджером;\nавтоматическая отправка в бот пока не подключена.\nПри сетевом повторе сохраняйте UUID и тело: первый запрос возвращает `201`, повтор — `200`,\nизменённое тело с тем же UUID — `409`. Лимит — 10 запросов в минуту на внешний аккаунт.\n\n## Связывание Telegram и MAX\n\nСоздайте код через `POST /api/client/account-links`. В другом мессенджере вызовите\n`/accept` с `linkToken`. В первом подтвердите `/confirm` с `candidateIdentityId`.\nКод действует 10 минут. Только после финального подтверждения оба аккаунта видят общие заказы.\nСовпадение имён, телефонов или числовых ID не связывает аккаунты автоматически.\n\n## Подключение браузера\n\nНа сервере задайте `FRONTEND_ALLOWED_ORIGINS` в `.env`: адреса frontend через запятую,\nнапример `http://localhost:5173,https://frontend.example.com`. Пути и `*` запрещены.\nПри работе через ngrok можно добавить заголовок `ngrok-skip-browser-warning: 1`.\nВсе ответы `/api` имеют `Cache-Control: no-store`.\n\nОшибки: `400` — неверные поля; `401` — нужна авторизация; `403` — неверный кабинет;\n`404` — объект недоступен; `409` — конфликт; `410` — код связывания истёк;\n`429` — превышен лимит; `503` при входе — не настроен бот.",
+    "description": "API клиентского приложения в Telegram и MAX. Оба мессенджера используют одни методы.\nНиже описаны запросы, параметры, тела ответов и коды ошибок.\nВ разделе каждого метода доступны примеры кода и отправка запроса к текущему серверу.\n\n## Начало работы\n\n1. Получите исходную строку `initData` из SDK клиентского Telegram-бота или MAX.\n2. Выполните `POST /api/auth/client/telegram` или `POST /api/auth/client/max`:\n\n```json\n{ \"initData\": \"исходная подписанная строка SDK\" }\n```\n\n3. Сохраните `accessToken` из ответа в памяти приложения.\n4. Введите его в поле Bearer авторизации этой страницы. В приложении передавайте\n   заголовок `Authorization: Bearer <accessToken>`.\n\nСессия по умолчанию действует 8 часов. При `401` откройте Mini App заново и повторите вход\nсо свежими данными. При `503` проверьте токен бота на сервере.\nНастоящие токены и `initData` не передавайте в URL и не сохраняйте в журнале браузера.\n\n## Каталог товаров\n\nGET `/api/client/products?limit=20&offset=0&sort=catalog` — каталог;\nGET `/api/client/products/{id}` — товар по UUID;\nGET `/api/client/categories` — категории для фильтра categoryId.\nНужна клиентская сессия Telegram или MAX; наличие заказов не требуется.\nТолько published и категории visible=true. Товары без категории также видны.\nЧерновики, архив и товары скрытых категорий недоступны даже по прямому UUID.\nСписок поддерживает q, categoryId, sort и возвращает items, totalCount, limit, offset, hasMore.\nПо умолчанию sort=catalog; доступны created_desc, price_asc, price_desc.\nЦена памяти из options.memory заменяет базовый unitPrice, цвет цену не меняет.\npriceOnRequest=true требует согласования цены с менеджером.\nИзображения получайте по contentUrl/thumbnailUrl с bearer или через временную ссылку /url.\nПримеры запросов, ответов и ошибок указаны в методах раздела Catalog.\nКорзина и создание заказа клиентом пока не реализованы.\n\n## Заказы и доступ\n\nДля главного экрана используйте `GET /api/client/orders/summary` и\n`GET /api/client/orders?scope=active&limit=20&offset=0`.\n`scope=completed` включает завершённые и отменённые заказы.\n`status` фильтрует по коду из `/api/client/order-statuses`, `q` ищет часть номера или названия товара.\nСписок — JSON-массив. Число результатов и наличие следующей страницы передаются\nв заголовках `X-Total-Count` и `X-Has-More`.\n\nВ пути карточки передавайте UUID `id`, а не номер вида `MJL-000123`.\nКлиент видит только опубликованные собственные и подтверждённо связанные заказы.\nЧужой, неопубликованный и несуществующий заказ возвращают `404`.\nВнутренние заметки и служебный аудит скрыты.\nПри входе по персональной ссылке передавайте исходную initData с подписанным start_param=order_…\nв обычный `POST /api/auth/client/telegram`. Дополнительные поля тела не нужны.\nСервер регистрирует пользователя при необходимости, привязывает заказ и возвращает orderId вместе с сессией.\nПо orderId загрузите карточку. Без start_param остаётся обычный вход и список заказов.\nПовторная ссылка открывает заказ владельцу; чужая, отозванная или неизвестная возвращает 404.\nПосле привязки заказ виден в кабинете до оплаты, в том числе связанному MAX.\nСтатус awaiting_confirmation означает «Ожидает подтверждения».\nИсправления можно запросить через обращения.\n\n## Проверка заказа и оплата\n\n1. Загрузите карточку и покажите получателя, город, товары и сумму.\n2. При requiresDeliverySelection=true предложите ПВЗ СДЭК или офис в Иваново.\n   PUT /api/client/orders/{id}/delivery: revision, method=cdek_pickup, pickupCode.\n   Для офиса method=ivanovo_office, pickupCode не нужен. Выбор доступен всем заказам до clientConfirmedAt.\n   Адрес ПВЗ: GET /api/shipping/cdek/pickup-points/{code} с bearer.\n   Виджет: servicePath=/api/shipping/cdek/widget, без bearer; ключ Яндекс.Карт нужен отдельно.\n   В заказе city/address/pickupName ПВЗ равны null. При сбое СДЭК — 503, заказ не меняется.\n   Кнопка Далее вызывает POST /api/client/orders/{id}/confirm с новой revision.\n3. Ответ содержит clientConfirmedAt и payment; этап — awaiting_payment.\n4. Кнопка Оплатить открывает payment.checkoutUrl. Сумма — только товары; доставку оплачивают отдельно в СДЭК.\n5. Оба результата Platega возвращают в Telegram Main Mini App клиентского бота.\n   URL строится сервером: https://t.me/<bot>?startapp=checkout_<UUID без дефисов>.\n   Передайте свежую подписанную initData в POST /api/auth/client/telegram и загрузите orderId из ответа.\n   Сервер проверяет доступ к опубликованному заказу; ссылка не привязывает владельца и не меняет оплату.\n   Перечитывайте карточку раз в 3–5 секунд, пока она открыта.\n6. paymentStatus=paid означает оплату; сервер сам переводит заказ в confirmed.\n\nВозврат с платёжной страницы не подтверждает оплату.\nДля возврата нужен TELEGRAM_CLIENT_BOT_USERNAME и настроенная Main Mini App; отдельные URL возврата не задаются.\nclientConfirmedAt означает проверку данных, confirmedAt — начало исполнения после оплаты.\npayment=null до первой попытки. Статусы payment: creating, pending, succeeded, failed, cancelled, expired, refunded.\ncheckoutUrl=null, если ссылка истекла, оплата недоступна или требуется проверка.\nПри requiresReview=true скройте оплату и предложите обратиться к менеджеру.\nПосле failed/cancelled/expired запросите POST /api/client/orders/{id}/payment с текущей revision.\nИстечение времени ссылки само по себе не разрешает новый платёж до подтверждения Platega.\nПовтор confirm с исходной revision принятого подтверждения безопасен. Другие старые версии дают 409.\nОшибка создания может вернуть 200 с failed/provider_rejected или creating/creation_unknown; читайте тело.\n503 при отключённой Platega не меняет заказ. total=subtotal; старое deliveryAmount в оплату не входит.\n\nСуммы передаются в валюте `currency`. Даты событий — ISO 8601 UTC, сроки — `YYYY-MM-DD`.\n`itemCount` — число позиций, `quantityCount` — количество единиц товара.\n`photoKey` — ключ файла. Позиции каталога содержат `imageId` и `imageUrl` для чтения через API с bearer-токеном.\n`selectedOptions` позиции содержит сохранённые memory и color. Изменения каталога их и цену заказа не меняют.\nСтатус оплаты не зависит от этапа заказа. Отслеживание доступно при `available=true`;\nссылка может отсутствовать даже при наличии номера.\n\n## Обращения к менеджеру\n\n`POST /api/client/orders/{id}/requests` требует заголовок `Idempotency-Key` с новым UUID:\n\n```json\n{ \"type\": \"data_correction\", \"message\": \"Исправьте номер дома в адресе\" }\n```\n\nТип `contact_manager` означает просьбу связаться с клиентом; сообщение можно пропустить.\nДля `data_correction` нужен непустой текст. Максимум — 2000 символов.\nОбращение не изменяет заказ. Оно сохраняется для обработки менеджером;\nавтоматическая отправка в бот пока не подключена.\nПри сетевом повторе сохраняйте UUID и тело: первый запрос возвращает `201`, повтор — `200`,\nизменённое тело с тем же UUID — `409`. Лимит — 10 запросов в минуту на внешний аккаунт.\n\n## Связывание Telegram и MAX\n\nСоздайте код через `POST /api/client/account-links`. В другом мессенджере вызовите\n`/accept` с `linkToken`. В первом подтвердите `/confirm` с `candidateIdentityId`.\nКод действует 10 минут. Только после финального подтверждения оба аккаунта видят общие заказы.\nСовпадение имён, телефонов или числовых ID не связывает аккаунты автоматически.\n\n## Подключение браузера\n\nНа сервере задайте `FRONTEND_ALLOWED_ORIGINS` в `.env`: адреса frontend через запятую,\nнапример `http://localhost:5173,https://frontend.example.com`. Пути и `*` запрещены.\nПри работе через ngrok можно добавить заголовок `ngrok-skip-browser-warning: 1`.\nВсе ответы `/api` имеют `Cache-Control: no-store`.\n\nОшибки: `400` — неверные поля; `401` — нужна авторизация; `403` — неверный кабинет;\n`404` — объект недоступен; `409` — конфликт; `410` — код связывания истёк;\n`429` — превышен лимит; `503` при входе — не настроен бот.",
     "version": "1.0"
   },
   "servers": [
     {
-      "url": "http://ef82-91-92-33-204.ngrok-free.app/"
+      "url": "http://whats-vaccine-harmony-dean.trycloudflare.com/"
     }
   ],
   "paths": {
@@ -38,7 +38,7 @@
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -73,7 +73,7 @@
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -116,12 +116,6 @@
               }
             }
           },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
-          },
           "404": {
             "description": "Not Found"
           },
@@ -137,11 +131,17 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -174,12 +174,6 @@
               }
             }
           },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
-          },
           "429": {
             "description": "Too Many Requests"
           },
@@ -192,11 +186,17 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       },
@@ -227,12 +227,6 @@
               }
             }
           },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
-          },
           "429": {
             "description": "Too Many Requests"
           },
@@ -245,11 +239,17 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -380,7 +380,7 @@
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -405,7 +405,7 @@
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -497,7 +497,7 @@
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -529,7 +529,7 @@
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -563,19 +563,19 @@
               }
             }
           },
+          "404": {
+            "description": "Not Found"
+          },
           "401": {
             "description": "Требуется авторизация"
           },
           "403": {
             "description": "Нет доступа к этому кабинету"
-          },
-          "404": {
-            "description": "Not Found"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -629,12 +629,6 @@
               }
             }
           },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
-          },
           "404": {
             "description": "Not Found"
           },
@@ -657,11 +651,17 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -695,19 +695,19 @@
               }
             }
           },
+          "404": {
+            "description": "Not Found"
+          },
           "401": {
             "description": "Требуется авторизация"
           },
           "403": {
             "description": "Нет доступа к этому кабинету"
-          },
-          "404": {
-            "description": "Not Found"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -761,12 +761,6 @@
               }
             }
           },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
-          },
           "404": {
             "description": "Not Found"
           },
@@ -789,11 +783,17 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -847,12 +847,6 @@
               }
             }
           },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
-          },
           "404": {
             "description": "Not Found"
           },
@@ -875,11 +869,17 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -914,7 +914,7 @@
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -937,12 +937,6 @@
               }
             }
           },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
-          },
           "409": {
             "description": "Conflict",
             "content": {
@@ -952,11 +946,17 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -989,6 +989,9 @@
               }
             }
           },
+          "404": {
+            "description": "Not Found"
+          },
           "400": {
             "description": "Bad Request",
             "content": {
@@ -998,15 +1001,6 @@
                 }
               }
             }
-          },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
-          },
-          "404": {
-            "description": "Not Found"
           },
           "409": {
             "description": "Conflict",
@@ -1027,11 +1021,17 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -1065,19 +1065,19 @@
               }
             }
           },
+          "404": {
+            "description": "Not Found"
+          },
           "401": {
             "description": "Требуется авторизация"
           },
           "403": {
             "description": "Нет доступа к этому кабинету"
-          },
-          "404": {
-            "description": "Not Found"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -1121,12 +1121,6 @@
               }
             }
           },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
-          },
           "404": {
             "description": "Not Found"
           },
@@ -1149,11 +1143,17 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -1187,12 +1187,6 @@
               }
             }
           },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
-          },
           "404": {
             "description": "Not Found"
           },
@@ -1205,11 +1199,17 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -1252,8 +1252,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -1262,8 +1262,8 @@
               }
             }
           },
-          "201": {
-            "description": "Created",
+          "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1282,12 +1282,6 @@
               }
             }
           },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
-          },
           "404": {
             "description": "Not Found"
           },
@@ -1303,11 +1297,17 @@
           },
           "429": {
             "description": "Too Many Requests"
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       },
@@ -1366,6 +1366,9 @@
               }
             }
           },
+          "404": {
+            "description": "Not Found"
+          },
           "400": {
             "description": "Bad Request",
             "content": {
@@ -1381,14 +1384,436 @@
           },
           "403": {
             "description": "Нет доступа к этому кабинету"
-          },
-          "404": {
-            "description": "Not Found"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/products": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Получить каталог товаров для клиента",
+        "description": "Только published и товары без категории или с visible=true у категории. limit: 1–100 (20), offset: от 0 (0). q: часть названия, артикула или slug, до 100 символов; %, _ и обратная косая черта ищутся буквально. categoryId: UUID категории. sort: catalog (по умолчанию), created_desc, price_asc, price_desc. При сортировке по цене используется базовый unitPrice, priceOnRequest идёт последним. Ответ: items, totalCount, limit, offset, hasMore. Скрытая или неизвестная категория даёт пустую страницу. status не является фильтром клиента.\n\nПример запроса (BASE_URL — адрес API, TOKEN — accessToken клиента):\n```sh\ncurl --fail-with-body -H \"Authorization: Bearer $TOKEN\" \"$BASE_URL/api/client/products?limit=20&offset=0\"\n```\n401: токен отсутствует или истёк; 403: сессия менеджера. Оба ответа без тела. Некорректный тип параметра (например, limit=abc или неверный UUID): 400 без тела.\nПример ошибки: запрос без Authorization возвращает 401 без тела.\nПример ошибки: GET /api/client/products?limit=0 → 400 (пример тела ниже).",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "example": 20
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "example": 0
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "Смартфон"
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "22222222-2222-4222-8222-222222222222"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "catalog"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientProductPage"
+                },
+                "examples": {
+                  "page": {
+                    "summary": "Первая страница",
+                    "value": {
+                      "items": [
+                        {
+                          "id": "11111111-1111-4111-8111-111111111111",
+                          "sku": "PHONE-001",
+                          "name": "Смартфон",
+                          "description": "Новый смартфон",
+                          "unitPrice": 80000,
+                          "currency": "RUB",
+                          "categoryId": "22222222-2222-4222-8222-222222222222",
+                          "categoryName": "Смартфоны",
+                          "slug": "smartphone",
+                          "priceOnRequest": false,
+                          "priceLabel": null,
+                          "sortOrder": 10,
+                          "options": {
+                            "memory": [
+                              {
+                                "value": "256 GB",
+                                "unitPrice": 80000
+                              },
+                              {
+                                "value": "512 GB",
+                                "unitPrice": 95000
+                              }
+                            ],
+                            "color": [
+                              "Синий",
+                              "Чёрный"
+                            ]
+                          },
+                          "selectableVariants": [
+                            "С зарядным устройством"
+                          ],
+                          "attributes": {
+                            "Экран": "6.3 дюйма"
+                          },
+                          "images": [
+                            {
+                              "id": "33333333-3333-4333-8333-333333333333",
+                              "position": 1,
+                              "width": 1200,
+                              "height": 1200,
+                              "byteSize": 45000,
+                              "contentType": "image/webp",
+                              "contentUrl": "/api/media/images/33333333-3333-4333-8333-333333333333/content",
+                              "thumbnailUrl": "/api/media/images/33333333-3333-4333-8333-333333333333/content?variant=thumbnail"
+                            }
+                          ]
+                        }
+                      ],
+                      "totalCount": 1,
+                      "limit": 20,
+                      "offset": 0,
+                      "hasMore": false
+                    }
+                  },
+                  "empty": {
+                    "summary": "Нет доступных результатов",
+                    "value": {
+                      "items": [ ],
+                      "totalCount": 0,
+                      "limit": 20,
+                      "offset": 0,
+                      "hasMore": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "examples": {
+                  "invalidQuery": {
+                    "summary": "Нарушены ограничения параметров",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "One or more validation errors occurred.",
+                      "status": 400,
+                      "errors": {
+                        "query": [
+                          "Проверьте limit (1–100), offset (от 0), q (до 100 символов), categoryId и sort."
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/products/{id}": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Получить товар для клиента",
+        "description": "id — UUID товара. Неизвестный, черновой, архивный товар и товар скрытой категории возвращают одинаковый 404 с code=product_not_found. Карточка содержит цены, характеристики, параметры выбора и готовые изображения. options.memory[].unitPrice заменяет базовую цену; цвет цену не меняет. При priceOnRequest=true цену согласуют с менеджером. contentUrl/thumbnailUrl загружайте через fetch с bearer-токеном и Blob URL.\n\nПример запроса (BASE_URL — адрес API, TOKEN — accessToken клиента):\n```sh\ncurl --fail-with-body -H \"Authorization: Bearer $TOKEN\" \"$BASE_URL/api/client/products/11111111-1111-4111-8111-111111111111\"\n```\n401: токен отсутствует или истёк; 403: сессия менеджера. Оба ответа без тела. Некорректный тип параметра (например, limit=abc или неверный UUID): 400 без тела.\nПример ошибки: запрос без Authorization возвращает 401 без тела.\nНеизвестный UUID: GET /api/client/products/99999999-9999-4999-8999-999999999999 → 404 (пример тела ниже).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientProductDetails"
+                },
+                "examples": {
+                  "product": {
+                    "summary": "Опубликованный товар",
+                    "value": {
+                      "id": "11111111-1111-4111-8111-111111111111",
+                      "sku": "PHONE-001",
+                      "name": "Смартфон",
+                      "description": "Новый смартфон",
+                      "unitPrice": 80000,
+                      "currency": "RUB",
+                      "categoryId": "22222222-2222-4222-8222-222222222222",
+                      "categoryName": "Смартфоны",
+                      "slug": "smartphone",
+                      "priceOnRequest": false,
+                      "priceLabel": null,
+                      "sortOrder": 10,
+                      "options": {
+                        "memory": [
+                          {
+                            "value": "256 GB",
+                            "unitPrice": 80000
+                          },
+                          {
+                            "value": "512 GB",
+                            "unitPrice": 95000
+                          }
+                        ],
+                        "color": [
+                          "Синий",
+                          "Чёрный"
+                        ]
+                      },
+                      "selectableVariants": [
+                        "С зарядным устройством"
+                      ],
+                      "attributes": {
+                        "Экран": "6.3 дюйма"
+                      },
+                      "images": [
+                        {
+                          "id": "33333333-3333-4333-8333-333333333333",
+                          "position": 1,
+                          "width": 1200,
+                          "height": 1200,
+                          "byteSize": 45000,
+                          "contentType": "image/webp",
+                          "contentUrl": "/api/media/images/33333333-3333-4333-8333-333333333333/content",
+                          "thumbnailUrl": "/api/media/images/33333333-3333-4333-8333-333333333333/content?variant=thumbnail"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "unavailable": {
+                    "summary": "Неизвестный или недоступный товар",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Товар недоступен.",
+                      "status": 404,
+                      "code": "product_not_found"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/categories": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Получить категории каталога для клиента",
+        "description": "Только visible=true, включая пустые категории. Порядок: sortOrder, name, id. limit: 1–100 (20), offset: от 0 (0), q: часть названия до 100 символов. Ответ: items, totalCount, limit, offset, hasMore. Передайте id категории в categoryId списка товаров.\n\nПример запроса (BASE_URL — адрес API, TOKEN — accessToken клиента):\n```sh\ncurl --fail-with-body -H \"Authorization: Bearer $TOKEN\" \"$BASE_URL/api/client/categories?limit=20&offset=0\"\n```\n401: токен отсутствует или истёк; 403: сессия менеджера. Оба ответа без тела. Некорректный тип параметра (например, limit=abc или неверный UUID): 400 без тела.\nПример ошибки: запрос без Authorization возвращает 401 без тела.\nПример ошибки: GET /api/client/categories?limit=0 → 400 (пример тела ниже).",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "example": 20
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "example": 0
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "Смартфон"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientCategoryPage"
+                },
+                "examples": {
+                  "page": {
+                    "summary": "Первая страница",
+                    "value": {
+                      "items": [
+                        {
+                          "id": "22222222-2222-4222-8222-222222222222",
+                          "name": "Смартфоны",
+                          "description": null,
+                          "slug": "smartphones",
+                          "sortOrder": 10
+                        }
+                      ],
+                      "totalCount": 1,
+                      "limit": 20,
+                      "offset": 0,
+                      "hasMore": false
+                    }
+                  },
+                  "empty": {
+                    "summary": "Нет доступных результатов",
+                    "value": {
+                      "items": [ ],
+                      "totalCount": 0,
+                      "limit": 20,
+                      "offset": 0,
+                      "hasMore": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "examples": {
+                  "invalidQuery": {
+                    "summary": "Нарушены ограничения параметров",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "One or more validation errors occurred.",
+                      "status": 400,
+                      "errors": {
+                        "query": [
+                          "Проверьте limit (1–100), offset (от 0), q (до 100 символов), categoryId и sort."
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
           }
         ]
       }
@@ -1456,19 +1881,19 @@
               }
             }
           },
+          "404": {
+            "description": "Not Found"
+          },
           "401": {
             "description": "Требуется авторизация"
           },
           "403": {
             "description": "Нет доступа к этому кабинету"
-          },
-          "404": {
-            "description": "Not Found"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       },
@@ -1509,8 +1934,8 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -1519,8 +1944,8 @@
               }
             }
           },
-          "201": {
-            "description": "Created",
+          "200": {
+            "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
@@ -1539,12 +1964,6 @@
               }
             }
           },
-          "401": {
-            "description": "Требуется авторизация"
-          },
-          "403": {
-            "description": "Нет доступа к этому кабинету"
-          },
           "404": {
             "description": "Not Found"
           },
@@ -1557,11 +1976,17 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
           }
         ]
       }
@@ -1615,19 +2040,144 @@
               }
             }
           },
+          "404": {
+            "description": "Not Found"
+          },
           "401": {
             "description": "Требуется авторизация"
           },
           "403": {
             "description": "Нет доступа к этому кабинету"
-          },
-          "404": {
-            "description": "Not Found"
           }
         },
         "security": [
           {
-            "Bearer": []
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/media/images/{id}/content": {
+      "get": {
+        "tags": [
+          "Images"
+        ],
+        "summary": "Прочитать изображение через API",
+        "description": "variant: original (по умолчанию) или thumbnail. Требуется bearer-токен. Менеджер видит изображения каталога; клиент — готовые изображения опубликованных товаров видимых категорий или без категории, а также изображения в доступных опубликованных заказах. Для img загрузите файл через fetch с Authorization и создайте Blob URL. Метод работает без публикации S3.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/media/images/{id}/url": {
+      "get": {
+        "tags": [
+          "Images"
+        ],
+        "summary": "Получить временную ссылку на изображение",
+        "description": "Ссылка действует 5 минут. Доступ проверяется перед выдачей. URL можно передать в img без bearer-токена; храните его как временный секрет. Для удалённого frontend нужен доступный Storage PublicEndpoint с HTTPS. При единственном туннеле API используйте метод content.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
           }
         ]
       }
@@ -1730,6 +2280,90 @@
               "string"
             ],
             "format": "double"
+          }
+        }
+      },
+      "ClientCategory": {
+        "required": [
+          "id",
+          "name",
+          "description",
+          "slug",
+          "sortOrder"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ClientCategoryPage": {
+        "required": [
+          "items",
+          "totalCount",
+          "limit",
+          "offset",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientCategory"
+            }
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "limit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "offset": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "hasMore": {
+            "type": "boolean"
           }
         }
       },
@@ -2316,6 +2950,158 @@
           }
         }
       },
+      "ClientProductDetails": {
+        "required": [
+          "id",
+          "sku",
+          "name",
+          "description",
+          "unitPrice",
+          "currency",
+          "categoryId",
+          "categoryName",
+          "slug",
+          "priceOnRequest",
+          "priceLabel",
+          "sortOrder",
+          "options",
+          "selectableVariants",
+          "attributes",
+          "images"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "categoryName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priceOnRequest": {
+            "type": "boolean"
+          },
+          "priceLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "options": {
+            "$ref": "#/components/schemas/ProductOptions"
+          },
+          "selectableVariants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductImage"
+            }
+          }
+        }
+      },
+      "ClientProductPage": {
+        "required": [
+          "items",
+          "totalCount",
+          "limit",
+          "offset",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientProductDetails"
+            }
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "limit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "offset": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
       "ClientProfile": {
         "required": [
           "user",
@@ -2519,7 +3305,23 @@
           }
         }
       },
-      "JsonElement": {},
+      "ImageLink": {
+        "required": [
+          "url",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "JsonElement": { },
       "LinkedAccount": {
         "type": "object",
         "properties": {
@@ -2639,6 +3441,26 @@
               "string"
             ],
             "format": "int64"
+          }
+        }
+      },
+      "MemoryOption": {
+        "required": [
+          "value",
+          "unitPrice"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -2953,6 +3775,87 @@
           }
         }
       },
+      "ProductImage": {
+        "required": [
+          "id",
+          "position",
+          "width",
+          "height",
+          "byteSize",
+          "contentType",
+          "contentUrl",
+          "thumbnailUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "width": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "byteSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "contentUrl": {
+            "type": "string"
+          },
+          "thumbnailUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "ProductOptions": {
+        "required": [
+          "memory",
+          "color"
+        ],
+        "type": "object",
+        "properties": {
+          "memory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemoryOption"
+            }
+          },
+          "color": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "SelectClientDeliveryCommand": {
         "required": [
           "revision",
@@ -2994,7 +3897,7 @@
               "string"
             ]
           },
-          "attachments": {}
+          "attachments": { }
         }
       },
       "SessionInfo": {
@@ -3084,7 +3987,13 @@
       "name": "Requests"
     },
     {
+      "name": "Catalog"
+    },
+    {
       "name": "Order chat"
+    },
+    {
+      "name": "Images"
     }
   ]
 }

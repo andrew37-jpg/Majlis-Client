@@ -23,6 +23,8 @@ import {
 } from "~/integrations/telegram/index.js";
 import ProductImage from "~/components/orders/ProductImage.vue";
 import CdekWidget from "~/components/orders/CdekWidget.vue";
+import AvitoCheckout from "./AvitoCheckout.vue";
+import OrderOutcome from "~/components/orders/OrderOutcome.vue";
 import PickupPoint from "~/components/orders/PickupPoint.vue";
 import QuestionForm from "~/components/orders/QuestionForm.vue";
 import { bindMainButton } from "~/services/telegram-main-button.js";
@@ -106,8 +108,6 @@ const deliveryLabel = computed(() =>
     : order.value?.delivery?.address || "Выбрать пункт выдачи",
 );
 let disposed = false,
-  timer,
-  deadline = 0,
   scroll = 0;
 let entryResolved = false;
 const controller = new AbortController();
@@ -130,15 +130,18 @@ async function applyOrder(dto) {
       );
       return dto;
     }
+    if (state.value.failed) {
+      outcome.value = order.value.payment.status;
+      view.value = "failed";
+    }
     if (
       state.value.creating ||
       state.value.checking ||
       route.query.verify === "1"
     ) {
-      // Resume verification after reopening; do not create a second payment.
+      // Initial read is the only automatic verification. Further reads are explicit.
       view.value = "checking";
-      deadline = Date.now() + 120000;
-      timer = setTimeout(poll, 3000);
+      elapsed.value = true;
     }
   }
   const code = dto.delivery?.pickupCode;
@@ -159,59 +162,32 @@ async function applyOrder(dto) {
       successHaptic = true;
       telegram()?.HapticFeedback?.notificationOccurred?.("success");
     }
-    stop();
   }
   return dto;
 }
-function stop() {
-  clearTimeout(timer);
-  timer = null;
-}
-async function poll() {
-  timer = null;
-  if (document.visibilityState !== "visible") return;
-  if (disposed || view.value !== "checking" || busy.value) return;
-  busy.value = true;
-  let retryDelay = 3000;
-  try {
-    await refresh();
-    error.value = "";
-  } catch (e) {
-    if (e.name !== "AbortError") error.value = e.message;
-    if (e.status === 429) retryDelay = e.retryAfterMs || 60000;
-  } finally {
-    busy.value = false;
-  }
-  if (disposed || paid.value || view.value !== "checking") return;
-  if (Date.now() >= deadline) {
-    elapsed.value = true;
-    stop();
-    return;
-  }
-  if (
-    ["failed", "cancelled", "canceled", "expired"].includes(
-      order.value?.payment?.status,
-    )
-  ) {
-    outcome.value = order.value.payment.status;
-    view.value = "failed";
-    stop();
-    return;
-  }
-  timer = setTimeout(poll, retryDelay);
-}
-function checkPayment() {
-  stop();
+async function checkPayment() {
+  if (disposed || busy.value) return;
   view.value = "checking";
   outcome.value = "";
   elapsed.value = false;
-  deadline = Date.now() + 120000;
-  poll();
+  busy.value = true;
+  try {
+    await refresh();
+    error.value = "";
+    if (state.value.failed) {
+      outcome.value = order.value.payment.status;
+      view.value = "failed";
+    }
+  } catch (e) {
+    if (e.name !== "AbortError") error.value = e.message;
+  } finally {
+    busy.value = false;
+    if (!disposed && view.value === "checking") elapsed.value = true;
+  }
 }
 async function change(next) {
   if (busy.value) return;
   if (view.value === "checkout") scroll = window.scrollY;
-  stop();
   view.value = next;
   error.value = "";
   if (next === "pickup") staged.value = order.value.delivery?.pickupCode || "";
@@ -291,7 +267,8 @@ function syncMain() {
           : `Оплатить ${total.value}`,
     visible:
       !!order.value &&
-      ["checkout", "product", "pickup", "success"].includes(view.value) &&
+      order.value.source !== "avito" &&
+      ["checkout", "product", "pickup"].includes(view.value) &&
       !sheet.value &&
       !app.sheet,
     busy: busy.value,
@@ -316,7 +293,7 @@ async function pay() {
     }
     if (next === "checking") {
       busy.value = false;
-      checkPayment();
+      await checkPayment();
       return;
     }
     let s = paymentState(order.value);
@@ -354,10 +331,10 @@ async function pay() {
     if (s.checkoutUrl) {
       openExternal(s.checkoutUrl);
       busy.value = false;
-      checkPayment();
+      await checkPayment();
     } else if (s.creating || s.checking) {
       busy.value = false;
-      checkPayment();
+      await checkPayment();
     } else if (s.failed) {
       outcome.value = order.value.payment.status;
       view.value = "failed";
@@ -375,7 +352,18 @@ async function pay() {
     busy.value = false;
   }
 }
+async function retryPayment() {
+  await router.replace(
+    orderLocation(order.value.id, "details", route.query.from),
+  );
+  app.open("payment", { order: order.value });
+}
 function backEvent(e) {
+  if (
+    order.value?.source === "avito" &&
+    !["failed", "chat"].includes(view.value)
+  )
+    return;
   if (sheet.value) {
     e.preventDefault();
     sheet.value = null;
@@ -385,15 +373,6 @@ function backEvent(e) {
     e.preventDefault();
     change("checkout");
   }
-}
-function visible() {
-  if (
-    document.visibilityState === "visible" &&
-    view.value === "checking" &&
-    !timer &&
-    !busy.value
-  )
-    poll();
 }
 onMounted(async () => {
   mainBinding = bindMainButton(telegram(), primary);
@@ -405,7 +384,6 @@ onMounted(async () => {
   } catch (e) {
     error.value = e.message;
   }
-  document.addEventListener("visibilitychange", visible);
   window.addEventListener("majlis:checkout-back", backEvent);
 });
 onScopeDispose(() => {
@@ -413,8 +391,6 @@ onScopeDispose(() => {
   mainBinding?.destroy();
   cancelAnimationFrame(amountFrame);
   controller.abort();
-  stop();
-  document.removeEventListener("visibilitychange", visible);
   window.removeEventListener("majlis:checkout-back", backEvent);
 });
 function product(i) {
@@ -423,14 +399,40 @@ function product(i) {
 }
 </script>
 <template>
+  <AvitoCheckout
+    v-if="order?.source === 'avito' && !['failed', 'chat'].includes(view)"
+    :order="order"
+    :status="view"
+    manual-check
+    :checking-busy="busy"
+    @check="checkPayment"
+    :actions="{
+      pickup: async (point) => {
+        staged = point.code;
+        await savePickup();
+        if (error) throw new Error(error);
+      },
+    }"
+    @pay="
+      checked = true;
+      pay();
+    "
+    @manager="change('chat')"
+    @done="router.replace(orderLocation(order.id, 'details', route.query.from))"
+  />
   <section
+    v-else
     class="buyer-phone"
     :data-view="view"
-    :class="{ 'buyer-depth': sheet, 'buyer-shake': shake }"
+    :class="{
+      'outcome-host': ['success', 'failed'].includes(view),
+      'buyer-depth': sheet,
+      'buyer-shake': shake,
+    }"
     :inert="!!sheet"
   >
     <button
-      v-if="!['checkout', 'success', 'checking'].includes(view)"
+      v-if="!['checkout', 'success', 'checking', 'failed'].includes(view)"
       class="buyer-back"
       @click="change('checkout')"
     >
@@ -657,6 +659,7 @@ function product(i) {
         </p>
         <button
           v-if="elapsed || outcome"
+          :disabled="busy"
           class="buyer-primary"
           @click="checkPayment"
         >
@@ -665,77 +668,18 @@ function product(i) {
           Вернуться к заказу
         </button></template
       >
-      <template v-else-if="view === 'failed'">
-        <span class="result-icon"><Icon name="alert" /></span>
-        <h1>Оплата не прошла</h1>
-        <p class="buyer-sub">
-          Платёжный статус обновлён сервером. Проверьте заказ перед новой
-          попыткой.
-        </p>
-        <button class="buyer-button buyer-primary" @click="change('checkout')">
-          Повторить оплату
-        </button>
-        <button class="buyer-button" @click="change('chat')">
-          Написать менеджеру
-        </button>
-      </template>
-      <template v-else-if="view === 'success'"
-        ><p class="buyer-sub">Заказ {{ order.number }} оплачен</p>
-        <h1
-          class="buyer-success-date"
-          :class="{ 'buyer-success-date-full': !paidDate.days }"
-        >
-          <template v-if="paidDate.days"
-            ><span>{{ paidDate.days }}</span>
-            <small>{{ paidDate.unit }}</small></template
-          >
-          <template v-else>{{ paidDate.label }}</template>
-        </h1>
-        <p class="buyer-sub">ожидаемый срок доставки</p>
-        <p class="buyer-status buyer-paid">
-          <span>Оплачено</span
-          >{{
-            money(
-              order.payment?.amount ?? order.paid,
-              order.payment?.currency || order.currency,
-            )
-          }}
-        </p>
-        <div class="buyer-card buyer-row">
-          <span class="buyer-thumb"
-            ><ProductImage :image-url="order.items?.[0]?.imageUrl"
-          /></span>
-          <div>
-            <b>{{ order.previewName }}</b
-            ><small
-              >{{ order.number }} ·
-              {{
-                money(
-                  order.payment?.amount ?? order.paid,
-                  order.payment?.currency || order.currency,
-                )
-              }}</small
-            >
-          </div>
-        </div>
-        <div class="buyer-card buyer-row">
-          <span class="buyer-icon"><Icon name="shield" /></span>
-          <div>
-            <b>Следите за этапами выполнения</b
-            ><small>История заказа и отслеживание доступны в приложении</small>
-          </div>
-        </div>
-        <div class="buyer-card buyer-row">
-          <span class="buyer-icon"><Icon name="pin" /></span>
-          <div>
-            <b>{{ deliveryLabel }}</b
-            ><small>{{ pickup?.addressFull || order.delivery?.address }}</small>
-          </div>
-        </div></template
-      >
-      <footer
-        v-if="['checkout', 'product', 'pickup', 'success'].includes(view)"
-      >
+      <OrderOutcome
+        v-else-if="['failed', 'success'].includes(view)"
+        :kind="view"
+        :order="order"
+        @open="primary"
+        @retry="retryPayment"
+        @back="
+          router.replace(orderLocation(order.id, 'details', route.query.from))
+        "
+        @manager="change('chat')"
+      />
+      <footer v-if="['checkout', 'product', 'pickup'].includes(view)">
         <div class="buyer-actions">
           <button
             v-if="!nativeMain"
@@ -869,3 +813,22 @@ function product(i) {
   </BottomSheet>
 </template>
 <style scoped src="./live-theme.css"></style>
+
+<style scoped>
+.buyer-phone.outcome-host {
+  background: none;
+  min-height: 0;
+  padding: 0 16px;
+  font-family: var(--font);
+}
+</style>
+<style scoped>
+.buyer-phone.outcome-host {
+  margin-top: 0;
+  padding-inline: 12px;
+}
+.buyer-phone.outcome-host > .order-outcome {
+  animation: none;
+  translate: none;
+}
+</style>

@@ -2,7 +2,7 @@
 import PickupPoint from "~/components/orders/PickupPoint.vue";
 import { canChangeDelivery } from "~/services/delivery.js";
 import DeliverySelector from "./DeliverySelector.vue";
-import { ref, computed, onMounted, onScopeDispose } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { useService } from "~/composables/useService.js";
 import { useApp } from "~/stores/app.js";
 import { useRouter } from "#imports";
@@ -21,7 +21,8 @@ const order = ref(null),
   checked = ref(false),
   mustRefresh = ref(false);
 const state = computed(() => paymentState(order.value));
-let disposed = false;
+let disposed = false,
+  awaitingBank = false;
 const controller = new AbortController();
 onScopeDispose(() => {
   disposed = true;
@@ -39,6 +40,13 @@ async function perform(action) {
     checked.value = false;
     mustRefresh.value = false;
     emit("updated", result);
+    if (awaitingBank && (state.value.paid || state.value.failed)) {
+      app.sheet = null;
+      await router.push({
+        path: "/orders/" + props.orderId,
+        query: { checkout: "1" },
+      });
+    }
   } catch (e) {
     if (!disposed && e.name !== "AbortError") {
       error.value = e.message;
@@ -102,141 +110,116 @@ function checkout() {
     return;
   }
   try {
+    awaitingBank = true;
     openExternal(url);
   } catch (e) {
     error.value = e.message;
   }
+}
+async function proceed() {
+  if (busy.value || mustRefresh.value) return;
+  if (state.value.canConfirm) {
+    await confirm();
+    if (mustRefresh.value || error.value) return;
+  }
+  if (state.value.canPrepare && !state.value.checkoutUrl) {
+    await prepare();
+    if (mustRefresh.value || error.value) return;
+  }
+  if (state.value.paid || state.value.failed) {
+    app.sheet = null;
+    return router.push({
+      path: "/orders/" + props.orderId,
+      query: { checkout: "1" },
+    });
+  }
+  if (state.value.checkoutUrl) checkout();
 }
 function manager() {
   app.selection = order.value;
   app.sheet = null;
   router.push("/manager");
 }
-function onVisible() {
-  if (document.visibilityState === "visible" && !busy.value) refresh();
-}
 onMounted(() => {
   refresh();
-  document.addEventListener("visibilitychange", onVisible);
 });
-onScopeDispose(() =>
-  document.removeEventListener("visibilitychange", onVisible),
-);
 </script>
 <template>
   <section class="payment-panel" :aria-busy="busy">
     <template v-if="order">
-      <DeliverySelector
-        v-if="canChangeDelivery(order)"
-        :order="order"
-        :disabled="busy || mustRefresh"
-        @save="
-          (body) =>
-            perform(() =>
-              service.selectDelivery(props.orderId, body, controller.signal),
-            )
-        "
-      />
-      <p>
-        Проверьте получателя, место получения и состав заказа перед
-        подтверждением.
-      </p>
-      <div class="card">
-        <p>
-          <small>Получатель</small><br /><strong>{{
-            order.delivery?.recipientName || "Не указан"
-          }}</strong>
-        </p>
-        <p v-if="!order.delivery?.pickupCode">
-          <small>Город</small><br /><strong>{{
-            order.delivery?.city || "Не указан"
-          }}</strong>
-        </p>
-        <p v-if="order.delivery?.address">{{ order.delivery.address }}</p>
-        <PickupPoint :order="order" />
-        <div v-for="item in order.items" :key="item.id" class="row">
-          <span class="row-content"
-            ><strong>{{ item.name }}</strong
-            ><small>{{ item.quantity ?? "—" }} шт.</small></span
-          >
-          <b>{{ money(item.lineAmount, order.currency) }}</b>
+      <div class="payment-breakdown">
+        <div v-for="item in order.items" :key="item.id" class="payment-line">
+          <span>{{ item.name }}</span
+          ><b>{{ money(item.lineAmount, order.currency) }}</b>
         </div>
-        <p v-if="!order.items?.length">Состав заказа не указан.</p>
-        <p>Товары: {{ money(order.subtotal, order.currency) }}</p>
-        <p>Доставка: {{ money(order.deliveryAmount, order.currency) }}</p>
-        <p v-if="order.payment">
-          Сумма платежа:
-          <strong>{{
-            money(order.payment.amount, order.payment.currency)
-          }}</strong>
-        </p>
-        <p>Статус: {{ order.paymentLabel }}</p>
-        <p>Внесено: {{ money(order.paid, order.currency) }}</p>
-        <p>Возвращено: {{ money(order.refunded, order.currency) }}</p>
-        <p>После возвратов: {{ money(order.netPaid, order.currency) }}</p>
+        <div class="payment-line">
+          <span>Доставка до {{ order.delivery?.carrier || "получателя" }}</span
+          ><b>{{ money(order.deliveryAmount, order.currency) }}</b>
+        </div>
       </div>
-      <p v-if="state.review" role="status">
+      <p v-if="state.paid" role="status">Оплачено полностью</p>
+      <p v-else-if="state.review" role="status">
         Платёж требует проверки менеджером.
       </p>
-      <p v-else-if="state.paid" role="status">Платёж подтверждён сервером.</p>
-      <p v-else-if="state.creating" role="status">
-        Ссылка оплаты готовится. Обновите статус через некоторое время.
+      <p v-else-if="state.creating || state.checking" role="status">
+        Проверяем оплату. Заказ сохранён.
       </p>
-      <template v-else-if="state.canConfirm">
-        <label class="choice"
-          ><input
-            v-model="checked"
-            type="checkbox"
+      <template
+        v-else-if="state.canConfirm || state.canPrepare || state.checkoutUrl"
+      >
+        <p class="payment-note">
+          Откроется страница оплаты банка. После оплаты вернитесь в приложение —
+          проверим статус.
+        </p>
+        <template v-if="state.canConfirm">
+          <DeliverySelector
+            v-if="canChangeDelivery(order)"
+            :order="order"
             :disabled="busy || mustRefresh"
-          />Получатель, место получения и товары указаны верно</label
-        >
-        <button
-          class="button primary"
-          :disabled="busy || !checked || mustRefresh"
-          @click="confirm"
-        >
-          Далее — подготовить оплату
-        </button>
-      </template>
-      <template v-else-if="state.canPrepare">
-        <button
-          v-if="state.checkoutUrl"
-          class="button primary"
-          :disabled="busy || mustRefresh"
-          @click="checkout"
-        >
-          Перейти к оплате
-        </button>
-        <template v-else>
-          <p>Активная ссылка оплаты пока недоступна.</p>
-          <button
-            class="button primary"
-            :disabled="busy || mustRefresh"
-            @click="prepare"
+            @save="
+              (body) =>
+                perform(() =>
+                  service.selectDelivery(
+                    props.orderId,
+                    body,
+                    controller.signal,
+                  ),
+                )
+            "
+          />
+          <label class="choice"
+            ><input
+              v-model="checked"
+              type="checkbox"
+              :disabled="busy || mustRefresh"
+            />Получатель, состав и место получения указаны верно</label
           >
-            Получить ссылку оплаты
-          </button>
         </template>
+        <button
+          class="button primary"
+          :disabled="busy || mustRefresh || (state.canConfirm && !checked)"
+          @click="proceed"
+        >
+          {{ busy ? "Проверяем…" : "Перейти к оплате" }}
+        </button>
       </template>
-      <p v-else-if="order.requiresDeliverySelection">
-        Сначала сохраните способ получения заказа.
-      </p>
       <p v-else>Оплата для текущего состояния заказа недоступна.</p>
-      <p v-if="state.canPrepare" class="muted">
-        После оплаты вернитесь сюда и проверьте статус. Открытие ссылки не
-        подтверждает оплату.
-      </p>
-      <button class="button" :disabled="busy" @click="manager">
-        Связаться с менеджером
-      </button>
     </template>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="mustRefresh" class="muted">
-      Перед повторным действием обновите данные заказа и проверьте их.
+      Обновите данные заказа перед повторной попыткой.
     </p>
-    <button class="button" :disabled="busy" @click="refresh">
-      {{ busy ? "Загружаем…" : "Обновить статус оплаты" }}
+    <button
+      v-if="
+        mustRefresh || state.creating || state.checking || (!order && !busy)
+      "
+      class="button"
+      :disabled="busy"
+      @click="refresh"
+    >
+      Обновить статус оплаты
     </button>
+    <p v-if="busy && !order" role="status">Загружаем…</p>
   </section>
 </template>
 <style scoped>
@@ -244,16 +227,42 @@ onScopeDispose(() =>
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.payment-panel .row {
+.payment-breakdown {
+  padding: 0 16px;
+  background: #0b0d1d66;
+  border-radius: 22px;
+  margin: 17px 0 14px;
+}
+.payment-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
+  min-height: 44px;
+  padding: 11px 0;
+  border-bottom: 1px solid #ffffff14;
+  font-size: 13px;
+  line-height: 1.4;
 }
-.payment-panel .row-content {
-  min-width: 0;
+.payment-line:last-child {
+  border: 0;
 }
-.payment-panel .row b {
+.payment-line span {
+  color: #9394a3;
+}
+.payment-line b {
+  font-weight: 500;
   flex-shrink: 0;
 }
-.payment-panel .choice {
-  align-items: center;
+.payment-note {
+  font-size: 13px;
+  color: #9394a3;
+  line-height: 1.45;
+  margin: 14px 0 17px;
+}
+.payment-panel .button.primary {
+  min-height: 56px;
+  font-size: 17px;
+  margin-top: 0;
 }
 </style>

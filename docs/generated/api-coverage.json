@@ -1,7 +1,15 @@
 {
   "source": "openapi.json",
-  "sha256": "243a1f9d8b046c2b4017e56d441a6f76b531b647d8f8a504e55c4f62efea8b71",
+  "sha256": "0254b5349a0358d8dd8715974021b4c8c73e56e02cc91d26e108d1d4ae11a4d5",
   "features": {
+    "catalog": {
+      "supported": true,
+      "missing": []
+    },
+    "media": {
+      "supported": true,
+      "missing": []
+    },
     "auth": {
       "supported": true,
       "missing": []
@@ -44,7 +52,6 @@
     }
   },
   "requiresPublishedContract": {
-    "catalog": "Каталог: список, поиск, фильтры и карточка товара",
     "cart": "Корзина: чтение, позиции, количество, оформление",
     "accessories": "Аксессуары: совместимость и изменение состава заказа",
     "recipient": "Сохранение получателя с контролем revision",

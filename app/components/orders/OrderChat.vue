@@ -3,7 +3,9 @@ import { ref, computed, nextTick, onMounted, onScopeDispose } from "vue";
 import { useApp } from "~/stores/app.js";
 import { useService } from "~/composables/useService.js";
 import { createChatSender, mergeMessages } from "~/services/chat.js";
+import ChatConversation from "./ChatConversation.vue";
 const props = defineProps({
+  presentation: { type: Object, default: () => ({}) },
   emptyPrompt: Boolean,
   conversation: Boolean,
   orderId: { type: String, required: true },
@@ -36,7 +38,6 @@ const send = createChatSender(
 const controller = new AbortController();
 let alive = true,
   fetching = false,
-  timer,
   observer,
   cursor = "0",
   readSequence = "0",
@@ -95,17 +96,15 @@ async function observeRows() {
     },
     { threshold: 1 },
   );
-  feed.value
+  (feed.value?.$el || feed.value)
     .querySelectorAll("[data-sequence]")
     .forEach((el) => observer.observe(el));
 }
 async function refresh(advance = false) {
   if (fetching || !alive || (hasMore.value && advance !== true)) return;
-  clearTimeout(timer);
   fetching = true;
   refreshing.value = true;
   error.value = "";
-  let retryDelay = 4000;
   try {
     {
       const page = await service.chatMessages(
@@ -128,33 +127,14 @@ async function refresh(advance = false) {
     await observeRows();
   } catch (e) {
     if (alive && e.name !== "AbortError") error.value = e.message;
-    if (e.status === 429) retryDelay = e.retryAfterMs || 60000;
   } finally {
     fetching = false;
     refreshing.value = false;
-    if (alive) {
-      loading.value = false;
-      timer = setTimeout(() => {
-        if (visible()) refresh();
-        else schedule();
-      }, retryDelay);
-    }
+    if (alive) loading.value = false;
   }
-}
-function schedule() {
-  clearTimeout(timer);
-  if (alive)
-    timer = setTimeout(() => {
-      if (visible()) refresh();
-      else schedule();
-    }, 4000);
 }
 function visibilityChanged() {
-  clearTimeout(timer);
-  if (visible()) {
-    observeRows();
-    refresh();
-  }
+  if (visible()) observeRows();
 }
 async function submit() {
   if (sending.value || !canSend.value) return;
@@ -185,14 +165,31 @@ onMounted(() => {
 });
 onScopeDispose(() => {
   alive = false;
-  clearTimeout(timer);
   controller.abort();
   observer?.disconnect();
   document.removeEventListener("visibilitychange", visibilityChanged);
 });
 </script>
 <template>
+  <ChatConversation
+    v-if="conversation"
+    ref="feed"
+    :messages="rows"
+    v-model="text"
+    :loading="loading"
+    :sending="sending"
+    :can-send="canSend"
+    :error="error"
+    :read-error="readError"
+    :has-more="hasMore"
+    :refreshing="refreshing"
+    :presentation="presentation"
+    @send="submit"
+    @more="refresh(true)"
+    @refresh="refresh()"
+  />
   <section
+    v-else
     class="card order-chat"
     :class="{ 'chat-conversation': conversation }"
     aria-label="Чат заказа"

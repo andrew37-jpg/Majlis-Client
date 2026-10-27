@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount, nextTick, useId } from "vue";
+import { ref, watch, onMounted, onBeforeUnmount, nextTick, useId } from "vue";
 import Icon from "./Icon.vue";
 const props = defineProps({
   title: String,
@@ -12,7 +12,38 @@ const emit = defineEmits(["close"]);
 const titleId = `sheet-title-${useId()}`;
 const panel = ref(null),
   confirm = ref(false);
-let previous, bodyStyle, scrollPosition, swipeStart;
+const continueButton = ref(null);
+let previous,
+  draftFocus,
+  bodyStyle,
+  scrollPosition,
+  swipeStart,
+  disposed = false;
+function focusable() {
+  return [
+    ...(panel.value?.querySelectorAll(
+      'button,input,textarea,select,a[href],[tabindex],[contenteditable="true"]',
+    ) || []),
+  ].filter(
+    (n) =>
+      n.tabIndex >= 0 &&
+      !n.matches(":disabled") &&
+      !n.closest("[inert],[hidden]") &&
+      n.getClientRects().length &&
+      getComputedStyle(n).visibility !== "hidden",
+  );
+}
+function keepFocus(e) {
+  if (panel.value && !panel.value.contains(e.target))
+    (focusable()[0] || panel.value).focus({ preventScroll: true });
+}
+watch(confirm, async (value) => {
+  await nextTick();
+  if (disposed) return;
+  if (value) continueButton.value?.focus({ preventScroll: true });
+  else if (draftFocus?.isConnected) draftFocus.focus({ preventScroll: true });
+  else panel.value?.focus({ preventScroll: true });
+});
 function touchStart(e) {
   if (props.swipe) swipeStart = e.touches[0]?.clientY;
 }
@@ -23,21 +54,34 @@ function touchEnd(e) {
 }
 function close() {
   if (props.busy) return;
-  if (props.dirty) confirm.value = true;
-  else emit("close");
+  if (props.dirty) {
+    if (!confirm.value) draftFocus = document.activeElement;
+    confirm.value = true;
+  } else emit("close");
+}
+function discard() {
+  if (!props.busy) emit("close");
 }
 function key(e) {
   if (e.key === "Escape") {
     e.preventDefault();
-    close();
+    if (confirm.value && !props.busy) confirm.value = false;
+    else close();
   }
   if (e.key === "Tab") {
-    const nodes = [
-      ...panel.value.querySelectorAll("button,input,textarea,select,a[href]"),
-    ].filter((n) => !n.disabled && n.offsetParent !== null);
+    const nodes = focusable();
     const first = nodes[0],
       last = nodes.at(-1);
-    if (e.shiftKey && document.activeElement === first) {
+    if (!first) {
+      e.preventDefault();
+      panel.value?.focus({ preventScroll: true });
+    } else if (
+      document.activeElement === panel.value ||
+      !panel.value?.contains(document.activeElement)
+    ) {
+      e.preventDefault();
+      (e.shiftKey ? last : first).focus();
+    } else if (e.shiftKey && document.activeElement === first) {
       e.preventDefault();
       last?.focus();
     } else if (!e.shiftKey && document.activeElement === last) {
@@ -64,16 +108,24 @@ onMounted(async () => {
     width: "100%",
   });
   await nextTick();
+  if (disposed) return;
   panel.value?.focus({ preventScroll: true });
   document.addEventListener("keydown", key);
+  document.addEventListener("focusin", keepFocus);
   window.addEventListener("majlis:close-sheet", close);
 });
 onBeforeUnmount(() => {
+  disposed = true;
   if (bodyStyle) Object.assign(document.body.style, bodyStyle);
   if (scrollPosition) window.scrollTo(scrollPosition.x, scrollPosition.y);
   document.removeEventListener("keydown", key);
+  document.removeEventListener("focusin", keepFocus);
   window.removeEventListener("majlis:close-sheet", close);
-  if (previous?.isConnected) previous.focus({ preventScroll: true });
+  // The parent removes inert from the opener in the same render cycle.
+  nextTick(() => {
+    if (previous?.isConnected && !previous.closest("[inert]"))
+      previous.focus({ preventScroll: true });
+  });
 });
 </script>
 <template>
@@ -84,10 +136,15 @@ onBeforeUnmount(() => {
           ref="panel"
           tabindex="-1"
           class="sheet"
-          :class="{ 'checkout-sheet': variant === 'checkout' }"
+          :class="{
+            'checkout-sheet': variant === 'checkout',
+            'avito-sheet': variant === 'avito',
+            'reference-sheet': variant === 'reference',
+          }"
           role="dialog"
           aria-modal="true"
-          :aria-labelledby="titleId"
+          :aria-labelledby="title ? titleId : undefined"
+          :aria-label="!title ? 'Подробности' : undefined"
         >
           <div
             class="handle"
@@ -105,16 +162,25 @@ onBeforeUnmount(() => {
           <h2 :id="titleId">{{ title }}</h2>
           <template v-if="confirm"
             ><p>Закрыть и потерять введённые данные?</p>
-            <button class="button primary" @click="confirm = false">
+            <button
+              ref="continueButton"
+              class="button primary"
+              :disabled="busy"
+              @click="confirm = false"
+            >
               Продолжить заполнение</button
-            ><button class="button" @click="emit('close')">
+            ><button class="button" :disabled="busy" @click="discard">
               Закрыть без сохранения
             </button></template
-          ><slot v-else />
+          >
+          <div v-show="!confirm" class="sheet-content"><slot /></div>
         </section></div></Transition
   ></Teleport>
 </template>
 <style scoped>
+.sheet-content {
+  display: contents;
+}
 .checkout-sheet {
   font-family: var(--font);
   padding: 18px 18px
@@ -154,5 +220,65 @@ onBeforeUnmount(() => {
   .buyer-sheet-leave-active .sheet {
     transition: none;
   }
+}
+</style>
+
+<style scoped>
+.sheet.reference-sheet {
+  font-family: var(--font);
+  padding: 33px 18px
+    calc(42px + max(var(--safe-bottom), env(safe-area-inset-bottom)));
+  margin: 0 10px 10px;
+  width: calc(100% - 20px);
+  max-width: 410px;
+  border-radius: 40px;
+  background: rgba(16, 18, 37, 0.94);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.reference-sheet h2 {
+  font: 500 24px/1.1 var(--heading);
+  letter-spacing: -0.055em;
+  padding: 0;
+  margin: 0 0 6px;
+}
+.reference-sheet .handle {
+  top: 10px;
+  width: 39px;
+  height: 5px;
+  left: calc(50% - 19.5px);
+  background: #656677;
+}
+.reference-sheet .sheet-close {
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.reference-sheet .sheet-close:focus-visible {
+  clip-path: none;
+  width: 28px;
+  height: 28px;
+  background: #25263b;
+  border-radius: 50%;
+  z-index: 2;
+}
+</style>
+
+<style scoped>
+:global(body:has(.reference-sheet) main.app-sheet-depth) {
+  transform: none;
+  filter: none;
+}
+:global(.sheet-overlay:has(.reference-sheet)) {
+  background: rgba(0, 0, 0, 0.45);
+}
+</style>
+<style scoped>
+:global(main:has(> .order-outcome)) {
+  padding-top: 0;
+}
+:global(main > .order-outcome) {
+  margin-inline: -6px;
 }
 </style>

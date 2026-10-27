@@ -1,3 +1,4 @@
+import { profileNativeTop } from "./safe-area.js";
 import { provider } from "../messenger.js";
 // Compatibility name for existing UI callers; SDK is selected explicitly.
 export const telegram = () =>
@@ -34,6 +35,7 @@ export function setupTelegram(back) {
   const tg = telegram();
   const update = () => {
     const h = window.visualViewport?.height || window.innerHeight;
+    document.documentElement.style.setProperty("--profile-native-top", `${profileNativeTop(tg)}px`);
     document.documentElement.style.setProperty(
       "--viewport-height",
       `${Math.min(tg?.viewportHeight || h, h)}px`,

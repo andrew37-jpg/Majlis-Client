@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>MAJLIS — чаты покупателя</title>
+    <style>
+      body {
+        margin: 0;
+        background: #202127;
+        color: white;
+        font: 14px system-ui;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+        padding: 12px;
+      }
+      a {
+        color: #bac5ff;
+      }
+      iframe {
+        display: block;
+        border: 0;
+        margin: auto;
+        max-width: 100%;
+      }
+      p {
+        margin: 0 12px 12px;
+        font-size: 12px;
+        color: #b9bac8;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      ТЕСТОВЫЕ ДАННЫЕ · <a href="?state=1">Список чатов</a
+      ><a href="?state=2">Склад США</a><a href="?state=3">Переписка с Анной</a
+      ><a href="?state=4">Вопрос без заказа</a><a href="?state=5">Профиль</a>
+    </nav>
+    <p>
+      Сообщения и настройки сохраняются только в памяти стенда. Реальных
+      отправок нет.
+    </p>
+    <iframe title="Чаты покупателя — интерактивный сценарий"></iframe>
+    <script>
+      const q = new URLSearchParams(location.search),
+        s = Math.min(5, Math.max(1, Number(q.get("state")) || 1)),
+        f = document.querySelector("iframe");
+      f.style.width = (Number(q.get("width")) || 390) + "px";
+      f.style.height = (s === 5 ? 1220 : 844) + "px";
+      f.src = "/chat-app.html?state=" + s;
+    </script>
+  </body>
+</html>

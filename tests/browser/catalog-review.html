@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>MAJLIS — каталог и корзина</title>
+    <style>
+      body {
+        margin: 0;
+        background: #202127;
+        color: white;
+        font: 14px system-ui;
+      }
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 12px;
+      }
+      a {
+        color: #bac5ff;
+      }
+      p {
+        margin: 0 12px 12px;
+        font-size: 12px;
+        color: #b9bac8;
+      }
+      iframe {
+        display: block;
+        border: 0;
+        margin: auto;
+        max-width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      ТЕСТОВЫЕ ДАННЫЕ · <a href="?state=1">Каталог</a
+      ><a href="?state=2">Поиск</a><a href="?state=3">Сортировка</a
+      ><a href="?state=4">Товар</a><a href="?state=5">Корзина</a
+      ><a href="?state=6">Пустая корзина</a>
+    </nav>
+    <p>
+      Локальная корзина. Заказы и платежи не создаются. Переключение сценария
+      сбрасывает тестовые данные.
+    </p>
+    <iframe title="Каталог и корзина"></iframe>
+    <script>
+      const q = new URLSearchParams(location.search),
+        s = Math.min(6, Math.max(1, Number(q.get("state")) || 1)),
+        f = document.querySelector("iframe");
+      f.style.width = (Number(q.get("width")) || 390) + "px";
+      f.style.height = ({ 1: 1680, 4: 1760, 5: 1120, 6: 844 }[s] || 844) + "px";
+      f.src = "/catalog-app.html?state=" + s;
+    </script>
+  </body>
+</html>

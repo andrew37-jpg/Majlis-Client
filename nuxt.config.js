@@ -7,10 +7,9 @@ export default defineNuxtConfig({
   css: [
     "~/styles/fonts.css",
     "~/styles/tokens.css",
-    "~/styles/legacy-ui.css",
     "~/styles/client-ui.css",
   ],
-  devServer: { host: "localhost", port: 3001 },
+  devServer: { host: "127.0.0.1", port: 3001 },
   runtimeConfig: {
     public: {
       yandexMapsKey: process.env.NUXT_PUBLIC_YANDEX_MAPS_KEY || "",

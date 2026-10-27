@@ -1,25 +1,48 @@
 <script setup>
-import { ref, computed, onMounted, watch, onScopeDispose } from "vue";
+import { ref, computed, onMounted, onScopeDispose } from "vue";
 import { useApp } from "~/stores/app.js";
 import { useService } from "~/composables/useService.js";
 const { service } = useService();
+const props = defineProps({
+  referenceDate: String,
+  preferences: Object,
+  savePreferences: Function,
+  hideLogout: Boolean,
+});
+const settings = ref({ ...props.preferences });
+async function togglePreference(key) {
+  if (!props.savePreferences) return;
+  const next = { ...settings.value, [key]: !settings.value[key] };
+  try {
+    await props.savePreferences(next);
+    settings.value = next;
+  } catch (e) {
+    app.notify(e.message);
+  }
+}
+
 import { useResource } from "~/composables/useResource.js";
-import OrderRows from "~/components/orders/OrderRows.vue";
+import ProductThumb from "~/components/orders/ProductThumb.vue";
+import { receivedOrders, receivedDate } from "~/services/received-orders.js";
 import { useRouter } from "#imports";
-import { calendarDate } from "~/services/adapters/order.js";
+import { calendarDate, money } from "~/services/adapters/order.js";
 import { orderLocation } from "~/services/order-navigation.js";
 import Icon from "~/components/ui/Icon.vue";
 import ResourceState from "~/components/ui/ResourceState.vue";
 const app = useApp(),
-  month = ref(app.views.profile?.month || Date.now());
+  month = ref(
+    app.views.profile?.month ||
+      (props.referenceDate ? Date.parse(props.referenceDate) : Date.now()),
+  );
 const router = useRouter(),
   profileSession = app.sessionVersion;
 onScopeDispose(() => {
   if (app.authorized && app.sessionVersion === profileSession)
     app.views.profile = { month: month.value };
 });
+const receivedPages = ref(1);
 const completed = useResource((signal) =>
-  service.orders({ scope: "completed", limit: 20, offset: 0 }, signal),
+  receivedOrders(service, signal, receivedPages.value),
 );
 const {
   data: profileData,
@@ -41,28 +64,12 @@ const {
 } = useResource((signal) =>
   service.orders({ scope: "active", limit: 100, offset: 0 }, signal),
 );
-const {
-  data: accounts,
-  error: accountsError,
-  loading: accountsLoading,
-  load: loadAccounts,
-} = useResource((signal) => service.accounts(signal));
 onMounted(() => {
   completed.load();
   loadProfile();
   loadSummary();
   loadDeliveries();
-  loadAccounts();
 });
-watch(
-  () => app.sheet,
-  (value, previous) => {
-    if (!value && previous?.type === "accounts") {
-      loadProfile();
-      loadAccounts();
-    }
-  },
-);
 const orderCountLabel = computed(() => {
   const value = summary.value?.total,
     n = Number(value);
@@ -95,7 +102,9 @@ const days = computed(() => {
         n: v.getDate(),
         iso,
         current: v.getMonth() === d.getMonth(),
-        today: v.toDateString() === new Date().toDateString(),
+        today:
+          v.toDateString() ===
+          new Date(props.referenceDate || Date.now()).toDateString(),
         delivery: deliveries.value?.items.some(
           (o) =>
             calendarDate(o.expectedFrom) &&
@@ -210,63 +219,85 @@ function shift(n) {
         </div>
         <button
           class="button calendar-export"
-          :disabled="!deliveries.items.some((o) => o.expectedFrom)"
           @click="app.open('calendar', { orders: deliveries.items })"
         >
           <Icon name="calendar" />Добавить даты в календарь телефона
         </button>
       </template>
     </ResourceState>
-    <div
-      v-if="
-        completed.loading.value ||
-        completed.error.value ||
-        completed.data.value?.items.length
-      "
-      class="section-label"
-    >
-      Завершённые заказы
-    </div>
+    <div class="section-label">Полученные заказы</div>
     <ResourceState
       :loading="completed.loading.value"
       :error="completed.error.value"
       @retry="completed.load()"
     >
-      <OrderRows
-        v-if="completed.data.value?.items.length"
-        :orders="completed.data.value.items"
-        @select="(order) => router.push(orderLocation(order.id, 'details'))"
-      />
-
+      <button
+        v-for="order in completed.data.value?.items || []"
+        :key="order.id"
+        class="card row full profile-received"
+        @click="router.push(orderLocation(order.id, 'details', 'profile'))"
+      >
+        <ProductThumb
+          :name="order.items?.[0]?.name || order.previewName"
+          :image-url="order.items?.[0]?.imageUrl"
+        />
+        <span class="row-content"
+          ><strong>{{
+            order.items?.[0]?.name || order.previewName || order.number
+          }}</strong>
+          <small
+            >Получен {{ receivedDate(order.delivery.deliveredAt) }} ·
+            {{ money(order.total, order.currency) }}</small
+          >
+        </span>
+      </button>
+      <p
+        v-if="completed.data.value && !completed.data.value.items.length"
+        class="profile-empty muted"
+      >
+        Пока нет полученных заказов
+      </p>
       <button
         v-if="completed.data.value?.hasMore"
         class="text-button accent"
         @click="
-          app.scope = 'completed';
-          router.push('/orders');
+          receivedPages++;
+          completed.load();
         "
       >
-        Все завершённые заказы ›
+        Показать ещё
       </button>
     </ResourceState>
     <div class="section-label">Заказы</div>
-    <div class="card row full">
-      <span class="thumb"><Icon name="link" /></span
-      ><span class="row-content"
-        ><strong>Заказ по ссылке менеджера</strong
-        ><small
-          >Откройте персональную ссылку в Telegram - заказ появится после входа.
-          Ручной ввод кода пока недоступен.</small
-        ></span
+    <button class="card row full profile-bind" @click="app.open('bind')">
+      <span class="thumb"><Icon name="link" /></span>
+      <span class="row-content"
+        ><strong>Привязать заказ по коду</strong
+        ><small>код из ссылки менеджера</small></span
       >
-    </div>
+      <Icon name="arrow" />
+    </button>
     <div class="section-label">Уведомления</div>
-    <div class="card">
+    <div class="card profile-settings">
       <div class="row">
         <span class="row-content"
           ><strong>Статусы в чат бота</strong
-          ><small>Настройка пока недоступна</small></span
-        ><span
+          ><small>{{
+            savePreferences
+              ? "оплата, этапы, срок, трек, отмена"
+              : "Настройка пока недоступна"
+          }}</small></span
+        >
+        <button
+          v-if="savePreferences"
+          class="switch"
+          :class="{ on: settings.statuses }"
+          role="switch"
+          aria-label="Статусы в чат бота"
+          :aria-checked="settings.statuses"
+          @click="togglePreference('statuses')"
+        /><span
+          v-else
           class="switch unavailable-switch"
           aria-label="Настройка недоступна"
         />
@@ -274,39 +305,27 @@ function shift(n) {
       <div class="row">
         <span class="row-content"
           ><strong>Вибрация</strong
-          ><small>Настройка пока недоступна</small></span
-        ><span
+          ><small>{{
+            savePreferences ? "отклик на нажатия" : "Настройка пока недоступна"
+          }}</small></span
+        >
+        <button
+          v-if="savePreferences"
+          class="switch"
+          :class="{ on: settings.haptics }"
+          role="switch"
+          aria-label="Вибрация"
+          :aria-checked="settings.haptics"
+          @click="togglePreference('haptics')"
+        /><span
+          v-else
           class="switch unavailable-switch"
           aria-label="Настройка недоступна"
         />
       </div>
     </div>
-    <div class="section-label">Аккаунты</div>
-    <ResourceState
-      :loading="accountsLoading"
-      :error="accountsError"
-      @retry="loadAccounts"
-    >
-      <div v-if="accounts" class="card">
-        <div v-for="a in accounts" :key="a.identityId" class="row">
-          <span>{{ a.provider }}</span
-          ><span>{{ a.displayName || a.username || "Аккаунт" }}</span>
-        </div>
-        <p v-if="!accounts.length" class="muted">
-          Дополнительные аккаунты не подключены.
-        </p>
-      </div>
-    </ResourceState>
-    <button class="card row full" @click="app.open('accounts')">
-      Добавить аккаунт другого мессенджера<Icon name="arrow" />
-    </button>
-    <button class="card row full profile-about" @click="app.open('about')">
-      <span class="row-content"
-        ><strong>Как мы работаем</strong
-        ><small>сроки, оплата, отмена</small></span
-      ><Icon name="arrow" />
-    </button>
     <button
+      v-if="!hideLogout"
       class="text-button correction"
       :disabled="app.logoutLoading"
       @click="app.logout"
@@ -315,3 +334,35 @@ function shift(n) {
     </button>
   </section>
 </template>
+
+<style scoped>
+.profile-settings {
+  padding: 0 15px;
+}
+.profile-settings .row {
+  padding: 13px 0 !important;
+  min-height: 64px;
+}
+.profile-settings .switch {
+  width: 42px;
+  height: 26px;
+}
+.profile-screen .calendar {
+  padding-top: 12px;
+  padding-bottom: 10px;
+}
+.profile-screen .calendar-grid {
+  margin-bottom: 8px;
+}
+.calendar-heading button {
+  opacity: 0;
+  width: 0 !important;
+  padding: 0;
+  overflow: hidden;
+}
+.calendar-heading:hover button,
+.calendar-heading:focus-within button {
+  opacity: 1;
+  width: 22px !important;
+}
+</style>

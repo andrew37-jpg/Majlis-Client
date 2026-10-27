@@ -16,7 +16,9 @@ const hasNav = computed(
   () =>
     app.authorized &&
     !route.path.startsWith("/orders/") &&
-    !route.path.startsWith("/result/"),
+    !route.path.startsWith("/result/") &&
+    !(route.path === "/catalog" && (route.query.product || route.query.view)) &&
+    !(route.path === "/chats" && (route.query.order || route.query.general)),
 );
 const checkoutLayout = computed(
   () => /^\/orders\/[^/]+$/.test(route.path) && !usesOrderDetails(route.query),
@@ -77,13 +79,15 @@ watch(
     class="app-frame"
     :class="{
       'has-nav': hasNav,
-      'has-conversation': route.path === '/chats' && !!route.query.order,
+      'has-native-chrome': nativeChrome,
+      'has-conversation':
+        route.path === '/chats' && !!(route.query.order || route.query.general),
     }"
   >
-    <AppHeader v-if="!nativeChrome" />
+    <AppHeader v-if="!nativeChrome" :inert="!!app.sheet" />
     <main
       :class="{
-        'checkout-main': checkoutLayout,
+        'checkout-main': checkoutLayout || route.path === '/catalog',
         'app-sheet-depth': !!app.sheet,
       }"
       :inert="!!app.sheet"

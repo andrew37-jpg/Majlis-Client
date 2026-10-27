@@ -1,5 +1,11 @@
+import { paymentReferenceFixture } from "../fixtures/payment-reference.js";
+import ReferenceOutcome from "./ReferenceOutcome.vue";
+import { adaptOrder } from "~/services/adapters/order.js";
+import { useApp } from "~/stores/app.js";
+import { orderReferenceFixture } from "../fixtures/order-reference.js";
+import { homeReferenceFixture } from "../fixtures/home-reference.js";
 // Isolated test application. Never imported by Nuxt, never calls a real server.
-import { createApp, h, ref } from "vue";
+import { createApp, h, ref, watch } from "vue";
 import { createPinia } from "pinia";
 import {
   createRouter,
@@ -23,16 +29,22 @@ import "~/styles/fonts.css";
 import "~/styles/tokens.css";
 // Browser-only regression proof. Production never imports this entry point.
 const styleProof = new URL(location.href).searchParams.get("styles");
-if (styleProof === "baseline") await import("./styles-baseline.js");
-else {
-  await import("~/styles/client-ui.css");
-  if (styleProof !== "client-only") await import("~/styles/legacy-ui.css");
-}
+await import("~/styles/client-ui.css");
 const visual = new URL(location.href).searchParams.has("visual");
 const scenario = new URL(location.href).searchParams.get("case") || "data";
+const homeFixture =
+  homeReferenceFixture(scenario) ||
+  orderReferenceFixture(scenario) ||
+  paymentReferenceFixture(scenario);
+const referenceImages = import.meta.glob("../fixtures/order-reference/*.png", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
 const calls = ref(0),
   paymentPosts = ref(0),
   openedLinks = ref(0);
+const requestAttempts = ref([]);
 const id = "a1000000-0000-4000-8000-000000000001";
 const dto = {
   id,
@@ -238,6 +250,16 @@ const json = (v, status = 200, headers = {}) =>
 let paymentReadFailed = false;
 const fetcher = async (url, opts) => {
   calls.value++;
+  if (homeFixture && url.includes("/reference-image/")) {
+    const name = url.split("/").at(-1);
+    const response = await fetch(
+      referenceImages["../fixtures/order-reference/" + name + ".png"],
+    );
+    return new Response(await response.blob(), {
+      headers: { "Content-Type": "image/png" },
+    });
+  }
+
   await new Promise((resolve, reject) => {
     const t = setTimeout(resolve, 100);
     opts.signal?.addEventListener(
@@ -255,6 +277,24 @@ const fetcher = async (url, opts) => {
       expiresAt: "2099-01-01",
       orderId: scenario.startsWith("flow-link") ? id : null,
     });
+  if (url.endsWith("/profile") && homeFixture) return json(homeFixture.profile);
+  if (url.endsWith("/summary") && homeFixture) return json(homeFixture.summary);
+  if (url.includes("/orders?") && homeFixture) {
+    const scope = new URL(url).searchParams.get("scope");
+    const items = homeFixture.orders.filter((o) =>
+      scope === "active"
+        ? !o.isCompleted
+        : scope === "completed"
+          ? o.isCompleted
+          : true,
+    );
+    return json(items, 200, {
+      "X-Total-Count": String(items.length),
+      "X-Has-More": "false",
+    });
+  }
+  if (homeFixture && homeFixture.orders.some((o) => url.endsWith("/" + o.id)))
+    return json(homeFixture.orders.find((o) => url.endsWith("/" + o.id)));
   if (url.endsWith("/profile"))
     return json({
       user: { id, displayName: null, providerUserId: null },
@@ -342,6 +382,14 @@ const fetcher = async (url, opts) => {
   if (url.endsWith("/tracking"))
     return json({ available: false, carrier: null, number: null, url: null });
   if (url.includes("/requests?")) return json([]);
+  if (url.endsWith("/requests") && opts.method === "POST") {
+    requestAttempts.value.push({
+      key: opts.headers["Idempotency-Key"],
+      body: opts.body,
+    });
+    if (scenario === "correction-retry" && requestAttempts.value.length === 1)
+      throw new TypeError("isolated lost response");
+  }
   if (
     url.endsWith("/requests") &&
     opts.method === "POST" &&
@@ -363,6 +411,20 @@ const fetcher = async (url, opts) => {
     opts.method === "POST"
   ) {
     paymentPosts.value++;
+    if (scenario.startsWith("payment-ref-")) {
+      const o = homeFixture.orders[0];
+      o.revision = String(Number(o.revision) + 1);
+      o.statusCode = "awaiting_payment";
+      o.clientConfirmedAt = "2026-10-26T10:00:00Z";
+      o.payment = {
+        status: "pending",
+        amount: o.total,
+        currency: o.currency,
+        checkoutUrl: "https://checkout.example.test/reference-only",
+        expiresAt: "2099-01-01",
+      };
+      return json(o);
+    }
     if (scenario === "audit-error") return json({}, 503);
     if (scenario === "payment-conflict") return json({}, 409);
     Object.assign(dto, {
@@ -379,9 +441,21 @@ const fetcher = async (url, opts) => {
       },
     });
     // Test the documented immediate server confirmation without a bank redirect.
-    if (["audit-server-paid", "audit-server-paid-read-error"].includes(scenario)) {
-      Object.assign(dto, {statusCode:"confirmed",paymentStatus:"paid",paid:dto.total});
-      dto.payment={status:"succeeded",amount:dto.total,currency:dto.currency,confirmedAt:"2026-10-26T00:00:00Z",checkoutUrl:null};
+    if (
+      ["audit-server-paid", "audit-server-paid-read-error"].includes(scenario)
+    ) {
+      Object.assign(dto, {
+        statusCode: "confirmed",
+        paymentStatus: "paid",
+        paid: dto.total,
+      });
+      dto.payment = {
+        status: "succeeded",
+        amount: dto.total,
+        currency: dto.currency,
+        confirmedAt: "2026-10-26T00:00:00Z",
+        checkoutUrl: null,
+      };
     }
     if (scenario === "audit-provider-rejected")
       dto.payment = {
@@ -397,15 +471,66 @@ const fetcher = async (url, opts) => {
       };
     return json(dto);
   }
-  if (url.endsWith("/" + id) && scenario === "audit-server-paid-read-error" && paymentPosts.value > 0 && !paymentReadFailed) {
+  if (
+    url.endsWith("/" + id) &&
+    scenario === "audit-server-paid-read-error" &&
+    paymentPosts.value > 0 &&
+    !paymentReadFailed
+  ) {
     paymentReadFailed = true;
     return json({}, 503);
   }
+  if (url.endsWith("/" + id) && scenario === "profile-received-error")
+    return json({}, 503);
   if (url.endsWith("/" + id)) return json(dto);
   return json({}, 404);
 };
+if (scenario.startsWith("profile-received")) {
+  Object.assign(dto, {
+    isCompleted: true,
+    total: 109000,
+    delivery: { deliveredAt: "2026-10-15T12:00:00Z" },
+  });
+}
+if (scenario.startsWith("payment-ref-"))
+  window.addEventListener("message", (event) => {
+    if (
+      event.origin !== location.origin ||
+      event.source !== window.parent ||
+      event.data?.type !== "reference-bank"
+    )
+      return;
+    const o = homeFixture.orders[0];
+    if (event.data.kind === "paid") {
+      o.paymentStatus = "paid";
+      o.paid = o.total;
+      o.statusCode = "confirmed";
+      o.payment = {
+        ...o.payment,
+        status: "succeeded",
+        confirmedAt: new Date().toISOString(),
+        checkoutUrl: null,
+      };
+    } else {
+      o.paymentStatus = "unpaid";
+      o.payment = {
+        ...o.payment,
+        status: "failed",
+        failureCode: "provider_rejected",
+        checkoutUrl: null,
+      };
+    }
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
 window.Telegram = {
   WebApp: {
+    ...(scenario === "profile-received-native"
+      ? {
+          isVersionAtLeast: () => true,
+          safeAreaInset: { top: 44 },
+          contentSafeAreaInset: { top: 56 },
+        }
+      : {}),
     initData: "isolated=signed-test-only",
     openLink: () => {
       openedLinks.value++;
@@ -425,6 +550,7 @@ const router = createRouter({
     { path: "/orders", component: Orders },
     { path: "/orders/:id", component: Order },
     { path: "/profile", component: Profile },
+    { path: "/result/reference", component: ReferenceOutcome },
     { path: "/manager", component: Manager },
     { path: "/catalog", component: Catalog },
     { path: "/chats", component: Chats },
@@ -447,13 +573,61 @@ router.beforeEach((to) => {
 });
 const app = createApp({
   setup() {
+    const fixtureStore = useApp();
+    watch(
+      () => fixtureStore.authorized,
+      (authorized) => {
+        if (authorized && /^payment-ref-[678]$/.test(scenario))
+          fixtureStore.open(
+            {
+              "payment-ref-6": "payment",
+              "payment-ref-7": "items",
+              "payment-ref-8": "correction",
+            }[scenario],
+            { order: adaptOrder(homeFixture.orders[0]) },
+          );
+        if (authorized && scenario === "order-ref-4")
+          fixtureStore.views["order:" + id] = { items: true };
+      },
+      { flush: "sync" },
+    );
     return () =>
       h("div", [
-        h("aside", {
-          "data-testid": "test-mode-banner",
-          role: "note",
-          style: "position:relative;z-index:10000;background:#ffd866;color:#15151d;padding:7px 12px;text-align:center;font:600 12px sans-serif",
-        }, "ТЕСТОВЫЙ РЕЖИМ · данные fixtures · реальный API не вызывается"),
+        scenario.startsWith("payment-ref-")
+          ? h(
+              "style",
+              {},
+              "* {animation:none!important;transition:none!important;}",
+            )
+          : null,
+        h(
+          "aside",
+          {
+            "data-testid": "test-mode-banner",
+            role: "note",
+            style: homeFixture
+              ? "display:none"
+              : "position:relative;z-index:10000;background:#ffd866;color:#15151d;padding:7px 12px;text-align:center;font:600 12px sans-serif",
+          },
+          "ТЕСТОВЫЙ РЕЖИМ · данные fixtures · реальный API не вызывается",
+        ),
+        scenario.startsWith("correction")
+          ? h(
+              "output",
+              { "data-testid": "request-proof" },
+              JSON.stringify({
+                attempts: requestAttempts.value.length,
+                sameKeyAndBody:
+                  requestAttempts.value.length > 1 &&
+                  requestAttempts.value.every(
+                    (r) =>
+                      r.key === requestAttempts.value[0].key &&
+                      r.body === requestAttempts.value[0].body,
+                  ),
+                lastBody: requestAttempts.value.at(-1)?.body || null,
+              }),
+            )
+          : null,
         !visual
           ? h(
               "aside",

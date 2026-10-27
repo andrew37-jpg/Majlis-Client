@@ -138,11 +138,11 @@ test("production sources cannot import fixtures or contain legacy demo identity/
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       const url = new URL(entry.name + (entry.isDirectory() ? "/" : ""), dir);
       if (entry.isDirectory()) await scan(url);
-      else if (/\.(vue|js)$/.test(entry.name)) {
+      else if (/\.(vue|[cm]?js|ts)$/.test(entry.name)) {
         const s = await readFile(url, "utf8");
         assert.doesNotMatch(
           s,
-          /services\/mock|tests\/fixtures|app\.isMock|_demo|DEMO0|Алексей|PlayStation|alexey_demo|Math\.random|localStorage\.clear|sessionStorage\.clear/,
+          /services\/mock|tests\/(?:fixtures|browser)|(?:avito|catalog|chat|order|payment)-review\.html|unified-session|unified-commerce|demoStatus|fixture-phone|app\.isMock|_demo|DEMO0|Алексей|PlayStation|alexey_demo|Math\.random|localStorage\.clear|sessionStorage\.clear/,
           url.pathname,
         );
       }

@@ -13,6 +13,33 @@ import OrderChat from "~/components/orders/OrderChat.vue";
 import ResourceState from "~/components/ui/ResourceState.vue";
 import SupportContact from "~/components/ui/SupportContact.vue";
 import Icon from "~/components/ui/Icon.vue";
+import ChatConversation from "~/components/orders/ChatConversation.vue";
+const props = defineProps({ generalConversation: Object });
+const generalText = computed({
+    get: () => app.chatDrafts.general || "",
+    set: (value) => (app.chatDrafts.general = value),
+  }),
+  generalRows = ref(props.generalConversation?.messages || []),
+  generalSending = ref(false),
+  generalError = ref("");
+async function sendGeneral() {
+  if (
+    !props.generalConversation?.send ||
+    generalSending.value ||
+    !generalText.value.trim()
+  )
+    return;
+  generalSending.value = true;
+  try {
+    const m = await props.generalConversation.send(generalText.value.trim());
+    generalRows.value.push(m);
+    generalText.value = "";
+  } catch (e) {
+    generalError.value = e.message;
+  } finally {
+    generalSending.value = false;
+  }
+}
 const { service } = useService(),
   app = useApp(),
   route = useRoute(),
@@ -91,7 +118,7 @@ function open(order) {
     <h1 class="sr-only">Чат заказа</h1>
     <button
       v-if="selectedOrder"
-      class="card row full chat-context"
+      class="card row full chat-context chat-reference-context"
       @click="router.push(orderLocation(selected.id, 'details'))"
     >
       <ProductThumb
@@ -125,41 +152,105 @@ function open(order) {
       :key="selected.id"
       :order-id="selected.id"
       conversation
+      :presentation="selectedOrder.chatPresentation || {}"
     />
   </template>
-  <template v-else>
+  <template v-else-if="route.query.general">
+    <button class="back text-button" @click="router.push('/chats')">
+      ‹ Назад
+    </button>
+    <div class="card row chat-context chat-reference-context">
+      <span class="thumb"><Icon name="chat" /></span
+      ><span class="row-content"
+        ><strong>Вопрос без заказа</strong
+        ><small>До покупки, по каталогу, по наличию</small></span
+      >
+    </div>
+    <ChatConversation
+      general
+      :messages="generalRows"
+      v-model="generalText"
+      :can-send="!!generalConversation?.send"
+      :sending="generalSending"
+      :error="generalError"
+      :presentation="generalConversation?.presentation || {}"
+      @send="sendGeneral"
+    />
+  </template>
+  <section v-else class="chat-list">
     <h1 class="page-title">Чаты</h1>
-    <p class="muted">Вопросы по заказам и связь с менеджером.</p>
-    <section class="card general-chat-gap">
-      <strong>Вопрос без заказа</strong>
-      <p class="muted">
-        Общая переписка пока недоступна. Для вопроса по покупке выберите заказ
-        ниже.
-      </p>
-      <SupportContact />
-    </section>
-    <div class="section-label">Выберите заказ для переписки</div>
+    <p class="chat-list-intro">
+      {{
+        generalConversation?.intro ||
+        "Менеджер отвечает здесь. Переписка по вашим заказам."
+      }}
+    </p>
+    <div class="section-label">ВОПРОС БЕЗ ЗАКАЗА</div>
+    <button
+      class="card chat-list-row general-question"
+      @click="router.push({ path: '/chats', query: { general: '1' } })"
+    >
+      <span class="thumb"><Icon name="chat" /></span
+      ><span class="row-content"
+        ><strong>Задать вопрос</strong
+        ><small>До покупки, по каталогу, по наличию</small></span
+      ><Icon name="arrow" />
+    </button>
     <p v-if="selectionError" class="error" role="alert">{{ selectionError }}</p>
     <ResourceState
       :loading="loading && !rows.length"
       :error="error"
       @retry="load(false)"
     >
-      <div v-if="rows.length" class="card">
-        <button
-          v-for="order in rows"
-          :key="order.id"
-          class="row full"
-          @click="open(order)"
+      <template
+        v-for="group in [
+          { title: 'ЗАКАЗЫ', rows: rows.filter((o) => !o.isCompleted) },
+          {
+            title: 'ПОЛУЧЕННЫЕ',
+            rows: rows.filter((o) => o.isCompleted && o.delivery?.deliveredAt),
+          },
+          {
+            title: 'ЗАВЕРШЁННЫЕ',
+            rows: rows.filter((o) => o.isCompleted && !o.delivery?.deliveredAt),
+          },
+        ]"
+        :key="group.title"
+      >
+        <template v-if="group.rows.length"
+          ><div class="section-label">
+            {{ group.title }}<span>{{ group.rows.length }}</span>
+          </div>
+          <div class="card">
+            <button
+              v-for="order in group.rows"
+              :key="order.id"
+              class="chat-list-row"
+              @click="open(order)"
+            >
+              <ProductThumb
+                :name="order.previewName"
+                :image-url="order.items?.[0]?.imageUrl"
+              /><span class="row-content"
+                ><strong>{{
+                  order.previewName || order.number || "Заказ"
+                }}</strong
+                ><small>{{ order.chatPreview?.text || order.number }}</small
+                ><small>{{
+                  order.chatPreview?.stage || order.statusName
+                }}</small></span
+              ><span class="chat-list-aside"
+                ><time>{{ order.chatPreview?.time }}</time
+                ><b v-if="order.chatPreview?.unread">{{
+                  order.chatPreview.unread
+                }}</b></span
+              >
+            </button>
+          </div></template
         >
-          <span class="thumb"><Icon name="chat" /></span
-          ><span class="row-content"
-            ><strong>{{ order.previewName || order.number || "Заказ" }}</strong
-            ><small>{{ order.number }} · {{ order.statusName }}</small></span
-          ><Icon name="arrow" />
-        </button>
-      </div>
-      <p v-else class="muted">Нет доступных заказов для переписки.</p>
+      </template>
+      <p v-if="!rows.length" class="muted">
+        Нет доступных заказов для переписки.
+      </p>
     </ResourceState>
     <button
       v-if="hasMore"
@@ -169,5 +260,6 @@ function open(order) {
     >
       Показать ещё
     </button>
-  </template>
+  </section>
 </template>
+<style src="../orders/chat-reference.css"></style>

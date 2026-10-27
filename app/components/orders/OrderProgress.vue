@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from "vue";
 import { orderProgress } from "~/services/order-presentation.js";
-const props = defineProps({ order: Object });
+const props = defineProps({ order: Object, routeLabel: String });
 defineEmits(["history"]);
 const progress = computed(() => orderProgress(props.order));
 </script>
@@ -23,7 +23,7 @@ const progress = computed(() => orderProgress(props.order));
     </div>
     <div class="client-progress-caption">
       <span>{{
-        progress.steps[progress.current]?.name || order.statusName
+        routeLabel || progress.steps[progress.current]?.name || order.statusName
       }}</span
       ><button class="text-button" @click="$emit('history')">
         Все этапы ›
