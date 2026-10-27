@@ -2,6 +2,7 @@
 import { ref, watch } from "vue";
 import CdekWidget from "./CdekWidget.vue";
 import { canChangeDelivery } from "~/services/delivery.js";
+import { deliveryMode, OFFICE_ADDRESS } from "~/services/delivery-selection.js";
 const props = defineProps({ order: Object, disabled: Boolean });
 const emit = defineEmits(["save"]);
 const method = ref(""),
@@ -10,7 +11,12 @@ const method = ref(""),
 watch(
   () => [props.order?.id, props.order?.revision],
   () => {
-    method.value = "";
+    method.value =
+      deliveryMode(props.order) === "office"
+        ? "ivanovo_office"
+        : deliveryMode(props.order) === "courier"
+          ? "courier"
+          : "";
     draftPickup.value = "";
     showMap.value = false;
   },
@@ -21,7 +27,12 @@ watch(method, () => {
   showMap.value = false;
 });
 function save(code) {
-  if (props.disabled || !canChangeDelivery(props.order)) return;
+  if (
+    props.disabled ||
+    !canChangeDelivery(props.order) ||
+    !["ivanovo_office", "cdek_pickup"].includes(method.value)
+  )
+    return;
   emit("save", {
     revision: props.order.revision,
     method: method.value,
@@ -41,9 +52,19 @@ function save(code) {
     <fieldset :disabled="disabled">
       <label class="choice"
         ><input v-model="method" type="radio" value="ivanovo_office" />Бесплатно
-        в офисе MAJLIS в Иваново</label
+        в офисе MAJLIS — {{ OFFICE_ADDRESS }}</label
       >
-      <label class="choice"
+      <label v-if="deliveryMode(order) === 'courier'" class="choice"
+        ><input v-model="method" type="radio" value="courier" />Курьер по
+        Москве</label
+      >
+      <p v-if="method === 'courier'" role="status" class="muted">
+        {{
+          order.delivery?.address ||
+          "Адрес курьера пока можно согласовать с менеджером. Сохранение адреса в приложении ещё недоступно."
+        }}
+      </p>
+      <label v-if="deliveryMode(order) !== 'courier'" class="choice"
         ><input v-model="method" type="radio" value="cdek_pickup" />Пункт выдачи
         СДЭК</label
       >

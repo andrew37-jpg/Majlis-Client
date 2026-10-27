@@ -192,6 +192,16 @@ if (scenario === "audit-paid" || scenario === "audit-paid-summary") {
     },
   ];
 }
+if (scenario === "audit-address-selected") {
+  dto.requiresDeliverySelection = true;
+  dto.delivery = {
+    recipientName: "Тестовый получатель",
+    phone: "+79000000000",
+    deliveryType: "cdek_pickup",
+    address: "Адрес, сохранённый менеджером",
+    city: "Москва",
+  };
+}
 if (scenario === "audit-no-pvz") {
   dto.requiresDeliverySelection = true;
   dto.delivery = {

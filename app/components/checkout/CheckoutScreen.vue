@@ -14,7 +14,10 @@ import { dateParts } from "~/services/order-presentation.js";
 import { paymentState } from "~/services/payments.js";
 import { runPaymentCommand } from "~/services/payment-command.js";
 import { orderEntryView, orderLocation } from "~/services/order-navigation.js";
-import { canChangeDelivery } from "~/services/delivery.js";
+import {
+  canChangeDelivery,
+  requiresDeliveryChoice,
+} from "~/services/delivery.js";
 import {
   copyText,
   openExternal,
@@ -22,7 +25,8 @@ import {
   safeUrl,
 } from "~/integrations/telegram/index.js";
 import ProductImage from "~/components/orders/ProductImage.vue";
-import CdekWidget from "~/components/orders/CdekWidget.vue";
+import DeliverySelector from "~/components/orders/DeliverySelector.vue";
+import { deliveryTitle } from "~/services/delivery-selection.js";
 import AvitoCheckout from "./AvitoCheckout.vue";
 import OrderOutcome from "~/components/orders/OrderOutcome.vue";
 import PickupPoint from "~/components/orders/PickupPoint.vue";
@@ -103,9 +107,7 @@ const paidDate = computed(() =>
 const pickup = ref(null),
   statuses = ref([]);
 const deliveryLabel = computed(() =>
-  order.value?.delivery?.pickupCode
-    ? `СДЭК · ${pickup.value?.address || order.value.delivery.pickupCode}`
-    : order.value?.delivery?.address || "Выбрать пункт выдачи",
+  deliveryTitle(order.value, pickup.value?.address),
 );
 let disposed = false,
   scroll = 0;
@@ -202,6 +204,25 @@ async function copy() {
     app.notify(e.message);
   }
 }
+async function saveDelivery(body) {
+  if (busy.value) return;
+  busy.value = true;
+  error.value = "";
+  try {
+    order.value = adaptOrder(
+      await service.selectDelivery(order.value.id, body, controller.signal),
+    );
+    busy.value = false;
+    await change("checkout");
+    app.notify("Способ получения сохранён");
+  } catch (e) {
+    error.value = e.message;
+    if (e.status === 409) await refresh().catch(() => {});
+    throw e;
+  } finally {
+    busy.value = false;
+  }
+}
 async function savePickup() {
   if (busy.value) return;
   if (!staged.value) {
@@ -244,13 +265,9 @@ async function primary() {
       orderLocation(order.value.id, "details", route.query.from),
     );
   if (state.value.creating || state.value.checking) return checkPayment();
-  if (
-    !order.value?.delivery?.pickupCode &&
-    order.value?.delivery?.method !== "ivanovo_office" &&
-    order.value?.delivery?.deliveryType !== "ivanovo_office"
-  ) {
+  if (requiresDeliveryChoice(order.value)) {
     await change("pickup");
-    app.notify("Сначала выберите пункт выдачи");
+    app.notify("Сначала выберите способ получения");
     return;
   }
   sheet.value = "method";
@@ -268,7 +285,7 @@ function syncMain() {
     visible:
       !!order.value &&
       order.value.source !== "avito" &&
-      ["checkout", "product", "pickup"].includes(view.value) &&
+      ["checkout", "product"].includes(view.value) &&
       !sheet.value &&
       !app.sheet,
     busy: busy.value,
@@ -407,6 +424,7 @@ function product(i) {
     :checking-busy="busy"
     @check="checkPayment"
     :actions="{
+      delivery: saveDelivery,
       pickup: async (point) => {
         staged = point.code;
         await savePickup();
@@ -580,30 +598,16 @@ function product(i) {
           Нужен другой цвет или память? Спросить менеджера
         </button>
       </template>
-      <template v-else-if="view === 'pickup'"
-        ><h1>Пункт выдачи</h1>
-        <p class="buyer-sub">
-          СДЭК ·
-          {{
-            pickup?.city || order.delivery?.city || "Выберите город на карте"
-          }}
-        </p>
-        <CdekWidget
-          v-if="canChangeDelivery(order)"
+      <template v-else-if="view === 'pickup'">
+        <h1>Получение заказа</h1>
+        <p class="buyer-sub">{{ deliveryLabel }}</p>
+        <DeliverySelector
+          :order="order"
           :disabled="busy"
-          @choose="(code) => (staged = code)" />
-        <p v-else class="buyer-sub">
-          Изменение доставки для этого заказа недоступно.
-        </p>
-        <p class="buyer-sub">
-          {{
-            staged
-              ? `Выбран ПВЗ ${staged}. Подтвердите выбор внизу.`
-              : "Выберите пункт на карте. Возврат без подтверждения сохранит прежний адрес."
-          }}
-        </p>
-        <PickupPoint :order="order"
-      /></template>
+          @save="(body) => saveDelivery(body).catch(() => {})"
+        />
+        <PickupPoint :order="order" />
+      </template>
       <template v-else-if="view === 'recipient'"
         ><h1>Получатель</h1>
         <div class="buyer-card buyer-specs">
@@ -679,7 +683,7 @@ function product(i) {
         "
         @manager="change('chat')"
       />
-      <footer v-if="['checkout', 'product', 'pickup'].includes(view)">
+      <footer v-if="['checkout', 'product'].includes(view)">
         <div class="buyer-actions">
           <button
             v-if="!nativeMain"

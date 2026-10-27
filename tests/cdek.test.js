@@ -164,3 +164,31 @@ test("CDEK errors propagate without retry or fake saved result; stale pickup res
   });
   await assert.rejects(api.pickupPoint("MSK93"), (e) => e.status === 502);
 });
+
+test("mandatory delivery selection is independent from edit availability", async () => {
+  const { requiresDeliveryChoice } = await import(
+    "../app/services/delivery.js"
+  );
+  assert.equal(
+    requiresDeliveryChoice({ requiresDeliverySelection: false }),
+    false,
+  );
+  assert.equal(
+    requiresDeliveryChoice({
+      requiresDeliverySelection: true,
+      delivery: { pickupCode: "MSK1", address: "Адрес" },
+    }),
+    false,
+  );
+  for (const value of ["", "   ", null, 12])
+    assert.equal(
+      requiresDeliveryChoice({
+        delivery: { pickupCode: value, address: value },
+      }),
+      true,
+    );
+  assert.equal(
+    requiresDeliveryChoice({ clientConfirmedAt: "2026-10-27T08:00:00Z" }),
+    false,
+  );
+});

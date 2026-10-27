@@ -1,4 +1,5 @@
 import { compareDecimal } from "./decimal.js";
+import { requiresDeliveryChoice } from "./delivery.js";
 import { paymentState } from "./payments.js";
 
 // Only server DTOs enter this decision. No fallback products, totals or local paid flags.
@@ -31,7 +32,7 @@ export function checkoutDecision(order, previous, confirmed, now = Date.now()) {
     );
   if (!order.delivery?.recipientName?.trim() || !order.delivery?.phone?.trim())
     return "recipient";
-  if (order.requiresDeliverySelection === true) return "pickup";
+  if (requiresDeliveryChoice(order)) return "pickup";
   if (state.review) throw new Error("Платёж требует проверки менеджером.");
   if (state.creating || state.checking) return "checking";
   if (!state.canConfirm && !state.canPrepare && !state.checkoutUrl)

@@ -92,3 +92,63 @@ test("only server payment confirmation yields success; creating waits, reviewed 
     "success",
   );
 });
+
+test("saved delivery bypasses repeated selection even when the legacy requirement flag remains true", () => {
+  for (const delivery of [
+    { pickupCode: "MSK1" },
+    { address: "Сохранённый адрес" },
+    { deliveryType: "ivanovo_office" },
+    { method: "ivanovo_office" },
+  ]) {
+    const saved = {
+      ...order,
+      requiresDeliverySelection: undefined,
+      delivery: { recipientName: "Тест", phone: "+70000000000", ...delivery },
+    };
+    assert.equal(checkoutDecision(saved, null, true), "payment");
+    assert.equal(
+      checkoutDecision(
+        { ...saved, requiresDeliverySelection: true },
+        null,
+        true,
+      ),
+      "payment",
+    );
+  }
+  assert.equal(
+    checkoutDecision(
+      { ...order, requiresDeliverySelection: undefined },
+      null,
+      true,
+    ),
+    "pickup",
+  );
+  assert.equal(
+    checkoutDecision(
+      { ...order, requiresDeliverySelection: false },
+      null,
+      true,
+    ),
+    "payment",
+  );
+});
+
+test("manager-entered address with legacy required flag reaches server confirmation without opening pickup", async () => {
+  const { paymentState } = await import("../app/services/payments.js");
+  const saved = {
+    ...order,
+    requiresDeliverySelection: true,
+    delivery: {
+      recipientName: "Тест",
+      phone: "+70000000000",
+      address: "Адрес из заказа",
+      deliveryType: "cdek_pickup",
+    },
+  };
+  assert.equal(paymentState(saved).canConfirm, true);
+  assert.equal(checkoutDecision(saved, saved, true), "payment");
+  assert.throws(() => checkoutDecision(saved, saved, false), /Подтвердите/);
+  const blank = { ...saved, delivery: { ...saved.delivery, address: "  " } };
+  assert.equal(paymentState(blank).canConfirm, false);
+  assert.equal(checkoutDecision(blank, blank, true), "pickup");
+});

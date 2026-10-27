@@ -1,8 +1,11 @@
 <script setup>
 import PickupPoint from "~/components/orders/PickupPoint.vue";
-import { canChangeDelivery } from "~/services/delivery.js";
+import {
+  canChangeDelivery,
+  requiresDeliveryChoice,
+} from "~/services/delivery.js";
 import DeliverySelector from "./DeliverySelector.vue";
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, onScopeDispose } from "vue";
 import { useService } from "~/composables/useService.js";
 import { useApp } from "~/stores/app.js";
 import { useRouter } from "#imports";
@@ -164,6 +167,17 @@ onMounted(() => {
       <p v-else-if="state.creating || state.checking" role="status">
         Проверяем оплату. Заказ сохранён.
       </p>
+      <DeliverySelector
+        v-else-if="requiresDeliveryChoice(order) && canChangeDelivery(order)"
+        :order="order"
+        :disabled="busy || mustRefresh"
+        @save="
+          (body) =>
+            perform(() =>
+              service.selectDelivery(props.orderId, body, controller.signal),
+            )
+        "
+      />
       <template
         v-else-if="state.canConfirm || state.canPrepare || state.checkoutUrl"
       >
@@ -172,21 +186,6 @@ onMounted(() => {
           проверим статус.
         </p>
         <template v-if="state.canConfirm">
-          <DeliverySelector
-            v-if="canChangeDelivery(order)"
-            :order="order"
-            :disabled="busy || mustRefresh"
-            @save="
-              (body) =>
-                perform(() =>
-                  service.selectDelivery(
-                    props.orderId,
-                    body,
-                    controller.signal,
-                  ),
-                )
-            "
-          />
           <label class="choice"
             ><input
               v-model="checked"

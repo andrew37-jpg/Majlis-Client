@@ -7,10 +7,16 @@ import {
   onBeforeUnmount,
   nextTick,
 } from "vue";
+import { requiresDeliveryChoice } from "../../services/delivery.js";
 import Icon from "../ui/Icon.vue";
 import BottomSheet from "../ui/BottomSheet.vue";
 import ProductImage from "../orders/ProductImage.vue";
 import CdekWidget from "../orders/CdekWidget.vue";
+import DeliverySelector from "../orders/DeliverySelector.vue";
+import {
+  deliveryTitle,
+  deliveryMode,
+} from "../../services/delivery-selection.js";
 import { money, dateRange } from "../../services/adapters/order.js";
 import {
   copyText,
@@ -179,7 +185,7 @@ async function savePoint() {
   });
 }
 function startPay() {
-  if (!props.order.delivery?.pickupCode) {
+  if (requiresDeliveryChoice(props.order)) {
     point.value = "";
     go("pickup");
     return;
@@ -393,9 +399,7 @@ onBeforeUnmount(() => {
             <span class="av-thumb"><Icon name="pin" /></span
             ><span class="av-grow"
               ><b :class="{ link: !order.delivery?.pickupCode }">{{
-                order.delivery?.pickupCode
-                  ? `СДЭК · ${savedPoint?.address || order.delivery?.address || order.delivery.pickupCode}`
-                  : "Выбрать пункт выдачи"
+                deliveryTitle(order, savedPoint?.address)
               }}</b
               ><small>{{
                 order.delivery?.pickupCode
@@ -407,7 +411,7 @@ onBeforeUnmount(() => {
                     ]
                       .filter(Boolean)
                       .join(" · ")
-                  : `СДЭК, ${order.delivery?.city || experience.city || "выберите город"}`
+                  : order.delivery?.city || ""
               }}</small></span
             ><Icon name="arrow" />
           </button>
@@ -424,57 +428,75 @@ onBeforeUnmount(() => {
         <button class="av-text" @click="manager">Вопрос менеджеру</button>
       </template>
       <template v-else-if="current === 'pickup'">
-        <h1 class="av-title">Пункт выдачи</h1>
-        <p class="av-sub">
-          СДЭК, {{ order.delivery?.city || experience.city || "город не указан"
-          }}<template v-if="experience.storageDays">
-            · заказ хранится {{ experience.storageDays }} дней</template
-          >
-        </p>
-        <template v-if="experience.mapImage"
-          ><div
-            class="av-map"
-            :style="{ backgroundImage: `url(${experience.mapImage})` }"
-          >
-            <button
-              v-for="p in points.slice(0, 4)"
-              :key="p.code"
-              :style="{ left: p.x + '%', top: p.y + '%' }"
-              :aria-label="`На карте: ${p.address}`"
-              :class="{ chosen: point === p.code }"
-              @click="point = p.code"
+        <h1 class="av-title">Получение заказа</h1>
+        <DeliverySelector
+          v-if="actions.delivery"
+          :order="order"
+          :disabled="pending"
+          @save="
+            (body) =>
+              run(async () => {
+                await actions.delivery(body);
+                await go('checkout');
+              })
+          "
+        />
+        <template v-else>
+          <p class="av-sub">
+            СДЭК,
+            {{ order.delivery?.city || experience.city || "город не указан"
+            }}<template v-if="experience.storageDays">
+              · заказ хранится {{ experience.storageDays }} дней</template
             >
-              <span v-if="point === p.code"
-                >СДЭК · {{ p.address.split(",")[0] }}</span
-              ></button
-            ><small>© OpenStreetMap</small>
-          </div>
-          <label class="av-search"
-            ><Icon name="search" /><input
-              v-model="query"
-              placeholder="Улица или метро"
-              aria-label="Улица или метро"
-          /></label>
-          <div class="av-caption">ПУНКТЫ РЯДОМ</div>
-          <div class="av-card av-points">
-            <button
-              v-for="p in filtered"
-              :key="p.code"
-              class="av-row"
-              :aria-pressed="point === p.code"
-              @click="point = p.code"
+          </p>
+          <template v-if="experience.mapImage"
+            ><div
+              class="av-map"
+              :style="{ backgroundImage: `url(${experience.mapImage})` }"
             >
-              <span class="av-thumb"><Icon name="pin" /></span
-              ><span class="av-grow"
-                ><b>{{ p.address }}</b
-                ><small>м. {{ p.metro }} · {{ p.hours }}</small></span
-              ><span class="av-radio" :class="{ selected: point === p.code }" />
-            </button>
-            <p v-if="!filtered.length" class="av-empty">
-              Ничего не нашли. Попробуйте улицу или станцию метро.
-            </p>
-          </div> </template
-        ><CdekWidget v-else @choose="(code) => (point = code)" />
+              <button
+                v-for="p in points.slice(0, 4)"
+                :key="p.code"
+                :style="{ left: p.x + '%', top: p.y + '%' }"
+                :aria-label="`На карте: ${p.address}`"
+                :class="{ chosen: point === p.code }"
+                @click="point = p.code"
+              >
+                <span v-if="point === p.code"
+                  >СДЭК · {{ p.address.split(",")[0] }}</span
+                ></button
+              ><small>© OpenStreetMap</small>
+            </div>
+            <label class="av-search"
+              ><Icon name="search" /><input
+                v-model="query"
+                placeholder="Улица или метро"
+                aria-label="Улица или метро"
+            /></label>
+            <div class="av-caption">ПУНКТЫ РЯДОМ</div>
+            <div class="av-card av-points">
+              <button
+                v-for="p in filtered"
+                :key="p.code"
+                class="av-row"
+                :aria-pressed="point === p.code"
+                @click="point = p.code"
+              >
+                <span class="av-thumb"><Icon name="pin" /></span
+                ><span class="av-grow"
+                  ><b>{{ p.address }}</b
+                  ><small>м. {{ p.metro }} · {{ p.hours }}</small></span
+                ><span
+                  class="av-radio"
+                  :class="{ selected: point === p.code }"
+                />
+              </button>
+              <p v-if="!filtered.length" class="av-empty">
+                Ничего не нашли. Попробуйте улицу или станцию метро.
+              </p>
+            </div> </template
+          ><CdekWidget v-else @choose="(code) => (point = code)"
+        /></template>
       </template>
       <template v-else-if="current === 'product'">
         <div class="av-product-image">
@@ -670,7 +692,7 @@ onBeforeUnmount(() => {
             Нажимая «Оплатить», вы соглашаетесь с <span>условиями</span>
           </button></template
         ><button
-          v-else-if="current === 'pickup'"
+          v-else-if="current === 'pickup' && !actions.delivery"
           class="av-primary"
           :disabled="!point || pending"
           @click="savePoint"

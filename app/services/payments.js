@@ -1,3 +1,4 @@
+import { requiresDeliveryChoice } from "./delivery-selection.js";
 // Payment facts are server DTO fields, never redirect/query/local flags.
 export function paymentState(order, now = Date.now()) {
   const payment = order?.payment;
@@ -49,7 +50,7 @@ export function paymentState(order, now = Date.now()) {
     failed,
     checkoutUrl,
     canConfirm:
-      order?.requiresDeliverySelection !== true &&
+      (order?.requiresDeliverySelection !== true || !requiresDeliveryChoice(order)) &&
       order?.statusCode === "awaiting_confirmation" &&
       !order?.clientConfirmedAt &&
       !review &&

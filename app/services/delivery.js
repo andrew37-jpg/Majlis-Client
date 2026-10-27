@@ -1,6 +1,7 @@
 import { paymentState } from "./payments.js";
 import { configurationError } from "./api/config.js";
-// The API remains authoritative for publication, archive state and revision conflicts.
+export { requiresDeliveryChoice } from "./delivery-selection.js";
+// Delivery can still be changed explicitly before server confirmation.
 export function canChangeDelivery(order) {
   const state = paymentState(order);
   return (
