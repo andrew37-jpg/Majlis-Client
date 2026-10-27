@@ -1,24 +1,48 @@
-import { defineNuxtPlugin, useRuntimeConfig } from "#imports";
-import { createHttp } from "~/services/api/http.js";
-import { createApi } from "~/services/api/client.js";
-import { configurationError } from "~/services/api/config.js";
-import { setMessengerProvider } from "~/integrations/messenger.js";
+import { defineNuxtPlugin, useRuntimeConfig } from '#imports';
+import { createHttp } from '~/services/api/http.js';
+import { createApi } from '~/services/api/client.js';
+import { configurationError } from '~/services/api/config.js';
+import { createBrowserSession, consumeAuthError, browserLoginUrl } from '~/services/api/browser-session.js';
+import { setMessengerProvider } from '~/integrations/messenger.js';
 export default defineNuxtPlugin(() => {
   const config = useRuntimeConfig().public;
-  const configError = configurationError(config.apiBaseUrl, config.messenger);
-  const provider = ["telegram", "max"].includes(config.messenger)
-    ? config.messenger
-    : "telegram";
+  const provider = ['telegram','max'].includes(config.messenger) ? config.messenger : 'telegram';
   setMessengerProvider(provider);
-  const http = createHttp({
-    baseUrl: config.apiBaseUrl,
-    development: import.meta.dev,
-    ngrokWarning:
-      config.ngrokSkipWarning === true || config.ngrokSkipWarning === "true",
-    onUnauthorized: () =>
-      window.dispatchEvent(new Event("majlis:unauthorized")),
+  const sdk = provider === 'max' ? window.WebApp : window.Telegram?.WebApp;
+  const native = typeof sdk?.initData === 'string' && !!sdk.initData.trim();
+  const unauthorized = () => window.dispatchEvent(new Event('majlis:unauthorized'));
+  const browserSession = native ? null : createBrowserSession({origin:config.apiBaseUrl, development:import.meta.dev, ngrokWarning:config.ngrokSkipWarning === true || config.ngrokSkipWarning === 'true', onUnauthorized:unauthorized});
+  const authNotice = browserSession ? consumeAuthError(location,history) : '';
+  if (browserSession) {
+    // Only a redirect guard is persisted, never credentials or user data.
+    const guardKey = 'majlis:oidc-redirect-pending';
+    let redirecting = false;
+    browserSession.startLogin = () => {
+      if (redirecting) return;
+      try { sessionStorage.setItem(guardKey, '1'); } catch {}
+      redirecting = true;
+      location.assign(browserLoginUrl(location, config.apiBaseUrl));
+    };
+    browserSession.autoLogin = () => {
+      if (authNotice || redirecting) return;
+      try {
+        if (sessionStorage.getItem(guardKey)) return;
+        sessionStorage.setItem(guardKey, '1');
+      } catch { return; } // Without a persistent guard, keep the manual button.
+      browserSession.startLogin();
+    };
+    browserSession.finishLogin = () => {
+      try { sessionStorage.removeItem(guardKey); } catch {}
+    };
+  }
+  const http = browserSession || createHttp({
+    baseUrl:config.apiBaseUrl, development:import.meta.dev,
+    ngrokWarning:config.ngrokSkipWarning === true || config.ngrokSkipWarning === 'true',
+    onUnauthorized:unauthorized,
   });
-  return {
-    provide: { client: { configError, service: createApi(http, provider) } },
-  };
+  return {provide:{client:{
+    configError:configurationError(config.apiBaseUrl,config.messenger),
+    service:createApi(http,provider), browserSession,
+    authNotice,
+  }}};
 });

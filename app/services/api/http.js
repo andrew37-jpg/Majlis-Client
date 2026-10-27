@@ -18,6 +18,7 @@ const messages = {
 };
 export function createHttp({
   baseUrl,
+  sameOrigin = false,
   fetcher = fetch,
   onUnauthorized = () => {},
   ngrokWarning = false,
@@ -48,7 +49,7 @@ export function createHttp({
     } = {},
   ) {
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
-    const configError = configurationError(baseUrl);
+    const configError = sameOrigin ? "" : configurationError(baseUrl);
     if (configError) throw new ApiError("configuration", configError);
     if (auth && (!token || Date.now() >= expires)) {
       setSession(null);
@@ -174,5 +175,9 @@ export function createHttp({
       await request(url.pathname + url.search, { signal, responseType: "blob" })
     ).data;
   }
-  return { request, setSession, image };
+  const renewSession = (session) => {
+    token = session?.accessToken || null;
+    expires = Date.parse(session?.expiresAt || "") || 0;
+  };
+  return { request, setSession, renewSession, image };
 }

@@ -421,7 +421,7 @@
   margin-top: 14px;
 }
 .reader-day + .reader-message {
-  margin-top: -5px;
+  margin-top: 7px;
 }
 .reader-message article {
   padding: 8px 12px;
@@ -468,4 +468,37 @@
 }
 .reader-feed .read-marker {
   pointer-events: none;
+}
+
+/* Keep real, potentially long statuses inside the order card. */
+.chat-context.chat-reference-context .chat-context-facts {
+  min-width: 0;
+  max-width: 44%;
+  flex: 0 1 auto;
+}
+.chat-context.chat-reference-context .chat-context-facts b {
+  max-width: 100%;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+/* Flex items must retain their height while the feed itself scrolls. */
+.reader-feed > * {
+  flex-shrink: 0;
+}
+.reader-day {
+  padding-block: 3px;
+}
+.chat-reader .reader-refresh {
+  align-self: center;
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 8px 14px;
+  margin: 8px 0 0;
+  border: 1px solid #ffffff18;
+  border-radius: 20px;
+  background: #0b0d1a;
+  color: #aeb8ef;
+  font: 12px/1.4 Onest, sans-serif;
 }

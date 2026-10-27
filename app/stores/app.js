@@ -5,7 +5,7 @@ import { useService } from "../composables/useService.js";
 import { useRouter } from "#imports";
 import { readInitData, provider } from "../integrations/messenger.js";
 export const useApp = defineStore("app", () => {
-  const { service, configError } = useService();
+  const { service, configError, browserSession, authNotice } = useService();
   const router = useRouter();
   const authorized = ref(false),
     authError = ref(""),
@@ -45,6 +45,7 @@ export const useApp = defineStore("app", () => {
     if (authLoading.value || logoutLoading.value) return;
     clearSession();
     const current = generation;
+    let restoringBrowserSession = !!browserSession;
     authLoading.value = true;
     authError.value = "";
     authStatus.value = null;
@@ -53,8 +54,9 @@ export const useApp = defineStore("app", () => {
         authStatus.value = "configuration";
         throw new Error(configError);
       }
-      const raw = readInitData(provider);
-      const session = await service.login(raw);
+      const raw = browserSession ? "" : readInitData(provider);
+      const session = browserSession ? await browserSession.refresh() : await service.login(raw);
+      restoringBrowserSession = false;
       if (current !== generation) return;
       const result = await service.profile();
       if (current !== generation) return;
@@ -71,13 +73,17 @@ export const useApp = defineStore("app", () => {
         });
       if (current !== generation) return;
       authorized.value = true;
+      browserSession?.finishLogin();
+      if (authNotice) notify(authNotice, 6000);
     } catch (e) {
       if (current === generation) {
         service.clearSession();
         profile.value = null;
         authorized.value = false;
-        authError.value = e.message;
+        authError.value = authNotice || e.message;
         authStatus.value ??= e.status ?? "authorization";
+        if (restoringBrowserSession && e.status === 401 && !authNotice)
+          browserSession.autoLogin();
       }
     } finally {
       authLoading.value = false;
@@ -87,7 +93,7 @@ export const useApp = defineStore("app", () => {
     clearSession();
     authStatus.value = 401;
     authError.value =
-      "Сессия завершена. Откройте приложение заново через бота.";
+      browserSession ? "Войдите через Telegram." : "Сессия завершена. Откройте приложение заново через бота.";
   }
   function notify(text, duration = 2600) {
     notice.value = text;
@@ -103,6 +109,16 @@ export const useApp = defineStore("app", () => {
   async function logout() {
     if (logoutLoading.value) return;
     logoutLoading.value = true;
+    if (browserSession) {
+      try {
+        await browserSession.logout();
+        clearSession();
+        authStatus.value = 401;
+        authError.value = "Вы вышли из аккаунта.";
+      } catch (e) { notify(e.message, 6000); }
+      finally { logoutLoading.value = false; }
+      return;
+    }
     const pending = service.logout();
     clearSession();
     authError.value = "Вы вышли из аккаунта.";
@@ -116,6 +132,9 @@ export const useApp = defineStore("app", () => {
     }
   }
   return {
+    isBrowser: !!browserSession,
+    browserAuthNotice: authNotice,
+    startBrowserLogin: () => browserSession?.startLogin(),
     views,
     chatDrafts,
     chatStates,
