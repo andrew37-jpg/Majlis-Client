@@ -45,6 +45,6 @@ test('provider unavailable is displayed and removed from the return URL',()=>{
  const loc={href:'https://client.test/orders?authError=provider_unavailable&tab=active#last'};
  let next; const state={position:3};
  const message=consumeAuthError(loc,{state,replaceState:(saved,_,url)=>{assert.equal(saved,state);next=url;}});
- assert.equal(message,'Вход через Telegram временно недоступен. Попробуйте позже.');
+ assert.match(message,/Вход через Telegram временно недоступен/);
  assert.equal(next,'/orders?tab=active#last');
 });

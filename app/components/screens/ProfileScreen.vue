@@ -1,5 +1,7 @@
 <script setup>
+import { activeOrders } from "~/services/active-orders.js";
 import { ref, computed, onMounted, onScopeDispose } from "vue";
+import { useHaptics } from "~/stores/haptics.js";
 import { useApp } from "~/stores/app.js";
 import { useService } from "~/composables/useService.js";
 const { service } = useService();
@@ -9,6 +11,10 @@ const props = defineProps({
   savePreferences: Function,
   hideLogout: Boolean,
 });
+const haptics = useHaptics();
+function toggleHaptics() {
+  try { haptics.toggle(); } catch (e) { app.notify(e.message); }
+}
 const settings = ref({ ...props.preferences });
 async function togglePreference(key) {
   if (!props.savePreferences) return;
@@ -62,7 +68,7 @@ const {
   loading: deliveryLoading,
   load: loadDeliveries,
 } = useResource((signal) =>
-  service.orders({ scope: "active", limit: 100, offset: 0 }, signal),
+  activeOrders(service, signal),
 );
 onMounted(() => {
   completed.load();
@@ -296,32 +302,19 @@ function shift(n) {
           aria-label="Статусы в чат бота"
           :aria-checked="settings.statuses"
           @click="togglePreference('statuses')"
-        /><span
+        /><button
           v-else
+          type="button"
           class="switch unavailable-switch"
-          aria-label="Настройка недоступна"
+          aria-label="Статусы в чат бота: узнать о доступности"
+          @click="app.notify('Сохранение этой настройки пока не подключено. Значение не изменено.')"
         />
       </div>
       <div class="row">
-        <span class="row-content"
-          ><strong>Вибрация</strong
-          ><small>{{
-            savePreferences ? "отклик на нажатия" : "Настройка пока недоступна"
-          }}</small></span
-        >
-        <button
-          v-if="savePreferences"
-          class="switch"
-          :class="{ on: settings.haptics }"
-          role="switch"
-          aria-label="Вибрация"
-          :aria-checked="settings.haptics"
-          @click="togglePreference('haptics')"
-        /><span
-          v-else
-          class="switch unavailable-switch"
-          aria-label="Настройка недоступна"
-        />
+        <span class="row-content"><strong>Вибрация</strong><small>{{ haptics.description }}</small></span>
+        <button type="button" class="switch" :class="{ on: haptics.enabled }"
+          role="switch" aria-label="Вибрация" :aria-checked="haptics.enabled"
+          :disabled="!haptics.supported" @click="toggleHaptics" />
       </div>
     </div>
     <button
@@ -343,9 +336,35 @@ function shift(n) {
   padding: 13px 0 !important;
   min-height: 64px;
 }
-.profile-settings .switch {
+.profile-screen .profile-settings .switch {
   width: 42px;
   height: 26px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  box-sizing: border-box;
+  flex: 0 0 42px;
+  align-self: center;
+  margin-left: auto;
+  cursor: pointer;
+}
+.profile-screen .profile-settings .switch::after {
+  width: 20px;
+  height: 20px;
+  top: 3px;
+  left: 3px;
+}
+.profile-screen .profile-settings .switch.on::after {
+  transform: translateX(16px);
+}
+.profile-screen .profile-settings .switch::before {
+  content: "";
+  position: absolute;
+  inset: -9px -1px;
+}
+.profile-settings .switch:focus-visible {
+  outline: 2px solid #aeb8ff;
+  outline-offset: 4px;
 }
 .profile-screen .calendar {
   padding-top: 12px;
@@ -355,14 +374,10 @@ function shift(n) {
   margin-bottom: 8px;
 }
 .calendar-heading button {
-  opacity: 0;
-  width: 0 !important;
-  padding: 0;
-  overflow: hidden;
-}
-.calendar-heading:hover button,
-.calendar-heading:focus-within button {
   opacity: 1;
-  width: 22px !important;
+  width: 44px !important;
+  min-height: 44px;
+  flex-shrink: 0;
+  padding: 0;
 }
 </style>

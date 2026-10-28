@@ -1,4 +1,6 @@
 <script setup>
+import { useHaptics } from "~/stores/haptics.js";
+const haptics = useHaptics();
 import { ref, computed, nextTick, onMounted, onScopeDispose } from "vue";
 import { useApp } from "~/stores/app.js";
 import { useService } from "~/composables/useService.js";
@@ -61,17 +63,21 @@ async function markRead() {
   if (marking || !visible() || BigInt(seenSequence) <= BigInt(readSequence))
     return;
   marking = true;
-  const target = seenSequence;
   try {
+    while (alive && visible() && BigInt(seenSequence) > BigInt(readSequence)) {
+    const target = seenSequence;
     const result = await service.markChatRead(
       props.orderId,
       target,
       controller.signal,
     );
     if (alive) {
+      if (BigInt(result.lastReadSequence) <= BigInt(readSequence))
+        throw new Error("Read cursor did not advance");
       readSequence = String(result.lastReadSequence);
       unread.value = String(result.unreadCount);
       readError.value = "";
+    }
     }
   } catch (e) {
     if (alive && e.name !== "AbortError")
@@ -101,12 +107,12 @@ async function observeRows() {
     .forEach((el) => observer.observe(el));
 }
 async function refresh(advance = false) {
-  if (fetching || !alive || (hasMore.value && advance !== true)) return;
+  if (fetching || !alive) return;
   fetching = true;
   refreshing.value = true;
   error.value = "";
   try {
-    {
+    do {
       const page = await service.chatMessages(
         props.orderId,
         cursor,
@@ -123,10 +129,13 @@ async function refresh(advance = false) {
       if (BigInt(page.lastReadSequence) > BigInt(readSequence))
         readSequence = String(page.lastReadSequence);
       hasMore.value = page.hasMore;
-    }
+    } while (hasMore.value && advance !== true && alive);
     await observeRows();
   } catch (e) {
-    if (alive && e.name !== "AbortError") error.value = e.message;
+    if (alive && e.name !== "AbortError") {
+      error.value = e.message;
+      haptics.play("error");
+    }
   } finally {
     fetching = false;
     refreshing.value = false;
@@ -152,9 +161,13 @@ async function submit() {
       text.value = "";
     if (!alive) return;
     rows.value = mergeMessages(rows.value, [result]);
+    haptics.play("success");
     await refresh();
   } catch (e) {
-    if (alive && e.name !== "AbortError") error.value = e.message;
+    if (alive && e.name !== "AbortError") {
+      error.value = e.message;
+      haptics.play("error");
+    }
   } finally {
     if (alive) sending.value = false;
   }

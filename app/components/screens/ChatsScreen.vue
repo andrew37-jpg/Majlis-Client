@@ -240,7 +240,7 @@ function open(order) {
                 }}</small></span
               ><span class="chat-list-aside"
                 ><time>{{ order.chatPreview?.time }}</time
-                ><b v-if="order.chatPreview?.unread">{{
+                ><b v-if="order.chatPreview?.unread" :key="String(order.chatPreview.unread)">{{
                   order.chatPreview.unread
                 }}</b></span
               >

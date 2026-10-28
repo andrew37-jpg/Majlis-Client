@@ -1,4 +1,5 @@
 import { clearPositions } from "../services/navigation-context.js";
+import { useHaptics } from "./haptics.js";
 import { defineStore } from "pinia";
 import { ref } from "vue";
 import { useService } from "../composables/useService.js";
@@ -7,6 +8,7 @@ import { readInitData, provider } from "../integrations/messenger.js";
 export const useApp = defineStore("app", () => {
   const { service, configError, browserSession, authNotice } = useService();
   const router = useRouter();
+  const haptics = useHaptics();
   const authorized = ref(false),
     authError = ref(""),
     authLoading = ref(false),
@@ -27,6 +29,7 @@ export const useApp = defineStore("app", () => {
   let noticeTimer,
     generation = 0;
   function clearSession() {
+    haptics.reset();
     ++generation;
     service.clearSession();
     clearPositions();
@@ -73,6 +76,7 @@ export const useApp = defineStore("app", () => {
         });
       if (current !== generation) return;
       authorized.value = true;
+      haptics.bind(session.user?.id, provider);
       browserSession?.finishLogin();
       if (authNotice) notify(authNotice, 6000);
     } catch (e) {

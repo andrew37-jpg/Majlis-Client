@@ -1,4 +1,8 @@
 <script setup>
+import { ref, onMounted, onBeforeUnmount, watch } from "vue";
+import { useRoute, useRouter } from "#imports";
+import { mountGlassNav } from "./glass-nav.js";
+import { useHaptics } from "~/stores/haptics.js";
 import Icon from "../ui/Icon.vue";
 const items = [
   ["/", "home", "Главная"],
@@ -6,9 +10,17 @@ const items = [
   ["/chats", "chat", "Чаты"],
   ["/profile", "user", "Профиль"],
 ];
+const nav=ref(null), lens=ref(null), route=useRoute(), router=useRouter();
+const haptics=useHaptics();
+let glass;
+const index=()=>Math.max(0,items.findIndex(([path])=>path === '/' ? route.path === '/' : route.path.startsWith(path)));
+onMounted(()=>{glass=mountGlassNav(nav.value,lens.value,(i)=>router.push(items[i][0]));glass.select(index(),true)});
+watch(()=>route.path,(path, previous)=>{glass?.select(index());if(items.some(([to])=>to===path)&&path!==previous)haptics.play();});
+onBeforeUnmount(()=>glass?.destroy());
 </script>
 <template>
-  <nav class="bottom-nav" aria-label="Главная навигация">
+  <nav ref="nav" class="bottom-nav liquid-nav" aria-label="Главная навигация">
+    <div ref="lens" class="glass-lens" aria-hidden="true"><div class="glass-optics" /></div>
     <NuxtLink
       v-for="[to, icon, label] in items"
       :key="to"
@@ -18,3 +30,5 @@ const items = [
     >
   </nav>
 </template>
+
+<style src="./glass-nav.css"></style>

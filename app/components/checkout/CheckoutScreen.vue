@@ -1,4 +1,6 @@
 <script setup>
+import { useHaptics } from "~/stores/haptics.js";
+const haptics = useHaptics();
 import { ref, computed, onMounted, onScopeDispose, nextTick, watch } from "vue";
 import { useRoute, useRouter } from "#imports";
 import { useService } from "~/composables/useService.js";
@@ -162,7 +164,7 @@ async function applyOrder(dto) {
     view.value = "success";
     if (!successHaptic) {
       successHaptic = true;
-      telegram()?.HapticFeedback?.notificationOccurred?.("success");
+      haptics.play("success");
     }
   }
   return dto;

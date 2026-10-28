@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onBeforeUnmount, watch, computed } from "vue";
+import { ref, nextTick, onMounted, onBeforeUnmount, watch, computed } from "vue";
 import { useRoute, useRouter } from "#imports";
 import { useApp } from "~/stores/app.js";
 import { setupTelegram, telegram } from "~/integrations/telegram/index.js";
@@ -12,6 +12,21 @@ import { usesOrderDetails } from "~/services/order-navigation.js";
 const app = useApp(),
   route = useRoute(),
   router = useRouter();
+const motionSurface = ref(null);
+let routeAnimation, motionGeneration = 0;
+const motionKey = () => [route.path, route.query.product || "", route.query.view || "", route.query.order || "", route.query.general || ""].join("|");
+watch(motionKey, async (next, previous) => {
+  const generation = ++motionGeneration;
+  routeAnimation?.cancel();
+  await nextTick();
+  if (generation !== motionGeneration || !motionSurface.value || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const nested = key => key.split("|").slice(1).some(Boolean) || /^\/(orders|result)\//.test(key);
+  const entering = nested(next), leaving = previous && nested(previous) && !entering;
+  const from = entering ? "translateX(22px)" : leaving ? "translateX(-16px)" : "translateY(8px)";
+  routeAnimation = motionSurface.value.animate([
+    { opacity: .45, transform: from }, { opacity: 1, transform: "none" }
+  ], { duration: entering || leaving ? 420 : 260, easing: "cubic-bezier(.22,.8,.2,1)" });
+});
 const hasNav = computed(
   () =>
     app.authorized &&
@@ -57,6 +72,8 @@ onMounted(() => {
   app.login();
 });
 onBeforeUnmount(() => {
+  ++motionGeneration;
+  routeAnimation?.cancel();
   stopTheme();
   if (typeof document !== "undefined")
     delete document.documentElement.dataset.majlisUi;
@@ -92,7 +109,7 @@ watch(
       }"
       :inert="!!app.sheet"
     >
-      <slot />
+      <div ref="motionSurface" class="motion-surface"><slot /></div>
     </main>
     <BottomNav v-if="hasNav" :inert="!!app.sheet" />
     <SheetHost v-if="app.authorized" :key="app.sessionVersion" />
@@ -103,6 +120,13 @@ watch(
 <style scoped>
 main.checkout-main {
   padding: 0;
+}
+/* Catalog uses the edge-to-edge checkout layout, but still has fixed navigation. */
+.has-nav main.checkout-main {
+  padding-bottom: calc(
+    var(--nav-height, 62px) + 58px +
+    max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px))
+  );
 }
 main {
   transition:
@@ -121,3 +145,5 @@ main.app-sheet-depth {
   }
 }
 </style>
+
+<style src="~/styles/motion.css"></style>

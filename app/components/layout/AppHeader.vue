@@ -12,7 +12,6 @@ function close() {
   <header class="client-chrome" aria-label="MAJLIS мини-приложение">
     <button @click="close">Закрыть</button>
     <div><strong>MAJLIS</strong><small>мини-приложение</small></div>
-    <i aria-hidden="true" />
   </header>
 </template>
 <style scoped>
@@ -43,12 +42,5 @@ small {
   font-size: 12px;
   color: #a0aada;
   margin-top: 3px;
-}
-i {
-  border: 1.4px solid white;
-  width: 29px;
-  height: 29px;
-  border-radius: 50%;
-  justify-self: end;
 }
 </style>

@@ -127,15 +127,25 @@
   font-size: 14px;
 }
 .reader-compose {
-  margin-top: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 16px;
   padding-bottom: 34px;
   flex-shrink: 0;
 }
 .reader-compose > p {
   text-align: center;
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 1.5;
   color: #8d8e98;
-  margin: 0 0 6px;
+  margin: 0;
+  padding: 0 16px;
+  overflow-wrap: anywhere;
+  flex-shrink: 0;
+}
+.reader-compose form {
+  flex-shrink: 0;
 }
 .reader-compose form {
   display: flex;
@@ -451,8 +461,8 @@
   object-fit: contain !important;
 }
 .chat-reader {
-  height: calc(100dvh - 208px);
-  min-height: 330px;
+  height: max(180px, calc(var(--viewport-height, 100dvh) - 208px));
+  min-height: 0;
 }
 .reader-feed {
   overflow-y: auto;

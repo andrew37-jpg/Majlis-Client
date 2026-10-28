@@ -2,7 +2,7 @@
 import { ref, computed, watch, nextTick, onScopeDispose } from "vue";
 import { useRoute, useRouter } from "#imports";
 import ProductImage from "~/components/orders/ProductImage.vue";
-import { catalogProduct } from "~/services/adapters/catalog.js";
+import { catalogProduct, catalogSwatch, catalogNewProducts } from "~/services/adapters/catalog.js";
 import { money } from "~/services/adapters/order.js";
 import Icon from "~/components/ui/Icon.vue";
 import BottomSheet from "~/components/ui/BottomSheet.vue";
@@ -44,6 +44,9 @@ const mode = computed(() =>
       ? "product"
       : "list",
 );
+const accessoryRows = ref([]), accessoryError = ref(""), accessoriesBusy = ref(false);
+const visibleAccessories = computed(() => props.remoteSource ? accessoryRows.value.filter(a => a.id !== product.value?.id) : props.accessories);
+const modelRows = ref([]), modelError = ref(""), modelsBusy = ref(false);
 const remoteRows = ref([]),
   remoteProduct = ref(null),
   categories = ref([]),
@@ -98,8 +101,7 @@ async function loadRemote(append = false) {
     remoteMore.value = false;
   }
   try {
-    const page = await props.remoteSource.products(
-      {
+    const params = {
         q: query.value.trim(),
         categoryId: filter.value === "Все" ? undefined : filter.value,
         sort: { new: "created_desc", low: "price_asc", high: "price_desc" }[
@@ -107,9 +109,11 @@ async function loadRemote(append = false) {
         ],
         limit: 20,
         offset: append ? remoteRows.value.length : 0,
-      },
-      listController.signal,
-    );
+      };
+    const isNewCategory = filterLabel(filter.value).trim().toLowerCase() === "новинки";
+    const page = isNewCategory
+      ? await catalogNewProducts(props.remoteSource, params, filter.value, listController.signal)
+      : await props.remoteSource.products(params, listController.signal);
     if (current !== generation) return;
     remoteRows.value = append
       ? [...remoteRows.value, ...page.items.map(catalogProduct)]
@@ -145,16 +149,86 @@ async function loadCategories() {
     if (e.name !== "AbortError") categoryError.value = e.message;
   }
 }
+async function loadModels(currentProduct, signal) {
+  const series = currentProduct.name.match(/^iPhone\s+(\d+)(?=\s|$)/i)?.[1];
+  modelRows.value = [currentProduct];
+  modelError.value = "";
+  if (!series) return;
+  modelsBusy.value = true;
+  try {
+    const found = new Map([[currentProduct.id, currentProduct]]);
+    let offset = 0;
+    while (true) {
+      const page = await props.remoteSource.products({ q: `iPhone ${series}`, limit: 100, offset, sort: "price_asc" }, signal);
+      signal.throwIfAborted();
+      for (const dto of page.items) {
+        if (dto.name.match(/^iPhone\s+(\d+)(?=\s|$)/i)?.[1] === series)
+          found.set(dto.id, catalogProduct(dto));
+      }
+      if (!page.hasMore) break;
+      if (!page.items.length) throw new Error("Не удалось загрузить модели");
+      offset += page.items.length;
+    }
+    if (route.query.product === currentProduct.id) modelRows.value = [...found.values()];
+  } catch (e) {
+    if (e.name !== "AbortError" && route.query.product === currentProduct.id)
+      modelError.value = "Не удалось загрузить другие модели.";
+  } finally {
+    if (route.query.product === currentProduct.id) modelsBusy.value = false;
+  }
+}
+async function loadAccessories(id, signal) {
+  accessoryRows.value = [];
+  accessoryError.value = "";
+  accessoriesBusy.value = true;
+  try {
+    const categoryIds = [];
+    let offset = 0;
+    while (true) {
+      const page = await props.remoteSource.categories({ limit: 100, offset }, signal);
+      signal.throwIfAborted();
+      categoryIds.push(...page.items.filter(c => /^(аксессуары|accessories)$/i.test(c.name.trim())).map(c => c.id));
+      if (!page.hasMore) break;
+      if (!page.items.length) throw new Error("Категории не загружены");
+      offset += page.items.length;
+    }
+    const found = new Map();
+    for (const categoryId of categoryIds) {
+      offset = 0;
+      while (true) {
+        const page = await props.remoteSource.products({ categoryId, limit: 100, offset, sort: "catalog" }, signal);
+        signal.throwIfAborted();
+        let added = 0;
+        for (const dto of page.items) if (!found.has(dto.id)) { found.set(dto.id, catalogProduct(dto)); added++; }
+        if (!page.hasMore) break;
+        if (!added) throw new Error("Аксессуары не загружены");
+        offset += page.items.length;
+      }
+    }
+    if (route.query.product === id) accessoryRows.value = [...found.values()];
+  } catch (e) {
+    if (e.name !== "AbortError" && route.query.product === id) accessoryError.value = "Не удалось загрузить аксессуары.";
+  } finally {
+    if (route.query.product === id) accessoriesBusy.value = false;
+  }
+}
 async function loadDetail(id) {
   if (!props.remoteSource) return;
   detailController?.abort();
   detailController = new AbortController();
   remoteProduct.value = null;
+  modelRows.value = [];
+  modelError.value = "";
+  modelsBusy.value = false;
   remoteError.value = "";
   remoteBusy.value = true;
   try {
     const dto = await props.remoteSource.product(id, detailController.signal);
-    if (route.query.product === id) remoteProduct.value = catalogProduct(dto);
+    if (route.query.product === id) {
+      remoteProduct.value = catalogProduct(dto);
+      loadModels(remoteProduct.value, detailController.signal);
+      loadAccessories(id, detailController.signal);
+    }
   } catch (e) {
     if (e.name !== "AbortError") remoteError.value = e.message;
   } finally {
@@ -401,10 +475,14 @@ async function checkout() {
           {{ remoteError }} <button @click="loadRemote()">Повторить</button>
         </p>
         <div v-if="rows.length" class="commerce-grid">
-          <button
+          <article
             v-for="p in rows"
             :key="p.id"
             class="commerce-card"
+            tabindex="0"
+            :aria-label="p.name"
+            @keydown.enter.self="openProduct(p)"
+            @keydown.space.prevent.self="openProduct(p)"
             @click="openProduct(p)"
           >
             <ProductImage
@@ -418,16 +496,18 @@ async function checkout() {
               ><strong
                 >{{ p.priceOnRequest ? "" : "от " }}{{ cardPrice(p) }}</strong
               ><small v-if="p.delivery">привезём {{ p.delivery }}</small>
-              <div v-if="!remoteSource" class="mini-swatches">
+              <div v-if="p.colors?.length" class="mini-swatches">
                 <i
                   v-for="c in p.colors"
                   :key="c.name"
-                  :style="{ background: c.hex }"
+                  :style="{ background: catalogSwatch(c) }"
                   :title="c.name"
+                  role="img"
+                  :aria-label="c.name"
                 />
               </div>
             </div>
-          </button>
+          </article>
         </div>
         <div v-else-if="!remoteBusy && !remoteError" class="commerce-empty">
           <div class="empty-symbol"><Icon name="search" /></div>
@@ -508,33 +588,38 @@ async function checkout() {
             <Icon name="truck" /> привезём {{ product.delivery }}, считаем со
             дня оплаты
           </p>
-          <label v-if="!remoteSource" class="option-label">Модель</label>
-          <div v-if="!remoteSource" class="model-options">
+          <label v-if="!remoteSource || /^iPhone\s+\d+(?=\s|$)/i.test(product.name)" class="option-label">Модель</label>
+          <div v-if="!remoteSource || /^iPhone\s+\d+(?=\s|$)/i.test(product.name)" class="model-options">
             <button
-              v-for="p in items.filter((x) => x.family === product.family)"
+              v-for="p in (remoteSource ? modelRows : items.filter((x) => x.family === product.family))"
               :key="p.id"
               :class="{ selected: p.id === product.id }"
+              :aria-pressed="p.id === product.id"
               @click="p.id !== product.id && openProduct(p)"
             >
               {{ p.name.replace("iPhone ", "")
-              }}<small>{{ p.size }} · от {{ fmt(p.price) }}</small>
+              }}<small><template v-if="p.size">{{ p.size }} · </template>{{ p.priceOnRequest ? p.priceLabel : "от " + cardPrice(p) }}</small>
             </button>
           </div>
+          <p v-if="modelsBusy" class="muted" role="status">Загружаем модели…</p>
+          <p v-if="modelError" class="error" role="alert">{{ modelError }}
+            <button @click="loadModels(product, detailController.signal)">Повторить</button>
+          </p>
           <div class="option-label">
             Цвет <span>{{ product.colors?.[color]?.name }}</span>
           </div>
-          <div class="color-options" :class="{ 'text-colors': remoteSource }">
+          <div class="color-options" role="group" aria-label="Цвет товара">
             <button
               v-for="(c, i) in product.colors"
               :key="c.name"
               :aria-label="c.name"
               :aria-pressed="color === i"
-              :class="{ selected: color === i }"
-              :style="{ background: c.hex }"
+              :class="{ 'is-color-selected': color === i }"
+              :style="{ background: catalogSwatch(c) }"
+              :title="c.name"
+              type="button"
               @click="color = i"
-            >
-              {{ remoteSource ? c.name : "" }}
-            </button>
+            />
           </div>
           <label class="option-label">Память</label>
           <div class="memory-options">
@@ -641,27 +726,30 @@ async function checkout() {
           (mode === 'product' && product) || (mode === 'cart' && cart.length)
         "
       >
-        <div v-if="accessories.length" class="section-label accessories-label">
+        <p v-if="accessoriesBusy && mode === 'product'" role="status" class="muted">Загружаем аксессуары…</p>
+        <p v-if="accessoryError && mode === 'product'" role="alert" class="error">{{ accessoryError }} <button @click="loadAccessories(product.id, detailController.signal)">Повторить</button></p>
+        <div v-if="visibleAccessories.length" class="section-label accessories-label">
           <span>{{
-            mode === "cart" ? "ДОБАВИТЬ К ЗАКАЗУ" : "ПОДОЙДЁТ К IPHONE"
+            remoteSource ? "АКСЕССУАРЫ" : mode === "cart" ? "ДОБАВИТЬ К ЗАКАЗУ" : "ПОДОЙДЁТ К IPHONE"
           }}</span
-          ><span>в той же посылке</span>
+          ><span v-if="!remoteSource">в той же посылке</span>
         </div>
-        <div v-if="accessories.length" class="accessory-strip">
+        <div v-if="visibleAccessories.length" class="accessory-strip">
           <article
-            v-for="a in accessories"
+            v-for="a in visibleAccessories"
             :key="a.id"
             :class="{ added: isAdded(a) }"
           >
             <button
               class="accessory-info"
               :aria-label="'Подробнее: ' + a.name"
-              @click="accessoryDetails(a)"
+              @click="remoteSource ? openProduct(a) : accessoryDetails(a)"
             >
-              <span class="accessory-picture"><Icon :name="a.icon" /></span
+              <span class="accessory-picture"><ProductImage v-if="remoteSource" :image-url="a.image" :name="a.name" /><Icon v-else :name="a.icon" /></span
               ><span>{{ a.name }}</span
-              ><strong>{{ fmt(a.price) }}</strong></button
+              ><strong>{{ remoteSource ? cardPrice(a) : fmt(a.price) }}</strong></button
             ><button
+              v-if="!remoteSource"
               class="accessory-add"
               :class="{ added: isAdded(a) }"
               :aria-label="(isAdded(a) ? 'Убрать ' : 'Добавить ') + a.name"
@@ -686,7 +774,7 @@ async function checkout() {
             </button>
           </div>
           <button class="product-contact" @click="contact">
-            <Icon name="chat" /> Вопрос менеджеру об этом iPhone</button
+            <Icon name="chat" /> Вопрос менеджеру об этом товаре</button
           ><button
             class="commerce-button primary"
             :disabled="!!remoteSource"
