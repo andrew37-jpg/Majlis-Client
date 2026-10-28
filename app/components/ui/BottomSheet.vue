@@ -137,6 +137,7 @@ onBeforeUnmount(() => {
           tabindex="-1"
           class="sheet"
           :class="{
+            'about-sheet': variant === 'about',
             'checkout-sheet': variant === 'checkout',
             'avito-sheet': variant === 'avito',
             'reference-sheet': variant === 'reference',
@@ -152,6 +153,7 @@ onBeforeUnmount(() => {
             @touchend.passive="touchEnd"
           />
           <button
+            v-if="variant !== 'about'"
             class="sheet-close icon-button"
             aria-label="Закрыть"
             :disabled="busy"
@@ -281,4 +283,22 @@ onBeforeUnmount(() => {
 :global(main > .order-outcome) {
   margin-inline: -6px;
 }
+</style>
+
+<style scoped>
+.sheet.about-sheet {
+  width: min(100%, 420px);
+  padding: 12px 15px calc(24px + max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)));
+  background: #101225;
+  border: 0;
+  border-radius: 32px;
+}
+.sheet.about-sheet .handle { position: static; flex-shrink: 0; transform: none; width: 40px; height: 5px; margin: 0 auto 16px; border-radius: 8px; background: #505366; }
+.sheet.about-sheet h2 { font-family: Unbounded, sans-serif; font-size: 23px; font-weight: 500; line-height: 1.2; letter-spacing: -.055em; margin: 0 0 14px; padding: 0; }
+.sheet.about-sheet :deep(.card) { background: #0c0f22; border: 0; box-shadow: none; border-radius: 26px; padding: 0 16px; }
+.sheet.about-sheet :deep(.item) { padding: 14px 0; border: 0; border-bottom: 1px solid #ffffff16; }
+.sheet.about-sheet :deep(.item:last-child) { border-bottom: 0; }
+.sheet.about-sheet :deep(.item strong) { font-family: Onest, sans-serif; font-size: 16px; font-weight: 500; line-height: 1.3; }
+.sheet.about-sheet :deep(.item p) { font-family: Onest, sans-serif; font-size: 14px; font-weight: 400; line-height: 1.45; color: #90919f; margin: 4px 0 0; }
+.sheet.about-sheet :deep(.sheet-content > .button) { width: 100%; min-height: 58px; margin-top: 8px; padding: 16px; border: 0; border-radius: 30px; background: #232638; color: white; font: 600 16px Onest, sans-serif; }
 </style>

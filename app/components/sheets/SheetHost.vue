@@ -268,7 +268,7 @@ function cancelLink() {
     :key="s.type"
     :title="title"
     :variant="
-      ['payment', 'items', 'correction'].includes(s.type)
+      s.type === 'about' ? 'about' : ['payment', 'items', 'correction'].includes(s.type)
         ? 'reference'
         : undefined
     "

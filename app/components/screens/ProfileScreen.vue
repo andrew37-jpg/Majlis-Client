@@ -317,6 +317,14 @@ function shift(n) {
           :disabled="!haptics.supported" @click="toggleHaptics" />
       </div>
     </div>
+    <div class="section-label">О сервисе</div>
+    <button type="button" class="card row full profile-about" @click="app.open('about')">
+      <span class="row-content">
+        <strong>Как мы работаем</strong>
+        <small>сроки, оплата, отмена</small>
+      </span>
+      <Icon name="arrow" />
+    </button>
     <button
       v-if="!hideLogout"
       class="text-button correction"
@@ -329,6 +337,14 @@ function shift(n) {
 </template>
 
 <style scoped>
+.profile-about {
+  width: 100%;
+  text-align: left;
+  min-height: 76px;
+  padding: 16px 20px;
+}
+.profile-about > svg { flex-shrink: 0; color: #858894; }
+
 .profile-settings {
   padding: 0 15px;
 }
