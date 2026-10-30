@@ -1,5 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
-import { inspectContract } from "../app/services/api/feature-requirements.js";
+import { inspectContract } from "../app/services/api/feature-requirements.ts";
 if (process.loadEnvFile)
   try {
     process.loadEnvFile();

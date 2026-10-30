@@ -1,17 +1,19 @@
-<script setup>
+<script setup lang="ts">
+import type { Order } from "~/types/domain";
+import type { PropType } from "vue";
 import { computed } from "vue";
-import { detailPresentation } from "~/services/order-detail-presentation.js";
-import { dateParts } from "~/services/order-presentation.js";
-import { homeDateRange } from "~/services/home-presentation.js";
+import { detailPresentation } from "~/services/order-detail-presentation.ts";
+import { supplyDateParts } from "~/services/order-presentation.ts";
+import { supplyDateLabel } from "~/services/order-dates.ts";
 import {
   money,
   splitMoneyLabel,
   eventDate,
-} from "~/services/adapters/order.js";
-const props = defineProps({ order: Object });
+} from "~/services/adapters/order.ts";
+const props = defineProps({ order: {type: Object as PropType<Order>, required: true} });
 const view = computed(() => detailPresentation(props.order));
 const date = computed(() =>
-  dateParts(props.order.expectedFrom, props.order.expectedTo),
+  supplyDateParts(props.order),
 );
 const amount = computed(() =>
   splitMoneyLabel(money(props.order.total, props.order.currency)),
@@ -38,14 +40,15 @@ const amount = computed(() =>
     <h1 v-else-if="view.kind === 'cancelled'" class="detail-word">
       Заказ<br />отменён
     </h1>
-    <h1 v-else class="detail-dates">
+    <h1 v-else-if="view.kind === 'unknown'" class="detail-word">Статус уточняется</h1>
+    <h1 v-else class="detail-dates" :class="{ 'supply-date-pending': !date.days }">
       <template v-if="date.days"
         ><span>{{ date.days }}</span
         ><small>{{ date.unit }}</small></template
       ><template v-else>{{ date.label }}</template>
     </h1>
     <p v-if="view.kind === 'transit'" class="detail-date-note">
-      ожидаемый срок
+      ожидаемое поступление в Москву
     </p>
     <div class="detail-status">
       <span
@@ -53,27 +56,19 @@ const amount = computed(() =>
         :class="{
           'detail-pill-green':
             view.kind === 'received' ||
-            view.kind === 'ready' ||
-            (view.kind === 'transit' && view.hasBaseline && !view.delayed),
+            view.kind === 'ready',
           'detail-pill-pay': view.kind === 'payment',
-          'detail-pill-delay': view.kind === 'transit' && view.delayed,
         }"
         >{{
           view.kind === "received"
             ? "Получен"
             : view.kind === "payment"
               ? "Ждёт оплаты"
-              : view.kind === "transit" && view.hasBaseline
-                ? view.delayed
-                  ? "Задержка"
-                  : "В срок"
-                : order.statusName
+              : order.statusName
         }}</span
       >
       <span v-if="view.kind === 'payment'"
-        >ожидаемо
-        {{ homeDateRange(order.expectedFrom, order.expectedTo) }} после
-        оплаты</span
+        >поступление в Москву: {{ supplyDateLabel(order) }}</span
       >
       <span v-else-if="view.kind === 'transit'"
         >{{ order.statusName
@@ -83,7 +78,7 @@ const amount = computed(() =>
         ></span
       >
       <span v-else-if="view.kind === 'received'">{{
-        eventDate(order.delivery.deliveredAt)
+        eventDate(order.delivery?.deliveredAt)
       }}</span>
     </div>
   </header>
@@ -151,7 +146,9 @@ h1.detail-word {
   font-size: 12px;
   line-height: 1.4;
   font-weight: 500;
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .detail-pill-green {
   background: #158c7438;
@@ -184,4 +181,8 @@ h1.detail-word {
     font-size: 44px;
   }
 }
+</style>
+
+<style scoped>
+h1.supply-date-pending { font-size: clamp(26px, 8vw, 36px); line-height: 1.1; white-space: normal; overflow-wrap: anywhere; }
 </style>

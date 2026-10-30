@@ -17,7 +17,7 @@
 
 @supports not (backdrop-filter:blur(1px)){.bottom-nav.liquid-nav .glass-lens{background:#363b50}}
 @media(prefers-reduced-motion:reduce){.bottom-nav.liquid-nav .glass-lens{will-change:auto}}
-.bottom-nav.liquid-nav{touch-action:pan-y;isolation:isolate;overflow:visible}
+.bottom-nav.liquid-nav{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;isolation:isolate;overflow:visible}
 .bottom-nav.liquid-nav > a{position:relative;z-index:3}
 .bottom-nav.liquid-nav.glass-moving > a.active{background:transparent}
 .bottom-nav.liquid-nav .glass-lens{visibility:hidden;pointer-events:none}
@@ -42,3 +42,5 @@
  box-shadow:none;
 }
 @media(prefers-reduced-motion:reduce){.bottom-nav.liquid-nav .glass-lens:after{display:none}}
+
+.bottom-nav.liquid-nav > a, .bottom-nav.liquid-nav svg { -webkit-user-drag: none; }

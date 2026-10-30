@@ -1,21 +1,16 @@
-<script setup>
+<script setup lang="ts">
+import type { Order } from "~/types/domain";
+import type { PropType } from "vue";
 import { computed } from "vue";
 import Icon from "~/components/ui/Icon.vue";
-import { money } from "~/services/adapters/order.js";
+import { money } from "~/services/adapters/order.ts";
 const props = defineProps({
   kind: { type: String, default: "unavailable" },
-  order: Object,
+  order: Object as PropType<Order | null>,
   notifications: { type: Boolean, default: true },
   canToggleNotifications: Boolean,
 });
-const emit = defineEmits([
-  "open",
-  "retry",
-  "manager",
-  "home",
-  "back",
-  "notifications",
-]);
+const emit = defineEmits<{ "open": []; "retry": []; "manager": []; "home": []; "back": []; "notifications": [value: boolean] }>();
 const content = computed(
   () =>
     ({

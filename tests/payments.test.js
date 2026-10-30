@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createApi } from '../app/services/api/client.js';
-import { createHttp } from '../app/services/api/http.js';
-import { paymentState } from '../app/services/payments.js';
+import { createApi } from '../app/services/api/client.ts';
+import { createHttp } from '../app/services/api/http.ts';
+import { paymentState } from '../app/services/payments.ts';
 const id = 'a1000000-0000-4000-8000-000000000001';
 test('payment POST sends Bearer and exact int64 revision to each documented endpoint', async () => {
   const calls = [];

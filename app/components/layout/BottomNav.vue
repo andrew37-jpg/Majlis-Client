@@ -1,20 +1,20 @@
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, watch } from "vue";
 import { useRoute, useRouter } from "#imports";
-import { mountGlassNav } from "./glass-nav.js";
-import { useHaptics } from "~/stores/haptics.js";
+import { mountGlassNav } from "./glass-nav.ts";
+import { useHaptics } from "~/stores/haptics.ts";
 import Icon from "../ui/Icon.vue";
-const items = [
+const items: [string,string,string][] = [
   ["/", "home", "Главная"],
   ["/catalog", "grid", "Каталог"],
   ["/chats", "chat", "Чаты"],
   ["/profile", "user", "Профиль"],
 ];
-const nav=ref(null), lens=ref(null), route=useRoute(), router=useRouter();
+const nav=ref<HTMLElement | null>(null), lens=ref<HTMLElement | null>(null), route=useRoute(), router=useRouter();
 const haptics=useHaptics();
-let glass;
+let glass: ReturnType<typeof mountGlassNav> | undefined;
 const index=()=>Math.max(0,items.findIndex(([path])=>path === '/' ? route.path === '/' : route.path.startsWith(path)));
-onMounted(()=>{glass=mountGlassNav(nav.value,lens.value,(i)=>router.push(items[i][0]));glass.select(index(),true)});
+onMounted(()=>{glass=mountGlassNav(nav.value!,lens.value!,(i)=>router.push(items[i]![0]));glass.select(index(),true)});
 watch(()=>route.path,(path, previous)=>{glass?.select(index());if(items.some(([to])=>to===path)&&path!==previous)haptics.play();});
 onBeforeUnmount(()=>glass?.destroy());
 </script>

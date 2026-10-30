@@ -1,15 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { homePresentation } from "../app/services/home-presentation.js";
+import { homePresentation } from "../app/services/home-presentation.ts";
 import { homeReferenceFixture } from "./fixtures/home-reference.js";
-test("home reference scenarios select payment, checking, ready and cancelled layouts from DTO facts", () => {
+test("supported home states keep their layouts; unapproved terminal codes remain neutral", () => {
   const kinds = [
     "transit",
     "transit",
     "payment",
     "checking",
-    "ready",
-    "cancelled",
+    "unknown",
+    "unknown",
     "transit",
   ];
   for (let i = 1; i <= 7; i++)
@@ -21,7 +21,7 @@ test("home reference scenarios select payment, checking, ready and cancelled lay
 test("refund alone does not imply cancellation and payment never overrides delivered/completed status", () => {
   assert.equal(
     homePresentation({ paymentStatus: "refunded", isCompleted: false }).kind,
-    "transit",
+    "unknown",
   );
   assert.notEqual(
     homePresentation({
@@ -32,40 +32,32 @@ test("refund alone does not imply cancellation and payment never overrides deliv
     "checking",
   );
 });
-test("delay uses a documented changed baseline rather than the current date", () => {
-  assert.equal(
-    homePresentation(homeReferenceFixture("home-ref-2").orders[0]).delayed,
-    true,
-  );
-  const value = homeReferenceFixture("home-ref-1").orders[0];
-  assert.equal(homePresentation(value).delayed, false);
-  value.schedule = value.schedule.map(
-    ({ baselineFrom, baselineTo, ...s }) => s,
-  );
-  assert.equal(homePresentation(value).hasBaseline, false);
-  assert.equal(homePresentation(value).delayed, false);
+test("no delay or on-time claim is derived without stage baseline dates", () => {
+  const view = homePresentation(homeReferenceFixture("home-ref-2").orders[0]);
+  assert.equal("delayed" in view, false);
+  assert.equal("hasBaseline" in view, false);
 });
 test("tracking number alone cannot make the order ready for pickup", () => {
   assert.equal(
     homePresentation({
-      statusName: "В пути",
+      statusCode: "departed_us",
       delivery: { trackingNumber: "123" },
     }).kind,
     "transit",
   );
   assert.equal(
     homePresentation({
-      statusName: "Можно забирать",
+      statusCode: "departed_us",
       delivery: { deliveredAt: "2026-10-15T12:00:00Z" },
     }).kind,
     "transit",
   );
 });
-import { loadHomeOrders } from "../app/services/home-orders.js";
+import { loadHomeOrders } from "../app/services/home-orders.ts";
 import {
   homeEventTime,
   homeDateRange,
-} from "../app/services/home-presentation.js";
+} from "../app/services/home-presentation.ts";
 test("home never loses an active order behind the first page of completed orders", async () => {
   const calls = [];
   const first = homeReferenceFixture("home-ref-1").orders[0];

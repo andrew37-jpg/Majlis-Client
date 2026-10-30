@@ -1,11 +1,11 @@
 import {
   configurationError,
   shouldSkipNgrokWarning,
-} from "../../app/services/api/config.js";
+} from "../../app/services/api/config.ts";
 import {
   featureRequirements,
   inspectContract,
-} from "../../app/services/api/feature-requirements.js";
+} from "../../app/services/api/feature-requirements.ts";
 
 export function preflightCases(provider = "telegram", skipWarning = false) {
   if (!["telegram", "max"].includes(provider))
@@ -121,7 +121,7 @@ export async function checkBackend({
   }
   const [docs, status, ...preflights] = await Promise.all([
     probe("/openapi/client.json"),
-    probe("/api/client/order-statuses"),
+    probe("/api/client/orders/summary"),
     ...preflightCases(provider, skipWarning).map(async (c) => {
       const r = await probe(c.path, {
         method: "OPTIONS",

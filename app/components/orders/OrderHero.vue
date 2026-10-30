@@ -1,21 +1,23 @@
-<script setup>
+<script setup lang="ts">
+import type { Order } from "~/types/domain";
+import type { PropType } from "vue";
 import { computed } from "vue";
 import OrderProgress from "./OrderProgress.vue";
-import { dateParts } from "~/services/order-presentation.js";
-import { paymentState } from "~/services/payments.js";
-import { dateRange } from "../../services/adapters/order.js";
-import { money, splitMoneyLabel } from "../../services/adapters/order.js";
-import { orderPaymentAction } from "~/services/order-navigation.js";
-defineEmits(["open", "history", "pay"]);
-const props = defineProps({ order: Object, detail: Boolean });
+import { supplyDateParts } from "~/services/order-presentation.ts";
+import { paymentState } from "~/services/payments.ts";
+import { supplyDateLabel, hasSupplyDate } from "~/services/order-dates.ts";
+import { money, splitMoneyLabel } from "../../services/adapters/order.ts";
+import { orderPaymentAction } from "~/services/order-navigation.ts";
+defineEmits<{ "open": []; "history": []; "pay": [] }>();
+const props = defineProps({ order: {type: Object as PropType<Order>, required: true}, detail: Boolean });
 const heading = computed(() =>
-  dateRange(props.order.expectedFrom, props.order.expectedTo),
+  supplyDateLabel(props.order),
 );
 const amountParts = computed(() =>
   splitMoneyLabel(money(props.order.total, props.order.currency)),
 );
 const date = computed(() =>
-  dateParts(props.order.expectedFrom, props.order.expectedTo),
+  supplyDateParts(props.order),
 );
 const state = computed(() => paymentState(props.order));
 const paymentAction = computed(() => orderPaymentAction(props.order));
@@ -36,14 +38,14 @@ const paymentAction = computed(() => orderPaymentAction(props.order));
     <h1 v-else-if="paymentAction === 'check'" class="dates dates-pending">
       Проверяем оплату
     </h1>
-    <h1 v-else class="dates" :class="{ 'dates-pending': !order.expectedFrom }">
+    <h1 v-else class="dates" :class="{ 'dates-pending': !hasSupplyDate(order) }">
       <template v-if="date.days"
         ><span>{{ date.days }}</span
         ><small>{{ date.unit }}</small></template
       ><template v-else>{{ date.label }}</template>
     </h1>
-    <small v-if="order.expectedFrom">{{
-      paymentAction ? heading + " · ожидаемый срок" : "ожидаемый срок"
+    <small v-if="hasSupplyDate(order)">{{
+      paymentAction ? heading + " · поступление в Москву" : "ожидаемое поступление в Москву"
     }}</small>
     <div class="status-line">
       <span

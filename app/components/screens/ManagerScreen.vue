@@ -1,11 +1,14 @@
-<script setup>
+<script setup lang="ts">
+import UiInlineError from "~/components/ui/UiInlineError.vue";
+import type { ClientRequestDetails } from "~/types/api";
+import { errorInfo } from "~/utils/errors";
 import SupportContact from "~/components/ui/SupportContact.vue";
 import OrderChat from "~/components/orders/OrderChat.vue";
 import { ref, watch, onScopeDispose } from "vue";
-import { useApp } from "~/stores/app.js";
-import { useService } from "~/composables/useService.js";
-import { useResource } from "~/composables/useResource.js";
-import { createRequestSender } from "~/services/requests.js";
+import { useApp } from "~/stores/app.ts";
+import { useService } from "~/composables/useService.ts";
+import { useResource } from "~/composables/useResource.ts";
+import { createRequestSender } from "~/services/requests.ts";
 import ResourceState from "~/components/ui/ResourceState.vue";
 import Icon from "~/components/ui/Icon.vue";
 const app = useApp(),
@@ -35,7 +38,7 @@ const {
   );
   return { rows: [...previous, ...page], hasMore: page.length === 20 };
 });
-const rows = ref([]);
+const rows = ref<ClientRequestDetails[]>([]);
 watch(data, (value) => {
   if (value) rows.value = value.rows;
 });
@@ -66,8 +69,8 @@ async function submit() {
       await load();
     }
   } catch (e) {
-    if (alive && app.selection?.id === id && e.name !== "AbortError")
-      error.value = e.message;
+    if (alive && app.selection?.id === id && errorInfo(e).name !== "AbortError")
+      error.value = errorInfo(e).message;
   } finally {
     if (alive) busy.value = false;
   }
@@ -116,7 +119,7 @@ async function submit() {
     <Icon name="chat" />{{ busy ? "Сохраняем…" : `Спросить: ${question}` }}
   </button>
   <p v-if="sent" class="success" role="status">Обращение сохранено сервером.</p>
-  <p v-if="error" class="error" role="alert">{{ error }}</p>
+  <UiInlineError v-if="error" class="error" role="alert">{{ error }}</UiInlineError>
   <p class="center muted">
     Обращение сохраняется вместе с номером заказа. Отправка уведомления в бот не
     подтверждена.

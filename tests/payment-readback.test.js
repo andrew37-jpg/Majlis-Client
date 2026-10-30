@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { runPaymentCommand } from "../app/services/payment-command.js";
-import { paymentState } from "../app/services/payments.js";
+import { runPaymentCommand } from "../app/services/payment-command.ts";
+import { paymentState } from "../app/services/payments.ts";
 const id = "10000000-0000-4000-8000-000000000001";
 test("both payment commands read back the order; immediate server paid needs no checkout URL", async () => {
   for (const command of ["confirmOrder", "preparePayment"]) {

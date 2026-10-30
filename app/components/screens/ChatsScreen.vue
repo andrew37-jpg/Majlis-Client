@@ -1,20 +1,27 @@
-<script setup>
+<script setup lang="ts">
+import ChatListItem from "~/components/orders/ChatListItem.vue";
+import UiInlineError from "~/components/ui/UiInlineError.vue";
+import type { PropType } from "vue";
+import type { GeneralConversation } from "~/types/chat";
+import type { Order } from "~/types/domain";
+import { errorInfo } from "~/utils/errors";
+import { useOrderImages } from "~/composables/useOrderImages.ts";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "#imports";
-import { useService } from "~/composables/useService.js";
-import { useResource } from "~/composables/useResource.js";
-import { useApp } from "~/stores/app.js";
-import { idPath } from "~/services/api/client.js";
-import { dateParts } from "~/services/order-presentation.js";
-import { adaptOrder } from "~/services/adapters/order.js";
+import { useService } from "~/composables/useService.ts";
+import { useResource } from "~/composables/useResource.ts";
+import { useApp } from "~/stores/app.ts";
+import { idPath } from "~/services/api/client.ts";
+import { supplyDateParts } from "~/services/order-presentation.ts";
+import { adaptOrder } from "~/services/adapters/order.ts";
 import ProductThumb from "~/components/orders/ProductThumb.vue";
-import { orderLocation } from "~/services/order-navigation.js";
+import { orderLocation } from "~/services/order-navigation.ts";
 import OrderChat from "~/components/orders/OrderChat.vue";
 import ResourceState from "~/components/ui/ResourceState.vue";
 import SupportContact from "~/components/ui/SupportContact.vue";
 import Icon from "~/components/ui/Icon.vue";
 import ChatConversation from "~/components/orders/ChatConversation.vue";
-const props = defineProps({ generalConversation: Object });
+const props = defineProps({ generalConversation: Object as PropType<GeneralConversation> });
 const generalText = computed({
     get: () => app.chatDrafts.general || "",
     set: (value) => (app.chatDrafts.general = value),
@@ -35,7 +42,7 @@ async function sendGeneral() {
     generalRows.value.push(m);
     generalText.value = "";
   } catch (e) {
-    generalError.value = e.message;
+    generalError.value = errorInfo(e).message;
   } finally {
     generalSending.value = false;
   }
@@ -44,23 +51,29 @@ const { service } = useService(),
   app = useApp(),
   route = useRoute(),
   router = useRouter();
-const rows = ref([]),
+const rows = ref<ReturnType<typeof adaptOrder>[]>([]),
   offset = ref(0),
   hasMore = ref(false),
-  selected = ref(null),
+  selected = ref<{id:string} | null>(null),
   selectionError = ref("");
-const { data, loading, error, load } = useResource(
+const images = useOrderImages(service, rows);
+const { data, loading, error, load: loadResource, cancel } = useResource(
   async (signal, append = false) => {
     const page = await service.orders(
       { scope: "all", limit: 20, offset: append ? offset.value : 0 },
       signal,
     );
-    return { page, append };
+    const items = page.items.map(adaptOrder);
+    return { page: { ...page, items }, append };
   },
 );
+function load(append = false) {
+  if (!append) images.clear();
+  return loadResource(append);
+}
 watch(data, (result) => {
   if (!result) return;
-  const batch = result.page.items.map(adaptOrder);
+  const batch = result.page.items;
   rows.value = result.append
     ? [...new Map([...rows.value, ...batch].map((o) => [o.id, o])).values()]
     : batch;
@@ -68,7 +81,8 @@ watch(data, (result) => {
   if (!result.append) offset.value = batch.length;
   hasMore.value =
     result.page.hasMore === true ||
-    (result.page.total !== null && offset.value < result.page.total);
+    (result.page.total !== null && offset.value < (result.page.total ?? 0));
+  images.load(batch);
 });
 watch(
   () => route.query.order,
@@ -80,7 +94,9 @@ watch(
       return;
     }
     try {
-      const id = idPath(value);
+      cancel();
+      images.clear();
+      const id = idPath(String(value));
       selected.value = { id };
     } catch {
       selectionError.value =
@@ -89,7 +105,7 @@ watch(
   },
   { immediate: true },
 );
-const detail = useResource(async (signal, id) =>
+const detail = useResource(async (signal, id: string) =>
   adaptOrder(await service.order(id, signal)),
 );
 watch(
@@ -105,7 +121,7 @@ const selectedOrder = computed(() =>
     ? detail.data.value
     : null,
 );
-function open(order) {
+function open(order: Order) {
   app.selection = order;
   router.push({ path: "/chats", query: { order: order.id } });
 }
@@ -132,11 +148,11 @@ function open(order) {
       ><span class="chat-context-facts"
         ><b>{{ selectedOrder.statusName }}</b
         ><small>{{
-          dateParts(selectedOrder.expectedFrom, selectedOrder.expectedTo).days
-            ? dateParts(selectedOrder.expectedFrom, selectedOrder.expectedTo)
+          supplyDateParts(selectedOrder).days
+            ? supplyDateParts(selectedOrder)
                 .days +
               " " +
-              dateParts(selectedOrder.expectedFrom, selectedOrder.expectedTo)
+              supplyDateParts(selectedOrder)
                 .unit
             : "Срок уточняется"
         }}</small></span
@@ -151,6 +167,7 @@ function open(order) {
       v-if="selectedOrder"
       :key="selected.id"
       :order-id="selected.id"
+      :events="selectedOrder.statusHistory || []"
       conversation
       :presentation="selectedOrder.chatPresentation || {}"
     />
@@ -167,6 +184,7 @@ function open(order) {
       >
     </div>
     <ChatConversation
+      v-if="generalConversation?.send"
       general
       :messages="generalRows"
       v-model="generalText"
@@ -176,6 +194,7 @@ function open(order) {
       :presentation="generalConversation?.presentation || {}"
       @send="sendGeneral"
     />
+    <SupportContact v-else />
   </template>
   <section v-else class="chat-list">
     <h1 class="page-title">Чаты</h1>
@@ -196,7 +215,7 @@ function open(order) {
         ><small>До покупки, по каталогу, по наличию</small></span
       ><Icon name="arrow" />
     </button>
-    <p v-if="selectionError" class="error" role="alert">{{ selectionError }}</p>
+    <UiInlineError v-if="selectionError" class="error" role="alert">{{ selectionError }}</UiInlineError>
     <ResourceState
       :loading="loading && !rows.length"
       :error="error"
@@ -221,30 +240,7 @@ function open(order) {
             {{ group.title }}<span>{{ group.rows.length }}</span>
           </div>
           <div class="card">
-            <button
-              v-for="order in group.rows"
-              :key="order.id"
-              class="chat-list-row"
-              @click="open(order)"
-            >
-              <ProductThumb
-                :name="order.previewName"
-                :image-url="order.items?.[0]?.imageUrl"
-              /><span class="row-content"
-                ><strong>{{
-                  order.previewName || order.number || "Заказ"
-                }}</strong
-                ><small>{{ order.chatPreview?.text || order.number }}</small
-                ><small>{{
-                  order.chatPreview?.stage || order.statusName
-                }}</small></span
-              ><span class="chat-list-aside"
-                ><time>{{ order.chatPreview?.time }}</time
-                ><b v-if="order.chatPreview?.unread" :key="String(order.chatPreview.unread)">{{
-                  order.chatPreview.unread
-                }}</b></span
-              >
-            </button>
+            <ChatListItem v-for="order in group.rows" :key="order.id" :order="order" @open="open(order)" />
           </div></template
         >
       </template>

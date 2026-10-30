@@ -6,8 +6,8 @@ import {
   usesOrderDetails,
   orderBackLocation,
   orderEntryView,
-} from "../app/services/order-navigation.js";
-import { scheduleRows } from "../app/services/order-schedule.js";
+} from "../app/services/order-navigation.ts";
+import { statusHistoryRows } from "../app/services/order-schedule.ts";
 const waiting = {
   statusCode: "awaiting_confirmation",
   requiresDeliverySelection: true,
@@ -62,51 +62,24 @@ test("paid reopen enters tracking; only explicit checkout may show server-confir
     "details",
   );
 });
-test("schedule separates planned dates from actual completion and preserves server order", () => {
-  const rows = scheduleRows([
-    {
-      stage: "delivery",
-      name: "Delivery",
-      expectedFrom: "2000-01-01",
-      expectedTo: "2000-01-03",
-    },
-    { stage: "purchase", name: "Purchase", startedAt: "2026-10-25T10:00:00Z" },
-    { stage: "complete", name: "Done", completedAt: "2026-10-25T12:00:00Z" },
-  ]);
-  assert.deepEqual(
-    rows.map((r) => r.name),
-    ["Delivery", "Purchase", "Done"],
-  );
-  assert.deepEqual(
-    rows.map((r) => r.state),
-    ["planned", "active", "completed"],
-  );
-  assert.ok(rows[0].expected);
+test("history keeps repeat codes and sorts equal timestamps stably", () => {
+  const rows = statusHistoryRows([
+    { statusCode: "received_us", changedAt: "2026-10-25T12:00:00Z" },
+    { statusCode: "purchased_us", changedAt: "2026-10-25T10:00:00Z" },
+    { statusCode: "purchased_us", changedAt: "2026-10-25T12:00:00Z" },
+  ], "purchased_us");
+  assert.deepEqual(rows.map(r => r.event.statusCode), ["purchased_us", "received_us", "purchased_us"]);
+  assert.deepEqual(rows.map(r => r.state), ["completed", "completed", "active"]);
 });
-test("invalid or absent schedule values do not become completed events or invalid dates", () => {
-  assert.deepEqual(scheduleRows(null), []);
-  const [row] = scheduleRows([
-    null,
-    {
-      name: "",
-      startedAt: "invalid",
-      completedAt: "invalid",
-      expectedFrom: "2026-02-30",
-      expectedTo: "2026-01-01",
-    },
-  ]);
-  assert.equal(row.state, "planned");
-  assert.equal(row.expected, null);
-  assert.equal(row.completedAt, null);
-  assert.equal(
-    scheduleRows([{ expectedFrom: "2026-11-20", expectedTo: "2026-11-12" }])[0]
-      .expected,
-    null,
-  );
+test("absent history remains empty; invalid dates and unknown codes are retained safely", () => {
+  assert.deepEqual(statusHistoryRows(null), []);
+  const [row] = statusHistoryRows([{statusCode:"future_status", changedAt:"invalid"}]);
+  assert.equal(row.name, "Статус уточняется");
+  assert.equal(row.timestamp, 0);
 });
 
 // Cancelled/expired checkout URLs must not be reused even when expiresAt is in the future.
-import { paymentState } from "../app/services/payments.js";
+import { paymentState } from "../app/services/payments.ts";
 test("cancelled and expired payments discard old checkout links while allowing server retry", () => {
   for (const status of ["cancelled", "canceled", "expired"]) {
     const state = paymentState({
@@ -123,7 +96,7 @@ test("cancelled and expired payments discard old checkout links while allowing s
   }
 });
 
-import { money, splitMoneyLabel } from "../app/services/adapters/order.js";
+import { money, splitMoneyLabel } from "../app/services/adapters/order.ts";
 test("currency styling preserves the exact shared formatted amount, including fractional totals", () => {
   for (const currency of ["RUB", "USD", "EUR"])
     for (const value of [109000, 114500, 1250.35]) {

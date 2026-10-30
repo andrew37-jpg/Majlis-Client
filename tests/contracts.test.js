@@ -1,15 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHttp, ApiError } from "../app/services/api/http.js";
-import { createApi, query, idPath } from "../app/services/api/client.js";
+import { createHttp, ApiError } from "../app/services/api/http.ts";
+import { createApi, query, idPath } from "../app/services/api/client.ts";
 import {
   adaptOrder,
   dateRange,
   calendarDate,
   money,
-} from "../app/services/adapters/order.js";
-import { createRequestSender } from "../app/services/requests.js";
-import { makeCalendar } from "../app/utils/calendar.js";
+} from "../app/services/adapters/order.ts";
+import { createRequestSender } from "../app/services/requests.ts";
+import { makeCalendar } from "../app/utils/calendar.ts";
 const session = { accessToken: "test-only", expiresAt: "2099-01-01T00:00:00Z" };
 const id = "a1000000-0000-4000-8000-000000000001";
 test("authorization forwards original initData; token only goes in header; logout 204", async () => {
@@ -260,8 +260,7 @@ test("every API service operation resolves to a method and path present in suppl
       if (
         url.includes("/orders?") ||
         url.endsWith("/accounts") ||
-        url.includes("/requests?") ||
-        url.endsWith("order-statuses")
+        url.includes("/requests?")
       )
         return new Response("[]");
       if (url.endsWith("/logout")) return new Response(null, { status: 204 });
@@ -284,7 +283,6 @@ test("every API service operation resolves to a method and path present in suppl
   await a.me();
   await a.profile();
   await a.accounts();
-  await a.statuses();
   await a.summary();
   await a.orders({ limit: 20, offset: 0 });
   await a.order(id);
@@ -297,7 +295,7 @@ test("every API service operation resolves to a method and path present in suppl
   await a.confirmLink(id, id);
   await a.cancelLink(id);
   await a.logout();
-  assert.equal(calls.length, 17);
+  assert.equal(calls.length, 16);
   for (const call of calls) {
     const template = Object.keys(spec.paths).find((p) =>
       new RegExp("^" + p.replace(/\{[^}]+\}/g, "[^/]+") + "$").test(call.path),

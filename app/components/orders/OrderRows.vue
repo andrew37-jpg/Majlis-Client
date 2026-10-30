@@ -1,9 +1,12 @@
-<script setup>
+<script setup lang="ts">
+import { supplyDateLabel } from "~/services/order-dates.ts";
+import type { PropType } from "vue";
+import type { Order } from "~/types/domain";
 import ProductThumb from "./ProductThumb.vue";
 import Icon from "../ui/Icon.vue";
-import { dateRange, eventDate } from "../../services/adapters/order.js";
-defineProps({ orders: Array, home: Boolean });
-defineEmits(["select"]);
+import { eventDate } from "../../services/adapters/order.ts";
+defineProps({ orders: Array as PropType<Order[]>, home: Boolean });
+defineEmits<{ "select": [order: Order] }>();
 </script>
 <template>
   <div class="card rows" :class="{ 'home-order-rows': home }">
@@ -29,7 +32,7 @@ defineEmits(["select"]);
           ? home && o.delivery?.deliveredAt
             ? eventDate(o.delivery.deliveredAt)
             : o.statusName
-          : dateRange(o.expectedFrom, o.expectedTo)
+          : supplyDateLabel(o)
       }}</b>
     </button>
   </div>

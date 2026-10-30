@@ -2,16 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { effectScope } from "vue";
-import { createHttp } from "../app/services/api/http.js";
-import { createApi } from "../app/services/api/client.js";
-import { configurationError } from "../app/services/api/config.js";
-import { useResource } from "../app/composables/useResource.js";
+import { createHttp } from "../app/services/api/http.ts";
+import { createApi } from "../app/services/api/client.ts";
+import { configurationError } from "../app/services/api/config.ts";
+import { useResource } from "../app/composables/useResource.ts";
 import {
   money,
   eventDate,
   dateRange,
   adaptOrder,
-} from "../app/services/adapters/order.js";
+} from "../app/services/adapters/order.ts";
 const session = { accessToken: "isolated-test-token", expiresAt: "2099-01-01" };
 const id = "a1000000-0000-4000-8000-000000000001";
 const client = (fetcher) => {
@@ -130,7 +130,7 @@ test("unknown and malformed numeric/date fields do not produce fake values", () 
   assert.equal(eventDate("invalid"), "—");
   assert.equal(dateRange("2026-02-30", null), "Срок уточняется");
   assert.equal(adaptOrder({}).items, undefined);
-  assert.equal(adaptOrder({}).history, null);
+  assert.equal(adaptOrder({}).statusHistory, null);
   assert.throws(() => adaptOrder({ items: {} }));
 });
 test("production sources cannot import fixtures or contain legacy demo identity/product data", async () => {

@@ -3,15 +3,15 @@ import assert from "node:assert/strict";
 import {
   detailPresentation,
   detailTimeline,
-} from "../app/services/order-detail-presentation.js";
+} from "../app/services/order-detail-presentation.ts";
 import { orderReferenceFixture } from "./fixtures/order-reference.js";
-test("six detail reference variants preserve payment, transit, pickup and receipt states", () => {
+test("detail variants preserve payment, transit and receipt facts; unapproved pickup stays neutral", () => {
   for (const [index, kind] of [
     "payment",
     "transit",
     "transit",
     "transit",
-    "ready",
+    "unknown",
     "received",
   ].entries())
     assert.equal(
@@ -38,21 +38,17 @@ test("tracking number alone is not readiness and a terminal order is not a payme
   order.isCompleted = true;
   assert.equal(detailPresentation(order).action, null);
 });
-test("expanded timeline is one server sequence: dates never mark a planned step completed", () => {
-  const rows = detailTimeline(orderReferenceFixture("order-ref-3").orders[0]);
-  assert.equal(rows.length, 8);
+test("timeline consists only of actual statusHistory transitions", () => {
+  const order = orderReferenceFixture("order-ref-3").orders[0];
+  const rows = detailTimeline(order);
+  assert.equal(rows.length, order.statusHistory.length);
   assert.equal(rows[0].date, "04.10");
-  assert.equal(rows[3].state, "active");
-  assert.equal(rows[4].state, "planned");
-  assert.equal(rows[4].date, "—");
-  assert.equal(rows[7].state, "planned");
-  assert.equal(rows[7].date, "≈ 21.10");
+  assert.equal(rows.at(-1).state, "active");
+  assert.ok(rows.every(row => row.state !== "planned" && !row.date.startsWith("≈")));
 });
-test("missing schedule falls back to published events without adding eight fictitious stages", () => {
-  const order = orderReferenceFixture("order-ref-2").orders[0];
-  order.schedule = null;
-  assert.equal(detailTimeline(order).length, order.history.length);
-  assert.deepEqual(detailTimeline({ history: [] }), []);
+test("missing statusHistory never creates fictional events", () => {
+  assert.deepEqual(detailTimeline({}), []);
+  assert.deepEqual(detailTimeline({ statusHistory: [] }), []);
 });
 test("count badge uses provided quantities without assuming two items for every product", () => {
   assert.equal(

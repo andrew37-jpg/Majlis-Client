@@ -87,62 +87,16 @@ export function orderReferenceFixture(name) {
   o.deliveryAmount = index === 1 ? "3500" : index <= 4 ? "3500" : "0";
   if (index === 5) {
     o.number = "MJL-001052";
-    o.history = [
-      {
-        id: "e-ready",
-        createdAt: "2026-10-12T10:00:00Z",
-        statusName: "Передан в СДЭК",
-        clientMessage: "Передан в СДЭК",
-      },
-    ];
   }
   if (index === 6) {
     Object.assign(o, {
       number: "MJL-001041",
       previewName: "GoPro HERO13",
-      statusName: "Получен",
       isCompleted: true,
       paymentStatus: "paid",
       total: "32000",
       delivery: { ...o.delivery, deliveredAt: "2026-10-15T12:00:00Z" },
     });
   }
-  const labels = [
-    "Выкуплен в США",
-    "На складе в США",
-    "Отправлен из США",
-    "В транзитной стране",
-    "Отправлен в Россию",
-    "В Москве",
-    "Передан в СДЭК",
-    "Получен",
-  ];
-  o.schedule = o.schedule.map((s, i) => ({
-    ...s,
-    name: labels[i],
-    completedAt:
-      i < (index === 5 ? 6 : 3)
-        ? `2026-10-${String(4 + i * 2).padStart(2, "0")}T10:00:00Z`
-        : null,
-    startedAt: i === (index === 5 ? 6 : 3) ? "2026-10-10T10:00:00Z" : null,
-    description: i === 4 ? "1–3 дн" : "",
-    expectedFrom: i === 7 ? "2026-10-21" : o.expectedFrom,
-    expectedTo: i === 7 ? "2026-10-21" : o.expectedTo,
-  }));
-  for (const [i, step] of o.schedule.entries()) {
-    if (i > 3 && i < 7 && index !== 5) {
-      delete step.expectedFrom;
-      delete step.expectedTo;
-    }
-    if (index === 5 && i < 6)
-      step.completedAt = `2026-10-${String(4 + i).padStart(2, "0")}T10:00:00Z`;
-    if (index === 5 && i === 6) step.startedAt = "2026-10-12T10:00:00Z";
-  }
-  if (index === 5)
-    Object.assign(o.schedule[7], {
-      name: "Получение",
-      expectedFrom: "2026-10-24",
-      expectedTo: "2026-10-24",
-    });
   return result;
 }

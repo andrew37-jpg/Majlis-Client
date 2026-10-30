@@ -67,13 +67,18 @@ async function copy(path) {
 try {
   for (const path of [
     "app",
+    "server",
+    "deploy",
     "public",
     "scripts",
     "tests",
     "docs",
     "package.json",
     "package-lock.json",
-    "nuxt.config.js",
+    "nuxt.config.ts",
+    "tsconfig.json",
+    "tsconfig.server.json",
+    "tsconfig.contracts.json",
     "openapi.json",
     "README.md",
     "WEBSTORM_START.md",
@@ -81,10 +86,22 @@ try {
     "Dockerfile",
     ".dockerignore",
     ".gitignore",
-    ".gitlab-ci.yml",
+    ".github",
     ".env.example",
+    ".nvmrc",
   ])
     await copy(path);
+  for (const required of [
+    "server/routes/api/[...path].ts",
+    "server/routes/health/ready.get.ts",
+    "deploy/deploy.py",
+    "deploy/client.json",
+    ".nvmrc",
+    ".github/workflows/ci.yml",
+  ]) {
+    if (!files.some((file) => file.path === required))
+      throw Error("В пакете отсутствует обязательный файл: " + required);
+  }
   await writeFile(
     join(target, "SOURCE_MANIFEST.json"),
     JSON.stringify(

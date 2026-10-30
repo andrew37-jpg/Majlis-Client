@@ -4,6 +4,22 @@
 
 Nuxt 4.6.2, JavaScript, Pinia; `ssr: false`, файловые маршруты `app/pages`, общий layout `app/layouts/default.vue`. Повторная миграция и обновление зависимостей не выполнялись.
 
+## Репозиторий и GitHub Actions
+
+Исходники: [korytovaf/majlis.client](https://github.com/korytovaf/majlis.client).
+SSH-адрес `origin`: `git@github.com:korytovaf/majlis.client.git`.
+
+```sh
+git clone git@github.com:korytovaf/majlis.client.git
+cd majlis.client
+```
+
+Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) проверяет типы,
+запускает тесты и собирает production Docker-образ. На `dev` образ публикуется
+в GHCR. Деплой включается отдельно через `STAGING_DEPLOY_ENABLED=true` после
+настройки окружения `staging`; [инструкция](docs/deployment.md).
+Смена remote не отправляет локальные коммиты и незакоммиченные файлы на GitHub.
+
 ## Запуск
 
 ```sh
@@ -40,7 +56,7 @@ npm run generate
 
 `app/pages` сохраняет файловые маршруты; `SessionGate` допускает содержимое из `app/components/screens` только после серверной авторизации.
 
-`app/plugins/api.client.js` создаёт единственный API-клиент. Токен только в памяти, DTO адаптируются отдельно. Тестовые фикстуры находятся исключительно в `tests`, рабочие страницы их не импортируют.
+`app/plugins/api.client.ts` создаёт единственный API-клиент. Токен только в памяти, DTO адаптируются отдельно. Тестовые фикстуры находятся исключительно в `tests`, рабочие страницы их не импортируют.
 
 ## Тестовый VPS
 
@@ -62,3 +78,7 @@ Production-образ запускает Node-сервер Nuxt. Адрес API 
 Раздел «Чаты» открывает переписку по server orderId. Фото показываются только при наличии URL сервера; неизвестные поля не заполняются демонстрационными значениями.
 
 Полный сценарий ещё не принят: серверный туннель недоступен, а в сохранённом контракте отсутствуют каталог, корзина и ряд мутаций. БД и интеграция Авито на сервере не проверены. См. [план приёмки](docs/LIVE_ACCEPTANCE.md) и [сводку поставки](INTEGRATION_STATUS.md).
+
+## TypeScript
+
+Прикладной код переведён на TypeScript. Проверка: `npm run typecheck`; полный прогон: `npm run verify`. Используйте Node 22.22.3 из `.nvmrc`. Исторические отчёты и скриншоты проверок архивированы вне проекта; результаты новых проверок следует фиксировать отдельно.

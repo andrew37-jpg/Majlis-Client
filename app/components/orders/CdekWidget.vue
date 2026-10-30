@@ -1,16 +1,18 @@
-<script setup>
+<script setup lang="ts">
+import UiInlineError from "~/components/ui/UiInlineError.vue";
+import { errorInfo } from "~/utils/errors";
 import { ref, onMounted, onScopeDispose, useId } from "vue";
 import { useRuntimeConfig } from "#imports";
-import { cdekWidgetOptions } from "~/services/delivery.js";
-import { loadYandexMaps } from "~/services/yandex-maps.js";
+import { cdekWidgetOptions } from "~/services/delivery.ts";
+import { loadYandexMaps } from "~/services/yandex-maps.ts";
 const config = useRuntimeConfig().public;
 const props = defineProps({ disabled: Boolean });
-const emit = defineEmits(["choose"]);
+const emit = defineEmits<{ "choose": [code: string] }>();
 const rootId = `cdek-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 const loading = ref(false),
   error = ref("");
-let instance,
-  timer,
+let instance: {destroy(): void} | null | undefined,
+  timer: ReturnType<typeof setTimeout> | undefined,
   generation = 0,
   disposed = false;
 function destroy() {
@@ -50,13 +52,15 @@ async function start() {
       error.value =
         "Не удалось загрузить карту СДЭК. Проверьте подключение и повторите попытку.";
     }, 35000);
-    instance = new Widget(options);
+    // @cdek-it/widget 4.1.0 declares the schema output as constructor input.
+    // Its constructor calls widgetSchema.validateSync(input), which supplies defaults.
+    instance = new Widget(options as ConstructorParameters<typeof Widget>[0]);
   } catch (e) {
     if (disposed || current !== generation) return;
     destroy();
     loading.value = false;
     error.value =
-      e instanceof Error ? e.message : "Карта СДЭК временно недоступна.";
+      e instanceof Error ? errorInfo(e).message : "Карта СДЭК временно недоступна.";
   }
 }
 onMounted(start);
@@ -70,7 +74,7 @@ onScopeDispose(() => {
   <div class="cdek-widget" :class="{ blocked: disabled }" :aria-busy="loading">
     <p v-if="loading" role="status">Загружаем карту СДЭК…</p>
     <div v-show="!error" :id="rootId" class="cdek-map" :inert="disabled" />
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <UiInlineError v-if="error" class="error" role="alert">{{ error }}</UiInlineError>
     <button
       v-if="error"
       type="button"

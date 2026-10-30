@@ -1,92 +1,47 @@
-<script setup>
-import { copyText, openExternal } from "~/integrations/telegram/index.js";
-import { loadHomeOrders } from "~/services/home-orders.js";
-import { homeEventTime, homeDateRange } from "~/services/home-presentation.js";
-import { homePresentation } from "~/services/home-presentation.js";
-import { computed, onScopeDispose, ref } from "vue";
-import { paymentState } from "~/services/payments.js";
+<script setup lang="ts">
+import { supplyDateLabel } from "~/services/order-dates.ts";
+import UiInlineError from "~/components/ui/UiInlineError.vue";
+import type { Order } from "~/types/domain";
+import { errorInfo } from "~/utils/errors";
+import { useHomeOrders } from "~/composables/useHomeOrders.ts";
+import { copyText, openExternal } from "~/integrations/telegram/index.ts";
+import { homeEventTime } from "~/services/home-presentation.ts";
+import { paymentState } from "~/services/payments.ts";
 import { useRouter } from "#imports";
-import { useApp } from "~/stores/app.js";
-import { useResource } from "~/composables/useResource.js";
-import { useService } from "~/composables/useService.js";
+import { useApp } from "~/stores/app.ts";
+import { useService } from "~/composables/useService.ts";
 const { service } = useService();
-import { adaptOrder, dateRange, money } from "~/services/adapters/order.js";
-import { orderProgress } from "~/services/order-presentation.js";
+import { money } from "~/services/adapters/order.ts";
 import HomeOrderHero from "~/components/orders/HomeOrderHero.vue";
 import OrderRows from "~/components/orders/OrderRows.vue";
 import ResourceState from "~/components/ui/ResourceState.vue";
 import Icon from "~/components/ui/Icon.vue";
-import { orderLocation } from "~/services/order-navigation.js";
+import { orderLocation } from "~/services/order-navigation.ts";
 const app = useApp(),
   router = useRouter();
-const { data, error, loading, load } = useResource((signal) =>
-  loadHomeOrders(service, signal),
-);
-load();
-const order = computed(() => data.value?.first);
-const verificationError = ref("");
-const pending = ref(false);
-let disposed = false;
-const verification = new AbortController();
-async function verify() {
-  if (
-    pending.value ||
-    disposed ||
-    !order.value ||
-    document.visibilityState !== "visible"
-  )
-    return;
-  pending.value = true;
-  const id = order.value.id;
-  try {
-    const fresh = adaptOrder(await service.order(id, verification.signal));
-    if (!disposed && data.value?.first?.id === id) data.value.first = fresh;
-    verificationError.value = "";
-  } catch (e) {
-    if (!disposed && e.name !== "AbortError")
-      verificationError.value = e.message;
-  } finally {
-    pending.value = false;
-  }
-}
-onScopeDispose(() => {
-  disposed = true;
-  verification.abort();
-});
-const presentation = computed(() => homePresentation(order.value));
-const nextStep = computed(() => orderProgress(order.value).next);
-const otherActive = computed(
-  () =>
-    data.value?.orders.filter(
-      (o) => !o.isCompleted && o.id !== order.value?.id,
-    ) || [],
-);
-const completedOrders = computed(
-  () =>
-    data.value?.orders.filter(
-      (o) => o.isCompleted && o.id !== order.value?.id,
-    ) || [],
-);
+const { data, error, loading, load, order, verificationError, pending, verify,
+  presentation, nextStep, otherActive, completedOrders } = useHomeOrders(service);
 async function copyTracking() {
   try {
-    await copyText(order.value.delivery.trackingNumber);
+    await copyText(order.value?.delivery?.trackingNumber);
     app.notify("Номер скопирован");
   } catch (e) {
-    app.notify(e.message);
+    app.notify(errorInfo(e).message);
   }
 }
 function track() {
   try {
-    openExternal(order.value.delivery.trackingUrl);
+    openExternal(order.value?.delivery?.trackingUrl || "");
   } catch (e) {
-    app.notify(e.message);
+    app.notify(errorInfo(e).message);
   }
 }
-function detail(o = order.value) {
+function detail(o: Order | null | undefined = order.value) {
+  if (!o) return;
   router.push(orderLocation(o.id, "details", "home"));
 }
-function sheet(type) {
-  app.open(type, { order: order.value });
+function sheet(type: string) {
+  app.open(type, { order: order.value ?? null });
 }
 </script>
 <template>
@@ -122,19 +77,19 @@ function sheet(type) {
         >
           Проверить статус оплаты
         </button>
-        <p v-if="verificationError" class="error" role="alert">
+        <UiInlineError v-if="verificationError" class="error" role="alert">
           {{ verificationError }}
           <button class="text-button" @click="verify">Проверить снова</button>
-        </p>
+        </UiInlineError>
         <div v-if="presentation.kind === 'payment'" class="card home-estimate">
           <div class="split">
-            <small>Ожидаемый срок</small
+            <small>Поступление в Москву</small
             ><span>{{
-              homeDateRange(order.expectedFrom, order.expectedTo)
+              supplyDateLabel(order)
             }}</span>
           </div>
           <p>
-            Считаем после оплаты. Если изменится — напишем.<br />Состав и сумма
+            Плановая дата поступления на склад. Если изменится — напишем.<br />Состав и сумма
             — в заказе.
           </p>
         </div>
@@ -194,10 +149,10 @@ function sheet(type) {
           <div class="split">
             <small>Последнее событие</small
             ><small>{{
-              homeEventTime(order.history?.at(-1)?.createdAt)
+              homeEventTime(presentation.lastEvent?.startedAt)
             }}</small>
           </div>
-          <p>{{ order.history?.at(-1)?.clientMessage || order.statusName }}</p>
+          <p>{{ presentation.lastEvent?.name || order.statusName }}</p>
           <div v-if="nextStep" class="client-next">
             <small>Дальше</small>
             <div class="split">
@@ -205,7 +160,7 @@ function sheet(type) {
               ><b>{{
                 /^\d+(?:[–-]\d+)?\s*дн$/u.test(nextStep.description)
                   ? nextStep.description
-                  : nextStep.expected || "План уточняется"
+                  : nextStep.description || "План уточняется"
               }}</b>
             </div>
           </div>
@@ -223,11 +178,11 @@ function sheet(type) {
           <OrderRows home :orders="completedOrders" @select="detail"
         /></template>
         <button
-          v-if="data.counts.total > data.orders.length"
+          v-if="Number(data?.counts.total) > data!.orders.length"
           class="text-button all-orders"
           @click="router.push('/orders')"
         >
-          Все заказы · {{ data.counts.total }} ›
+          Все заказы · {{ data?.counts.total }} ›
         </button></template
       >
       <section v-else-if="data" class="empty-home">

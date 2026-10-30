@@ -1,24 +1,27 @@
-<script setup>
+<script setup lang="ts">
+import UiInlineError from "~/components/ui/UiInlineError.vue";
+import type { Order } from "~/types/domain";
+import { errorInfo } from "~/utils/errors";
 import PickupPoint from "~/components/orders/PickupPoint.vue";
 import {
   canChangeDelivery,
   requiresDeliveryChoice,
-} from "~/services/delivery.js";
+} from "~/services/delivery.ts";
 import DeliverySelector from "./DeliverySelector.vue";
 import { ref, computed, onMounted, onScopeDispose } from "vue";
-import { useService } from "~/composables/useService.js";
-import { useApp } from "~/stores/app.js";
+import { useService } from "~/composables/useService.ts";
+import { useApp } from "~/stores/app.ts";
 import { useRouter } from "#imports";
-import { adaptOrder, money } from "~/services/adapters/order.js";
-import { paymentState } from "~/services/payments.js";
-import { runPaymentCommand } from "~/services/payment-command.js";
-import { openExternal } from "~/integrations/telegram/index.js";
+import { adaptOrder, money } from "~/services/adapters/order.ts";
+import { paymentState } from "~/services/payments.ts";
+import { runPaymentCommand } from "~/services/payment-command.ts";
+import { openExternal } from "~/integrations/telegram/index.ts";
 const props = defineProps({ orderId: { type: String, required: true } });
-const emit = defineEmits(["busy", "updated"]);
+const emit = defineEmits<{ "busy": [value: boolean]; "updated": [order: Order] }>();
 const { service } = useService();
 const app = useApp(),
   router = useRouter();
-const order = ref(null),
+const order = ref<ReturnType<typeof adaptOrder> | null>(null),
   busy = ref(false),
   error = ref(""),
   checked = ref(false),
@@ -31,7 +34,7 @@ onScopeDispose(() => {
   disposed = true;
   controller.abort();
 });
-async function perform(action) {
+async function perform(action: () => Promise<Order>) {
   if (busy.value) return;
   busy.value = true;
   emit("busy", true);
@@ -51,11 +54,11 @@ async function perform(action) {
       });
     }
   } catch (e) {
-    if (!disposed && e.name !== "AbortError") {
-      error.value = e.message;
+    if (!disposed && errorInfo(e).name !== "AbortError") {
+      error.value = errorInfo(e).message;
       // A timeout can happen after the server accepted confirmation. Read before retrying.
       mustRefresh.value = true;
-      if (e.status === 409) {
+      if (errorInfo(e).status === 409) {
         try {
           const current = await service.order(props.orderId, controller.signal);
           if (disposed) return;
@@ -87,7 +90,7 @@ function confirm() {
       service,
       "confirmOrder",
       props.orderId,
-      order.value.revision,
+      order.value!.revision,
       controller.signal,
     ),
   );
@@ -99,7 +102,7 @@ function prepare() {
       service,
       "preparePayment",
       props.orderId,
-      order.value.revision,
+      order.value!.revision,
       controller.signal,
     ),
   );
@@ -116,7 +119,7 @@ function checkout() {
     awaitingBank = true;
     openExternal(url);
   } catch (e) {
-    error.value = e.message;
+    error.value = errorInfo(e).message;
   }
 }
 async function proceed() {
@@ -204,7 +207,7 @@ onMounted(() => {
       </template>
       <p v-else>Оплата для текущего состояния заказа недоступна.</p>
     </template>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <UiInlineError v-if="error" class="error" role="alert">{{ error }}</UiInlineError>
     <p v-if="mustRefresh" class="muted">
       Обновите данные заказа перед повторной попыткой.
     </p>

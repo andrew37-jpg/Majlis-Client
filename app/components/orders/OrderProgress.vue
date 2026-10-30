@@ -1,8 +1,10 @@
-<script setup>
+<script setup lang="ts">
+import type { Order } from "~/types/domain";
+import type { PropType } from "vue";
 import { computed } from "vue";
-import { orderProgress } from "~/services/order-presentation.js";
-const props = defineProps({ order: Object, routeLabel: String });
-defineEmits(["history"]);
+import { orderProgress } from "~/services/order-presentation.ts";
+const props = defineProps({ order: {type: Object as PropType<Order>, required: true}, routeLabel: String });
+defineEmits<{ "history": [] }>();
 const progress = computed(() => orderProgress(props.order));
 </script>
 <template>

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {
   receivedOrders,
   receivedDate,
-} from "../app/services/received-orders.js";
-import { profileNativeTop } from "../app/integrations/telegram/safe-area.js";
+} from "../app/services/received-orders.ts";
+import { profileNativeTop } from "../app/integrations/telegram/safe-area.ts";
 test("received excludes terminal orders without an actual delivery date", async () => {
   const rows = [
     { id: "cancelled", delivery: null },
@@ -79,7 +79,7 @@ test("profile reserves native controls at startup and respects device insets", (
   );
 });
 
-import { orderLocation, orderBackLocation } from "../app/services/order-navigation.js";
+import { orderLocation, orderBackLocation } from "../app/services/order-navigation.ts";
 test("received order returns to profile; unknown origins cannot redirect", () => {
   assert.equal(orderBackLocation(orderLocation("order", "details", "profile").query), "/profile");
   assert.equal(orderBackLocation({from:"https://example.com"}), "/orders");

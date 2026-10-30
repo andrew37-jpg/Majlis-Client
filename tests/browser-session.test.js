@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserSession,browserLoginUrl,consumeAuthError} from '../app/services/api/browser-session.js';
+import {createBrowserSession,browserLoginUrl,consumeAuthError} from '../app/services/api/browser-session.ts';
 const session = (id='one',token='token') => ({accessToken:token,expiresAt:new Date(Date.now()+3600000).toISOString(),user:{id}});
 const json = (value,status=200) => new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}});
 const make = fetcher => createBrowserSession({origin:'https://api.test',fetcher,schedule:()=>1,cancel:()=>{}});
@@ -47,4 +47,68 @@ test('provider unavailable is displayed and removed from the return URL',()=>{
  const message=consumeAuthError(loc,{state,replaceState:(saved,_,url)=>{assert.equal(saved,state);next=url;}});
  assert.match(message,/Вход через Telegram временно недоступен/);
  assert.equal(next,'/orders?tab=active#last');
+});
+
+test('renewable 401 does not cancel a parallel GET or an in-flight write', async () => {
+ for (const method of ['GET', 'POST']) {
+  let releaseUnauthorized, releaseSibling, siblingSignal;
+  let refreshes = 0, attempts = 0, siblingCalls = 0;
+  const s = make(async (url, options) => {
+   if (url.endsWith('/refresh')) return json(session('one', 'token' + ++refreshes));
+   if (url.endsWith('/expired')) {
+    if (++attempts === 1) return new Promise(resolve => releaseUnauthorized = () => resolve(json({}, 401)));
+    return json({ renewed: true });
+   }
+   siblingCalls++;
+   siblingSignal = options.signal;
+   return new Promise((resolve, reject) => {
+    releaseSibling = () => resolve(json({ saved: true }));
+    options.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+   });
+  });
+  try {
+   await s.refresh();
+   const first = s.request('/expired');
+   const sibling = s.request('/sibling', { method });
+   const results = Promise.all([first, sibling]);
+   releaseUnauthorized();
+   assert.equal((await first).data.renewed, true);
+   assert.equal(siblingSignal.aborted, false);
+   releaseSibling();
+   assert.equal((await results)[1].data.saved, true);
+   assert.equal(refreshes, 2);
+   assert.equal(siblingCalls, 1);
+  } finally { s.clearSession(); }
+ }
+});
+
+test('parallel 401 responses share refresh and both reads retry', async () => {
+ let refreshes = 0;
+ const calls = new Map();
+ const s = make(async (url, options) => {
+  if (url.endsWith('/refresh')) return json(session('one', 'token' + ++refreshes));
+  calls.set(url, (calls.get(url) || 0) + 1);
+  return options.headers.Authorization === 'Bearer token1' ? json({}, 401) : json({ ok: true });
+ });
+ try {
+  await s.refresh();
+  const results = await Promise.all([s.request('/a'), s.request('/b')]);
+  assert.ok(results.every(result => result.data.ok));
+  assert.equal(refreshes, 2);
+  assert.deepEqual([...calls.values()], [2, 2]);
+ } finally { s.clearSession(); }
+});
+
+test('explicit browser session clear still aborts all private requests', async () => {
+ const signals = [];
+ const s = make(async (url, options) => {
+  if (url.endsWith('/refresh')) return json(session());
+  signals.push(options.signal);
+  return new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true }));
+ });
+ await s.refresh();
+ const pending = Promise.allSettled([s.request('/a'), s.request('/b')]);
+ s.clearSession();
+ assert.ok(signals.every(signal => signal.aborted));
+ assert.ok((await pending).every(result => result.status === 'rejected' && result.reason.name === 'AbortError'));
 });

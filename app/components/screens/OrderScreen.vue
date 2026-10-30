@@ -1,20 +1,21 @@
-<script setup>
+<script setup lang="ts">
+import { errorInfo } from "~/utils/errors";
 import OrderDetailTimeline from "~/components/orders/OrderDetailTimeline.vue";
 import OrderDetailHero from "~/components/orders/OrderDetailHero.vue";
-import { detailPresentation } from "~/services/order-detail-presentation.js";
+import { detailPresentation } from "~/services/order-detail-presentation.ts";
 import {
   orderLocation,
   orderBackLocation,
-} from "~/services/order-navigation.js";
+} from "~/services/order-navigation.ts";
 import ProductThumb from "~/components/orders/ProductThumb.vue";
 import { ref, computed, watch, onScopeDispose } from "vue";
 import { useRoute, useRouter } from "#imports";
-import { useApp } from "~/stores/app.js";
-import { useResource } from "~/composables/useResource.js";
-import { useService } from "~/composables/useService.js";
+import { useApp } from "~/stores/app.ts";
+import { useResource } from "~/composables/useResource.ts";
+import { useService } from "~/composables/useService.ts";
 const { service } = useService();
-import { adaptOrder, money, eventDate } from "~/services/adapters/order.js";
-import { copyText, openExternal } from "~/integrations/telegram/index.js";
+import { adaptOrder, money, eventDate } from "~/services/adapters/order.ts";
+import { copyText, openExternal } from "~/integrations/telegram/index.ts";
 import ResourceState from "~/components/ui/ResourceState.vue";
 import Icon from "~/components/ui/Icon.vue";
 const route = useRoute(),
@@ -28,7 +29,7 @@ const {
   loading,
   load,
 } = useResource(async (signal) =>
-  adaptOrder(await service.order(route.params.id, signal)),
+  adaptOrder(await service.order(String(route.params.id), signal)),
 );
 watch(
   () => route.params.id,
@@ -56,28 +57,28 @@ onScopeDispose(() => {
 });
 const presentation = computed(() => detailPresentation(order.value));
 const next = computed(() => presentation.value.next);
-function external(url) {
+function external(url: string) {
   try {
     openExternal(url);
   } catch (e) {
-    app.notify(e.message);
+    app.notify(errorInfo(e).message);
   }
 }
 function bottomAction() {
   if (presentation.value.action === "checkout") open("payment");
-  else if (order.value.delivery?.trackingUrl)
-    external(order.value.delivery.trackingUrl);
+  else if (order.value!.delivery?.trackingUrl)
+    external(order.value!.delivery.trackingUrl);
   else open("tracking");
 }
 async function copyTracking() {
   try {
-    await copyText(order.value.delivery?.trackingNumber);
+    await copyText(order.value!.delivery?.trackingNumber);
     app.notify("Номер скопирован");
   } catch (e) {
-    app.notify(e.message);
+    app.notify(errorInfo(e).message);
   }
 }
-function open(type) {
+function open(type: string) {
   app.open(type, {
     order: order.value,
     onUpdated: (value) => {
@@ -87,15 +88,15 @@ function open(type) {
 }
 async function copy() {
   try {
-    await copyText(order.value.number);
+    await copyText(order.value!.number);
     app.notify("Номер скопирован");
   } catch (e) {
-    app.notify(e.message);
+    app.notify(errorInfo(e).message);
   }
 }
 function manager() {
   app.selection = order.value;
-  router.push({ path: "/chats", query: { order: order.value.id } });
+  router.push({ path: "/chats", query: { order: order.value!.id } });
 }
 </script>
 <template>
@@ -124,16 +125,16 @@ function manager() {
           ><small>от {{ eventDate(order.createdAt) }}</small>
         </div>
         <OrderDetailHero :order="order" />
-        <section v-if="presentation.showProgress" class="card detail-event">
+        <section v-if="presentation.showProgress || presentation.lastEvent" class="card detail-event">
           <div class="split">
             <small>{{
               presentation.progress.current >= 0
                 ? `Сейчас · ${presentation.progress.current + 1} из ${presentation.progress.total}`
                 : "Последнее событие"
             }}</small
-            ><small>{{ eventDate(order.history?.at(-1)?.createdAt) }}</small>
+            ><small>{{ eventDate(presentation.lastEvent?.startedAt) }}</small>
           </div>
-          <p>{{ order.history?.at(-1)?.clientMessage || order.statusName }}</p>
+          <p>{{ presentation.lastEvent?.name || order.statusName }}</p>
           <div v-if="next" class="detail-next">
             <small>Дальше</small>
             <div class="split">
@@ -141,7 +142,7 @@ function manager() {
               ><strong>{{
                 /^\d+(?:[–-]\d+)?\s*дн$/u.test(next.description)
                   ? next.description
-                  : next.expected || "План уточняется"
+                  : next.description || "План уточняется"
               }}</strong>
             </div>
           </div>
@@ -176,7 +177,7 @@ function manager() {
           </button>
         </section>
         <OrderDetailTimeline
-          v-if="history && presentation.showProgress"
+          v-if="history && order.statusHistory?.length"
           id="detail-timeline"
           :order="order"
         />
@@ -198,13 +199,13 @@ function manager() {
               ><ProductThumb
                 :name="order.previewName"
                 :image-url="order.items?.[0]?.imageUrl"
-              /><b v-if="presentation.count > 1" class="detail-count">{{
+              /><b v-if="Number(presentation.count) > 1" class="detail-count">{{
                 presentation.count
               }}</b></span
             ><span class="detail-row-copy"
               ><strong>Состав</strong
               ><small>{{ order.previewName }}</small></span
-            ><b v-if="presentation.count > 1" class="detail-row-amount">{{
+            ><b v-if="Number(presentation.count) > 1" class="detail-row-amount">{{
               money(order.total, order.currency)
             }}</b
             ><Icon name="arrow" :class="{ rotated: items }" />

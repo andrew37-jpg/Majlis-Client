@@ -1,4 +1,13 @@
-<script setup>
+<script setup lang="ts">
+import { supplyDateLabel } from "~/services/order-dates.ts";
+import AvitoItemSummary from "~/components/checkout/AvitoItemSummary.vue";
+import UiActionRow from "~/components/ui/UiActionRow.vue";
+import UiButton from "~/components/ui/UiButton.vue";
+import UiInlineError from "~/components/ui/UiInlineError.vue";
+import type { CheckoutExperience, CheckoutActions, Accessory, LegalRow } from '~/types/checkout';
+import type { Order } from "~/types/domain";
+import type { PropType } from "vue";
+import { errorInfo } from "~/utils/errors";
 import {
   computed,
   ref,
@@ -7,7 +16,7 @@ import {
   onBeforeUnmount,
   nextTick,
 } from "vue";
-import { requiresDeliveryChoice } from "../../services/delivery.js";
+import { requiresDeliveryChoice } from "../../services/delivery.ts";
 import Icon from "../ui/Icon.vue";
 import BottomSheet from "../ui/BottomSheet.vue";
 import ProductImage from "../orders/ProductImage.vue";
@@ -16,29 +25,29 @@ import DeliverySelector from "../orders/DeliverySelector.vue";
 import {
   deliveryTitle,
   deliveryMode,
-} from "../../services/delivery-selection.js";
-import { money, dateRange } from "../../services/adapters/order.js";
+} from "../../services/delivery-selection.ts";
+import { money, dateRange } from "../../services/adapters/order.ts";
 import {
   copyText,
   openExternal,
   safeUrl,
-} from "../../integrations/telegram/index.js";
+} from "../../integrations/telegram/index.ts";
 const props = defineProps({
   manualCheck: Boolean,
   checkingBusy: Boolean,
-  order: { type: Object, required: true },
-  experience: { type: Object, default: () => ({}) },
-  actions: { type: Object, default: () => ({}) },
+  order: { type: Object as PropType<Order>, required: true },
+  experience: { type: Object as PropType<CheckoutExperience>, default: () => ({}) },
+  actions: { type: Object as PropType<CheckoutActions>, default: () => ({}) },
   status: { type: String, default: "checkout" },
   initialView: { type: String, default: "checkout" },
   initialSheet: String,
   initialSearch: { type: String, default: "" },
   initialPoint: String,
   initialPhone: String,
-  initialMessages: { type: Array, default: () => [] },
-  initialToast: Object,
+  initialMessages: { type: Array as PropType<{text:string;answer?:string}[]>, default: () => [] },
+  initialToast: Object as PropType<Accessory | {name:string;price?:never}>,
 });
-const emit = defineEmits(["manager", "done", "pay", "delivery", "check"]);
+const emit = defineEmits<{ "manager": []; "done": []; "pay": []; "delivery": [code: string]; "check": [] }>();
 const page = ref(props.initialView),
   sheet = ref(props.initialSheet || ""),
   query = ref(props.initialSearch),
@@ -47,11 +56,11 @@ const page = ref(props.initialView),
   pending = ref(false),
   error = ref(""),
   phoneError = ref(""),
-  toast = ref(props.initialToast || null),
+  toast = ref<Accessory | {name:string;price?:never} | null>(props.initialToast || null),
   draft = ref(""),
   messages = ref(props.initialMessages),
   accessory = ref(props.experience.accessories?.[0]),
-  legal = ref(null);
+  legal = ref<LegalRow | null>(null);
 const recipient = ref(props.order.delivery?.recipientName || ""),
   phone = ref(props.initialPhone ?? props.order.delivery?.phone ?? "");
 const originalRecipient = ref(recipient.value),
@@ -86,7 +95,7 @@ const current = computed(() =>
 const dates = computed(
   () =>
     props.experience.dateLabel ||
-    dateRange(props.order.expectedFrom, props.order.expectedTo),
+    supplyDateLabel(props.order),
 );
 const titles = computed(
   () =>
@@ -97,18 +106,18 @@ const titles = computed(
       method: `Оплата ${total.value}`,
       payfor: "Оплатить может другой",
       legal: legal.value?.title || "",
-    })[sheet.value] || "",
+    } as Record<string,string>)[sheet.value] || "",
 );
-let toastTimer,
+let toastTimer: ReturnType<typeof setTimeout> | undefined,
   scroll = 0;
-async function go(next) {
+async function go(next: string) {
   error.value = "";
   if (page.value === "checkout") scroll = window.scrollY;
   page.value = next;
   await nextTick();
   window.scrollTo(0, next === "checkout" ? scroll : 0);
 }
-function show(name) {
+function show(name: string) {
   error.value = "";
   if (name === "recipient") {
     recipient.value = props.order.delivery?.recipientName || "";
@@ -123,7 +132,7 @@ function close() {
   sheet.value = "";
   error.value = "";
 }
-async function run(fn) {
+async function run(fn: () => Promise<unknown>) {
   if (pending.value) return;
   pending.value = true;
   error.value = "";
@@ -131,22 +140,23 @@ async function run(fn) {
     await fn();
   } catch (e) {
     error.value =
-      e.message || "Не удалось выполнить действие. Повторите попытку.";
+      errorInfo(e).message || "Не удалось выполнить действие. Повторите попытку.";
   } finally {
     pending.value = false;
   }
 }
-function isAdded(a) {
+function isAdded(a: {id?:string}) {
   return addons.value.some((i) => i.id === a.id);
 }
-async function toggle(a) {
+async function toggle(a: Accessory | undefined) {
+  if (!a) return;
   if (!props.actions.accessory) {
     error.value = "Изменение состава пока недоступно. Обратитесь к менеджеру.";
     return;
   }
   const remove = isAdded(a);
   await run(async () => {
-    await props.actions.accessory(a, !remove);
+    await props.actions.accessory!(a, !remove);
     close();
     toast.value = remove ? null : a;
     clearTimeout(toastTimer);
@@ -211,7 +221,7 @@ async function send(text = draft.value) {
   const content = text.trim();
   if (!content) return;
   await run(async () => {
-    const answer = await props.actions.question(content);
+    const answer = await props.actions.question!(content);
     messages.value.push({ text: content, answer });
     draft.value = "";
   });
@@ -227,14 +237,14 @@ async function share(copy = false) {
     }
   });
 }
-function openLegal(row) {
+function openLegal(row: LegalRow) {
   if (row.url && safeUrl(row.url)) openExternal(row.url);
   else {
     legal.value = row;
     sheet.value = "legal";
   }
 }
-function back(e) {
+function back(e?: Event) {
   if (sheet.value) {
     e?.preventDefault();
     window.dispatchEvent(new Event("majlis:close-sheet"));
@@ -300,33 +310,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="av-card av-items">
           <div v-for="(item, i) in order.items" :key="item.id" class="av-row">
-            <button
-              class="av-item-open"
-              @click="
-                i === 0
-                  ? go('product')
-                  : ((accessory = experience.accessories?.find(
-                      (a) => a.id === item.id,
-                    )),
-                    accessory ? show('accessory') : manager())
-              "
-            >
-              <span class="av-thumb" :class="{ white: !i }"
-                ><ProductImage
-                  v-if="!i"
-                  :image-url="item.imageUrl"
-                  :name="item.name" /><Icon v-else name="case" /></span
-              ><span class="av-grow"
-                ><b>{{ item.name }}</b
-                ><small>{{
-                  i
-                    ? `${item.quantity ?? 1} шт.`
-                    : Object.values(item.attributes || {})
-                        .slice(0, 2)
-                        .join(" · ")
-                }}</small></span
-              >
-            </button>
+            <AvitoItemSummary :item="item" :i="i" @open="i === 0 ? go('product') : ((accessory = experience.accessories?.find(a => a.id === item.id)), accessory ? show('accessory') : manager())" />
             <strong>{{ money(item.lineAmount, order.currency) }}</strong
             ><button
               v-if="i"
@@ -378,7 +362,7 @@ onBeforeUnmount(() => {
           ПРОВЕРЬТЕ ДАННЫЕ <span>ЗАПИСАЛИ ИЗ ПЕРЕПИСКИ</span>
         </div>
         <div class="av-card">
-          <button class="av-row" @click="show('recipient')">
+          <UiActionRow class="av-row" @click="show('recipient')">
             <span class="av-thumb"><Icon name="user" /></span
             ><span class="av-grow"
               ><b>{{
@@ -388,8 +372,8 @@ onBeforeUnmount(() => {
               }}</b
               ><small>{{ order.delivery?.phone }}</small></span
             ><Icon name="arrow" />
-          </button>
-          <button
+          </UiActionRow>
+          <UiActionRow
             class="av-row"
             @click="
               point = order.delivery?.pickupCode || '';
@@ -411,10 +395,10 @@ onBeforeUnmount(() => {
                     ]
                       .filter(Boolean)
                       .join(" · ")
-                  : order.delivery?.city || ""
+                  : order.delivery?.city || ''
               }}</small></span
             ><Icon name="arrow" />
-          </button>
+          </UiActionRow>
         </div>
         <button class="av-card av-row av-after" @click="show('after')">
           <span class="av-thumb"><Icon name="shield" /></span
@@ -436,7 +420,7 @@ onBeforeUnmount(() => {
           @save="
             (body) =>
               run(async () => {
-                await actions.delivery(body);
+                await actions.delivery!(body);
                 await go('checkout');
               })
           "
@@ -463,7 +447,7 @@ onBeforeUnmount(() => {
                 @click="point = p.code"
               >
                 <span v-if="point === p.code"
-                  >СДЭК · {{ p.address.split(",")[0] }}</span
+                  >СДЭК · {{ p.address!.split(",")[0] }}</span
                 ></button
               ><small>© OpenStreetMap</small>
             </div>
@@ -475,7 +459,7 @@ onBeforeUnmount(() => {
             /></label>
             <div class="av-caption">ПУНКТЫ РЯДОМ</div>
             <div class="av-card av-points">
-              <button
+              <UiActionRow
                 v-for="p in filtered"
                 :key="p.code"
                 class="av-row"
@@ -490,7 +474,7 @@ onBeforeUnmount(() => {
                   class="av-radio"
                   :class="{ selected: point === p.code }"
                 />
-              </button>
+              </UiActionRow>
               <p v-if="!filtered.length" class="av-empty">
                 Ничего не нашли. Попробуйте улицу или станцию метро.
               </p>
@@ -611,14 +595,14 @@ onBeforeUnmount(() => {
               : "Банк подтверждает платёж…"
           }}
         </p>
-        <button
+        <UiButton
           v-if="manualCheck"
           class="av-primary"
           :disabled="checkingBusy"
           @click="emit('check')"
         >
           Проверить статус оплаты
-        </button></template
+        </UiButton></template
       >
       <template v-else-if="current === 'success'"
         ><p class="av-sub">Заказ {{ order.number }} оплачен</p>
@@ -628,7 +612,7 @@ onBeforeUnmount(() => {
             (experience.shortDate || dates).split(" ").slice(1).join(" ")
           }}</em>
         </h1>
-        <p class="av-estimate">ожидаемый срок доставки</p>
+        <p class="av-estimate">ожидаемое поступление в Москву</p>
         <div class="av-status paid">
           <span>Оплачено</span>
           <p>{{ total }}</p>
@@ -674,12 +658,12 @@ onBeforeUnmount(() => {
           >
         </div></template
       >
-      <p v-if="error && !sheet" class="av-error" role="alert">{{ error }}</p>
+      <UiInlineError v-if="error && !sheet" class="av-error" role="alert">{{ error }}</UiInlineError>
       <footer v-if="current !== 'checking'" class="av-footer">
         <template v-if="['checkout', 'product'].includes(current)"
           ><div class="av-pay-row">
-            <button class="av-primary" :disabled="pending" @click="startPay">
-              Оплатить {{ total }}</button
+            <UiButton class="av-primary" :disabled="pending" @click="startPay">
+              Оплатить {{ total }}</UiButton
             ><button
               class="av-share"
               aria-label="Оплатить может другой"
@@ -691,7 +675,7 @@ onBeforeUnmount(() => {
           <button class="av-terms-link" @click="show('terms')">
             Нажимая «Оплатить», вы соглашаетесь с <span>условиями</span>
           </button></template
-        ><button
+        ><UiButton
           v-else-if="current === 'pickup' && !actions.delivery"
           class="av-primary"
           :disabled="!point || pending"
@@ -699,15 +683,15 @@ onBeforeUnmount(() => {
         >
           {{
             point ? `Выбрать · ${selected?.address || point}` : "Выберите пункт"
-          }}</button
-        ><button
+          }}</UiButton
+        ><UiButton
           v-else-if="current === 'chat'"
           class="av-primary"
           :disabled="pending || !draft.trim()"
           @click="send()"
         >
-          Отправить</button
-        ><button v-else class="av-primary" @click="emit('done')">Готово</button>
+          Отправить</UiButton
+        ><UiButton v-else class="av-primary" @click="emit('done')">Готово</UiButton>
       </footer>
     </div>
     <div v-if="toast" class="av-toast" role="status" :inert="!!sheet">
@@ -744,7 +728,7 @@ onBeforeUnmount(() => {
               ><b>{{ money(accessory.price, order.currency) }}</b>
             </div>
           </div>
-          <button
+          <UiButton
             class="av-primary"
             :disabled="pending || !actions.accessory"
             @click="toggle(accessory)"
@@ -754,7 +738,7 @@ onBeforeUnmount(() => {
                 ? "Удалить"
                 : `Добавить · ${money(accessory.price, order.currency)}`
             }}
-          </button></template
+          </UiButton></template
         >
         <form v-else-if="sheet === 'recipient'" @submit.prevent="saveRecipient">
           <p>СДЭК выдаёт заказ по паспорту, поэтому ФИО как в документе.</p>
@@ -773,12 +757,12 @@ onBeforeUnmount(() => {
               :readonly="!actions.recipient"
               @input="phoneError = ''"
           /></label>
-          <p v-if="phoneError" class="av-error" role="alert">
+          <UiInlineError v-if="phoneError" class="av-error" role="alert">
             {{ phoneError }}
-          </p>
-          <button class="av-primary" :disabled="pending || !actions.recipient">
+          </UiInlineError>
+          <UiButton class="av-primary" :disabled="pending || !actions.recipient">
             Сохранить
-          </button>
+          </UiButton>
           <p v-if="!actions.recipient">Изменение данных — через менеджера.</p>
         </form>
         <template v-else-if="sheet === 'after'"
@@ -801,14 +785,14 @@ onBeforeUnmount(() => {
               <span>{{ step.date }}</span>
             </div>
           </div>
-          <button class="av-secondary" @click="close">Понятно</button></template
+          <UiButton class="av-secondary" @click="close">Понятно</UiButton></template
         >
         <template v-else-if="sheet === 'terms'"
           ><p>
             Главное коротко. Полные тексты откроются отдельными страницами.
           </p>
           <div class="av-sheet-card">
-            <button
+            <UiActionRow
               v-for="row in experience.terms || [
                 { title: 'Договор оферты', icon: 'document' },
                 { title: 'Возврат и отмена', icon: 'shield' },
@@ -823,20 +807,20 @@ onBeforeUnmount(() => {
                 ><b>{{ row.title }}</b
                 ><small>{{ row.note }}</small></span
               ><Icon name="arrow" />
-            </button>
+            </UiActionRow>
           </div>
-          <button class="av-secondary" @click="close">Понятно</button></template
+          <UiButton class="av-secondary" @click="close">Понятно</UiButton></template
         >
         <template v-else-if="sheet === 'legal'"
           ><p>
             {{
-              legal.text ||
+              legal?.text ||
               "Текст документа не предоставлен. Запросите его у менеджера перед оплатой."
             }}
           </p>
-          <button class="av-secondary" @click="sheet = 'terms'">
+          <UiButton class="av-secondary" @click="sheet = 'terms'">
             Назад к условиям
-          </button></template
+          </UiButton></template
         >
         <template v-else-if="sheet === 'method'"
           ><p>
@@ -869,9 +853,9 @@ onBeforeUnmount(() => {
               >
             </button>
           </div>
-          <button class="av-primary" :disabled="pending" @click="pay">
+          <UiButton class="av-primary" :disabled="pending" @click="pay">
             Перейти к оплате
-          </button>
+          </UiButton>
           <p class="av-center">
             Откроется страница банка. Деньги спишутся после подтверждения.
           </p></template
@@ -897,24 +881,24 @@ onBeforeUnmount(() => {
             Ссылка действует 24 часа. Когда оплатят, пришлём сообщение вам
             обоим.
           </p>
-          <button
+          <UiButton
             class="av-primary"
             :disabled="pending || !actions.share"
             @click="share(false)"
           >
-            Выбрать чат</button
-          ><button
+            Выбрать чат</UiButton
+          ><UiButton
             class="av-secondary"
             :disabled="pending || !actions.share"
             @click="share(true)"
           >
             Скопировать ссылку
-          </button>
+          </UiButton>
           <p v-if="!actions.share">
             Создание ссылки пока недоступно.
           </p></template
         >
-        <p v-if="error" class="av-error" role="alert">{{ error }}</p>
+        <UiInlineError v-if="error" class="av-error" role="alert">{{ error }}</UiInlineError>
       </div></BottomSheet
     >
   </div>

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createApi } from "../app/services/api/client.js";
-import { createChatSender, mergeMessages } from "../app/services/chat.js";
-import { paymentState } from "../app/services/payments.js";
+import { createApi } from "../app/services/api/client.ts";
+import { createChatSender, mergeMessages } from "../app/services/chat.ts";
+import { paymentState } from "../app/services/payments.ts";
 const id = "a1000000-0000-4000-8000-000000000001";
 const message = {
   id,

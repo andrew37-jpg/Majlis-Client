@@ -1,9 +1,11 @@
-<script setup>
+<script setup lang="ts">
+import type { Order } from "~/types/domain";
+import type { PropType } from "vue";
 import { watch } from "vue";
-import { useResource } from "~/composables/useResource.js";
-import { useService } from "~/composables/useService.js";
-import { canChangeDelivery } from "~/services/delivery.js";
-const props = defineProps({ order: Object });
+import { useResource } from "~/composables/useResource.ts";
+import { useService } from "~/composables/useService.ts";
+import { canChangeDelivery } from "~/services/delivery.ts";
+const props = defineProps({ order: {type: Object as PropType<Order>, required: true} });
 const { service } = useService();
 const { data, error, status, loading, load } = useResource(async (signal) => {
   const code = props.order?.delivery?.pickupCode;

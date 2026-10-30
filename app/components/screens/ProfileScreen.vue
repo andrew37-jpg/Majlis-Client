@@ -1,38 +1,45 @@
-<script setup>
-import { activeOrders } from "~/services/active-orders.js";
+<script setup lang="ts">
+import { supplyOnDay } from "~/services/order-dates.ts";
+import ProfileSettings from "~/components/profile/ProfileSettings.vue";
+import DeliveryCalendar from "~/components/profile/DeliveryCalendar.vue";
+import UiActionRow from "~/components/ui/UiActionRow.vue";
+import type { PropType } from "vue";
+import { errorInfo } from "~/utils/errors";
+import { activeOrders } from "~/services/active-orders.ts";
 import { ref, computed, onMounted, onScopeDispose } from "vue";
-import { useHaptics } from "~/stores/haptics.js";
-import { useApp } from "~/stores/app.js";
-import { useService } from "~/composables/useService.js";
+import { useHaptics } from "~/stores/haptics.ts";
+import { useApp } from "~/stores/app.ts";
+import { useService } from "~/composables/useService.ts";
 const { service } = useService();
 const props = defineProps({
   referenceDate: String,
-  preferences: Object,
-  savePreferences: Function,
+  preferences: Object as PropType<Record<string,boolean>>,
+  savePreferences: Function as PropType<(settings: Record<string,boolean>) => Promise<unknown>>,
   hideLogout: Boolean,
 });
 const haptics = useHaptics();
 function toggleHaptics() {
-  try { haptics.toggle(); } catch (e) { app.notify(e.message); }
+  try { haptics.toggle(); } catch (e) { app.notify(errorInfo(e).message); }
 }
 const settings = ref({ ...props.preferences });
-async function togglePreference(key) {
+async function togglePreference(key: string) {
   if (!props.savePreferences) return;
   const next = { ...settings.value, [key]: !settings.value[key] };
   try {
     await props.savePreferences(next);
     settings.value = next;
   } catch (e) {
-    app.notify(e.message);
+    app.notify(errorInfo(e).message);
   }
 }
 
-import { useResource } from "~/composables/useResource.js";
+import { useReceivedOrders } from "~/composables/useReceivedOrders";
+import { useResource } from "~/composables/useResource.ts";
 import ProductThumb from "~/components/orders/ProductThumb.vue";
-import { receivedOrders, receivedDate } from "~/services/received-orders.js";
+import { receivedDate } from "~/services/received-orders.ts";
 import { useRouter } from "#imports";
-import { calendarDate, money } from "~/services/adapters/order.js";
-import { orderLocation } from "~/services/order-navigation.js";
+import { money } from "~/services/adapters/order.ts";
+import { orderLocation } from "~/services/order-navigation.ts";
 import Icon from "~/components/ui/Icon.vue";
 import ResourceState from "~/components/ui/ResourceState.vue";
 const app = useApp(),
@@ -46,10 +53,7 @@ onScopeDispose(() => {
   if (app.authorized && app.sessionVersion === profileSession)
     app.views.profile = { month: month.value };
 });
-const receivedPages = ref(1);
-const completed = useResource((signal) =>
-  receivedOrders(service, signal, receivedPages.value),
-);
+const completed = useReceivedOrders(service);
 const {
   data: profileData,
   error: profileError,
@@ -80,7 +84,7 @@ const orderCountLabel = computed(() => {
   const value = summary.value?.total,
     n = Number(value);
   if (value == null || !Number.isSafeInteger(n) || n < 0) return "";
-  const forms = {
+  const forms: Partial<Record<Intl.LDMLPluralRule,string>> = {
     one: "заказ",
     few: "заказа",
     many: "заказов",
@@ -111,22 +115,16 @@ const days = computed(() => {
         today:
           v.toDateString() ===
           new Date(props.referenceDate || Date.now()).toDateString(),
-        delivery: deliveries.value?.items.some(
-          (o) =>
-            calendarDate(o.expectedFrom) &&
-            (!o.expectedTo ||
-              (calendarDate(o.expectedTo) && o.expectedTo >= o.expectedFrom)) &&
-            iso >= o.expectedFrom &&
-            iso <= (o.expectedTo || o.expectedFrom),
-        ),
+        delivery: deliveries.value?.items.some(o => supplyOnDay(o, iso)),
       };
     },
   );
 });
-function shift(n) {
+function shift(n: number) {
   const d = new Date(month.value);
   month.value = new Date(d.getFullYear(), d.getMonth() + n, 1).getTime();
 }
+function openDeliveryDay(iso: string) { app.open('day', { date: iso, orders: deliveries.value?.items.filter(o => supplyOnDay(o, iso)) || [] }); }
 </script>
 <template>
   <section class="profile-screen">
@@ -156,73 +154,14 @@ function shift(n) {
       @retry="loadSummary"
     >
     </ResourceState>
-    <div class="section-label">Календарь доставок</div>
+    <div class="section-label">Календарь поступлений в Москву</div>
     <ResourceState
       :loading="deliveryLoading"
       :error="deliveryError"
       @retry="loadDeliveries"
     >
       <template v-if="deliveries">
-        <div class="card calendar">
-          <div class="calendar-heading">
-            <h3>{{ title }}</h3>
-            <small>доставки</small>
-            <button
-              class="text-button"
-              aria-label="Предыдущий месяц"
-              @click="shift(-1)"
-            >
-              ‹
-            </button>
-            <button
-              class="text-button"
-              aria-label="Следующий месяц"
-              @click="shift(1)"
-            >
-              ›
-            </button>
-          </div>
-          <div class="calendar-grid">
-            <small
-              v-for="d in ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']"
-              :key="d"
-              >{{ d }}</small
-            >
-            <button
-              v-for="d in days"
-              :key="d.iso"
-              :class="{
-                muted: !d.current,
-                delivery: d.delivery,
-                today: d.today,
-              }"
-              :aria-label="d.iso"
-              @click="
-                app.open('day', {
-                  date: d.iso,
-                  orders: deliveries.items.filter(
-                    (o) =>
-                      o.expectedFrom &&
-                      d.iso >= o.expectedFrom &&
-                      d.iso <= (o.expectedTo || o.expectedFrom),
-                  ),
-                })
-              "
-            >
-              {{ d.n }}
-            </button>
-          </div>
-          <small class="calendar-legend"
-            ><i aria-hidden="true" /> сегодня<span
-              v-if="days.some((d) => d.delivery)"
-            >
-              · выделены ожидаемые доставки</span
-            ></small
-          >
-          <p v-if="deliveries.hasMore !== false" class="muted">
-            Показаны даты первых 100 активных заказов.
-          </p>
-        </div>
+        <DeliveryCalendar :title="title" :days="days" :has-more="deliveries.hasMore" @shift="shift" @select="openDeliveryDay" />
         <button
           class="button calendar-export"
           @click="app.open('calendar', { orders: deliveries.items })"
@@ -235,7 +174,7 @@ function shift(n) {
     <ResourceState
       :loading="completed.loading.value"
       :error="completed.error.value"
-      @retry="completed.load()"
+      @retry="completed.retry()"
     >
       <button
         v-for="order in completed.data.value?.items || []"
@@ -252,7 +191,7 @@ function shift(n) {
             order.items?.[0]?.name || order.previewName || order.number
           }}</strong>
           <small
-            >Получен {{ receivedDate(order.delivery.deliveredAt) }} ·
+            >Получен {{ receivedDate(order.delivery?.deliveredAt) }} ·
             {{ money(order.total, order.currency) }}</small
           >
         </span>
@@ -266,65 +205,30 @@ function shift(n) {
       <button
         v-if="completed.data.value?.hasMore"
         class="text-button accent"
-        @click="
-          receivedPages++;
-          completed.load();
-        "
+        @click="completed.load(true)"
       >
         Показать ещё
       </button>
     </ResourceState>
     <div class="section-label">Заказы</div>
-    <button class="card row full profile-bind" @click="app.open('bind')">
+    <UiActionRow class="card row full profile-bind" @click="app.open('bind')">
       <span class="thumb"><Icon name="link" /></span>
       <span class="row-content"
         ><strong>Привязать заказ по коду</strong
         ><small>код из ссылки менеджера</small></span
       >
       <Icon name="arrow" />
-    </button>
+    </UiActionRow>
     <div class="section-label">Уведомления</div>
-    <div class="card profile-settings">
-      <div class="row">
-        <span class="row-content"
-          ><strong>Статусы в чат бота</strong
-          ><small>{{
-            savePreferences
-              ? "оплата, этапы, срок, трек, отмена"
-              : "Настройка пока недоступна"
-          }}</small></span
-        >
-        <button
-          v-if="savePreferences"
-          class="switch"
-          :class="{ on: settings.statuses }"
-          role="switch"
-          aria-label="Статусы в чат бота"
-          :aria-checked="settings.statuses"
-          @click="togglePreference('statuses')"
-        /><button
-          v-else
-          type="button"
-          class="switch unavailable-switch"
-          aria-label="Статусы в чат бота: узнать о доступности"
-          @click="app.notify('Сохранение этой настройки пока не подключено. Значение не изменено.')"
-        />
-      </div>
-      <div class="row">
-        <span class="row-content"><strong>Вибрация</strong><small>{{ haptics.description }}</small></span>
-        <button type="button" class="switch" :class="{ on: haptics.enabled }"
-          role="switch" aria-label="Вибрация" :aria-checked="haptics.enabled"
-          :disabled="!haptics.supported" @click="toggleHaptics" />
-      </div>
-    </div>
+    <ProfileSettings :available="!!savePreferences" :statuses="settings.statuses" :haptics="haptics" @statuses="togglePreference('statuses')" @haptics="toggleHaptics" @unavailable="app.notify('Сохранение этой настройки пока не подключено. Значение не изменено.')" />
     <div class="section-label">О сервисе</div>
-    <button type="button" class="card row full profile-about" @click="app.open('about')">
+    <UiActionRow type="button" class="card row full profile-about" @click="app.open('about')">
       <span class="row-content">
         <strong>Как мы работаем</strong>
         <small>сроки, оплата, отмена</small>
       </span>
       <Icon name="arrow" />
-    </button>
+    </UiActionRow>
     <button
       v-if="!hideLogout"
       class="text-button correction"
@@ -336,64 +240,4 @@ function shift(n) {
   </section>
 </template>
 
-<style scoped>
-.profile-about {
-  width: 100%;
-  text-align: left;
-  min-height: 76px;
-  padding: 16px 20px;
-}
-.profile-about > svg { flex-shrink: 0; color: #858894; }
-
-.profile-settings {
-  padding: 0 15px;
-}
-.profile-settings .row {
-  padding: 13px 0 !important;
-  min-height: 64px;
-}
-.profile-screen .profile-settings .switch {
-  width: 42px;
-  height: 26px;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  box-sizing: border-box;
-  flex: 0 0 42px;
-  align-self: center;
-  margin-left: auto;
-  cursor: pointer;
-}
-.profile-screen .profile-settings .switch::after {
-  width: 20px;
-  height: 20px;
-  top: 3px;
-  left: 3px;
-}
-.profile-screen .profile-settings .switch.on::after {
-  transform: translateX(16px);
-}
-.profile-screen .profile-settings .switch::before {
-  content: "";
-  position: absolute;
-  inset: -9px -1px;
-}
-.profile-settings .switch:focus-visible {
-  outline: 2px solid #aeb8ff;
-  outline-offset: 4px;
-}
-.profile-screen .calendar {
-  padding-top: 12px;
-  padding-bottom: 10px;
-}
-.profile-screen .calendar-grid {
-  margin-bottom: 8px;
-}
-.calendar-heading button {
-  opacity: 1;
-  width: 44px !important;
-  min-height: 44px;
-  flex-shrink: 0;
-  padding: 0;
-}
-</style>
+<style scoped src="../profile/profile.css"></style>

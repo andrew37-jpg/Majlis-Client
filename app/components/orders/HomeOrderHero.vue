@@ -1,18 +1,19 @@
-<script setup>
+<script setup lang="ts">
+import type { Order } from "~/types/domain";
+import type { PropType } from "vue";
 import { computed } from "vue";
-import { dateParts } from "~/services/order-presentation.js";
+import { supplyDateParts } from "~/services/order-presentation.ts";
 import {
-  dateRange,
   money,
   splitMoneyLabel,
-} from "~/services/adapters/order.js";
-import { homePresentation } from "~/services/home-presentation.js";
+} from "~/services/adapters/order.ts";
+import { homePresentation } from "~/services/home-presentation.ts";
 import OrderProgress from "./OrderProgress.vue";
-const props = defineProps({ order: Object });
-defineEmits(["open", "pay", "history"]);
+const props = defineProps({ order: {type: Object as PropType<Order>, required: true} });
+defineEmits<{ "open": []; "pay": []; "history": [] }>();
 const view = computed(() => homePresentation(props.order));
 const date = computed(() =>
-  dateParts(props.order.expectedFrom, props.order.expectedTo),
+  supplyDateParts(props.order),
 );
 const amount = computed(() =>
   splitMoneyLabel(money(props.order.total, props.order.currency)),
@@ -30,7 +31,7 @@ const amount = computed(() =>
         ><template v-else-if="view.kind === 'ready'"> ждёт вас</template
         ><template v-else-if="view.kind === 'cancelled'">
           · {{ order.number }}</template
-        ><template v-else> приедет</template></template
+        ><template v-else-if="view.kind === 'transit'"> приедет</template></template
       >
       <span
         v-if="view.kind === 'payment' || view.kind === 'transit'"
@@ -52,36 +53,26 @@ const amount = computed(() =>
     <h1 v-else-if="view.kind === 'cancelled'" class="home-message">
       Заказ<br />отменён
     </h1>
-    <h1 v-else class="home-dates">
+    <h1 v-else-if="view.kind === 'unknown'" class="home-message">Статус уточняется</h1>
+    <h1 v-else class="home-dates" :class="{ 'supply-date-pending': !date.days }">
       <template v-if="date.days"
         ><span>{{ date.days }}</span
         ><small>{{ date.unit }}</small></template
       ><template v-else>{{ date.label }}</template>
     </h1>
     <p v-if="view.kind === 'transit'" class="home-date-caption">
-      ожидаемый срок<template v-if="view.delayed">
-        · было {{ view.baseline
-        }}<template v-if="order.statusDescription"
-          >, {{ order.statusDescription }}</template
-        ></template
-      >
+      ожидаемое поступление в Москву
     </p>
     <div class="home-status-line">
       <span
         class="home-pill"
         :class="{
           'home-pill-green':
-            view.kind === 'ready' ||
-            (view.kind === 'transit' && view.hasBaseline && !view.delayed),
-          'home-pill-delay': view.delayed,
+            view.kind === 'ready',
           'home-pill-payment': view.kind === 'payment',
         }"
         >{{
-          view.kind === "transit" && view.hasBaseline
-            ? view.delayed
-              ? "Задержка"
-              : "В срок"
-            : view.kind === "checking"
+          view.kind === "checking"
               ? "Проверяем"
               : view.kind === "payment"
                 ? "Ждёт оплаты"
@@ -256,4 +247,8 @@ h1.home-amount small {
 .home-kind-transit .home-status-line {
   margin-top: 14px;
 }
+</style>
+
+<style scoped>
+h1.supply-date-pending { font-size: clamp(26px, 8vw, 36px); line-height: 1.1; white-space: normal; overflow-wrap: anywhere; }
 </style>

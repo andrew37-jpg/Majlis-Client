@@ -512,3 +512,19 @@
   color: #aeb8ef;
   font: 12px/1.4 Onest, sans-serif;
 }
+
+/* Separate timeline notices and keep long messages inside the mobile viewport. */
+.chat-reader .reader-event {
+  max-width: calc(100% - 24px);
+  margin: 8px 12px 0;
+  padding: 9px 13px;
+  gap: 8px;
+  border-radius: 20px;
+  align-items: flex-start;
+  line-height: 1.45;
+  box-sizing: border-box;
+}
+.chat-reader .reader-event > svg { flex: 0 0 13px; margin-top: 2px; }
+.reader-event-text { min-width: 0; overflow-wrap: anywhere; }
+.chat-reader .reader-day { margin-bottom: 2px; }
+.chat-reader .reader-feed { padding-bottom: 12px; }

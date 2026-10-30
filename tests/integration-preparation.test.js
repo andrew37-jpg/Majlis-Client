@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { inspectContract } from "../app/services/api/feature-requirements.js";
-import { createHttp } from "../app/services/api/http.js";
+import { inspectContract } from "../app/services/api/feature-requirements.ts";
+import { createHttp } from "../app/services/api/http.ts";
 const contract = JSON.parse(
   readFileSync(new URL("../openapi.json", import.meta.url)),
 );

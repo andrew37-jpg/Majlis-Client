@@ -1,26 +1,26 @@
-<script setup>
+<script setup lang="ts">
 import { ref, nextTick, onMounted, onBeforeUnmount, watch, computed } from "vue";
 import { useRoute, useRouter } from "#imports";
-import { useApp } from "~/stores/app.js";
-import { setupTelegram, telegram } from "~/integrations/telegram/index.js";
+import { useApp } from "~/stores/app.ts";
+import { setupTelegram, telegram } from "~/integrations/telegram/index.ts";
 import AppHeader from "~/components/layout/AppHeader.vue";
-import { rememberPosition } from "~/services/navigation-context.js";
+import { rememberPosition } from "~/services/navigation-context.ts";
 import BottomNav from "~/components/layout/BottomNav.vue";
 import SheetHost from "~/components/sheets/SheetHost.vue";
-import { interfaceTheme } from "~/services/interface-theme.js";
-import { usesOrderDetails } from "~/services/order-navigation.js";
+import { interfaceTheme } from "~/services/interface-theme.ts";
+import { usesOrderDetails } from "~/services/order-navigation.ts";
 const app = useApp(),
   route = useRoute(),
   router = useRouter();
-const motionSurface = ref(null);
-let routeAnimation, motionGeneration = 0;
+const motionSurface = ref<HTMLElement | null>(null);
+let routeAnimation: Animation | undefined, motionGeneration = 0;
 const motionKey = () => [route.path, route.query.product || "", route.query.view || "", route.query.order || "", route.query.general || ""].join("|");
 watch(motionKey, async (next, previous) => {
   const generation = ++motionGeneration;
   routeAnimation?.cancel();
   await nextTick();
   if (generation !== motionGeneration || !motionSurface.value || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const nested = key => key.split("|").slice(1).some(Boolean) || /^\/(orders|result)\//.test(key);
+  const nested = (key: string) => key.split("|").slice(1).some(Boolean) || /^\/(orders|result)\//.test(key);
   const entering = nested(next), leaving = previous && nested(previous) && !entering;
   const from = entering ? "translateX(22px)" : leaving ? "translateX(-16px)" : "translateY(8px)";
   routeAnimation = motionSurface.value.animate([
@@ -53,7 +53,7 @@ const stopTheme = watch(
   },
   { immediate: true, flush: "sync" },
 );
-let cleanup, removeGuard;
+let cleanup: (() => void) | undefined, removeGuard: (() => void) | undefined;
 function back() {
   const event = new Event("majlis:checkout-back", { cancelable: true });
   if (!window.dispatchEvent(event)) return;
@@ -85,7 +85,7 @@ watch(
   () => [route.path, app.sheet],
   () => {
     if (route.path !== "/" || app.sheet)
-      telegram()?.isVersionAtLeast?.("6.1") && telegram()?.BackButton?.show();
+      telegram()?.isVersionAtLeast?.("6.1") && telegram()?.BackButton?.show?.();
     else
       telegram()?.isVersionAtLeast?.("6.1") && telegram()?.BackButton?.hide();
   },

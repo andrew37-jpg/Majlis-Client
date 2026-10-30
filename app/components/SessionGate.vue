@@ -1,9 +1,11 @@
-<script setup>
-import { useApp } from '~/stores/app.js';
+<script setup lang="ts">
+import LoadingSplash from "./LoadingSplash.vue";
+import { useApp } from '~/stores/app.ts';
 const app = useApp();
 </script>
 <template>
   <template v-if="app.authorized"><slot :key="app.sessionVersion" /></template>
+  <LoadingSplash v-else-if="app.authLoading" />
   <section v-else class="auth-screen">
     <h1>MAJLIS</h1>
     <h2 v-if="app.configError || app.authStatus === 503">Вход временно недоступен</h2>

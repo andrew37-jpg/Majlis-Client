@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { useRouter } from "#imports";
 import OrderOutcome from "~/components/orders/OrderOutcome.vue";
 const router = useRouter();

@@ -1,6 +1,6 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { inspectContract } from "../app/services/api/feature-requirements.js";
+import { inspectContract } from "../app/services/api/feature-requirements.ts";
 const raw = await readFile(new URL("../openapi.json", import.meta.url), "utf8");
 const doc = JSON.parse(raw),
   report = {

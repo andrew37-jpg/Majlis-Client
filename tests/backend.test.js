@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readInitData } from "../app/integrations/messenger.js";
-import { createHttp } from "../app/services/api/http.js";
-import { createApi } from "../app/services/api/client.js";
+import { readInitData } from "../app/integrations/messenger.ts";
+import { createHttp } from "../app/services/api/http.ts";
+import { createApi } from "../app/services/api/client.ts";
 for (const provider of ["telegram", "max"]) {
   test(`${provider}: raw SDK data -> login -> bearer profile`, async () => {
     const raw = "user=%7B%22id%22%3A123%7D&hash=a%2Bb%3D";

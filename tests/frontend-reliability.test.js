@@ -1,11 +1,12 @@
+import ts from "typescript";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { activeOrders } from '../app/services/active-orders.js';
-import { createChatSender } from '../app/services/chat.js';
+import { activeOrders } from '../app/services/active-orders.ts';
+import { createChatSender } from '../app/services/chat.ts';
 import { createPinia, setActivePinia } from 'pinia';
-import { useHaptics } from '../app/stores/haptics.js';
-const source = readFileSync(new URL('../app/components/orders/OrderChat.vue', import.meta.url), 'utf8');
+import { useHaptics } from '../app/stores/haptics.ts';
+const source = ts.transpileModule(readFileSync(new URL('../app/composables/useOrderChat.ts', import.meta.url), 'utf8'), {compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText;
 test('calendar loads every page and deduplicates boundary rows', async () => {
  const offsets=[];
  const result=await activeOrders({orders:async ({offset})=>{offsets.push(offset);return offset===0?{items:[{id:'a'},{id:'b'}],hasMore:true}:{items:[{id:'b'},{id:'c'}],hasMore:false}}});

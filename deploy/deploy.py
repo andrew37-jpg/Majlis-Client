@@ -173,7 +173,8 @@ def deploy(image, pipeline, root, key):
         raise RuntimeError("Нужен образ client по sha256 digest.")
     if not pipeline.isdecimal() or int(pipeline) < 1:
         raise RuntimeError("Некорректный pipeline ID.")
-    marker = root / ".last-client-pipeline"
+    # Actions run numbers are independent of the previous CI counter.
+    marker = root / ".last-client-github-run"
     if marker.exists() and int(pipeline) < int(marker.read_text().strip()):
         print("Пропуск старого pipeline client.")
         return

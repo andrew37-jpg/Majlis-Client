@@ -1,193 +1,59 @@
-<script setup>
-import { useHaptics } from "~/stores/haptics.js";
-const haptics = useHaptics();
-import { ref, computed, nextTick, onMounted, onScopeDispose } from "vue";
-import { useApp } from "~/stores/app.js";
-import { useService } from "~/composables/useService.js";
-import { createChatSender, mergeMessages } from "~/services/chat.js";
+<script setup lang="ts">
+import UiField from "~/components/ui/UiField.vue";
+import UiInlineError from "~/components/ui/UiInlineError.vue";
+import type { PropType } from "vue";
+import type { ChatPresentation } from "~/types/chat";
+import type { OrderStatusEvent } from "~/types/order-contract";
+import { useHaptics } from "~/stores/haptics.ts";
+import { useApp } from "~/stores/app.ts";
+import { useService } from "~/composables/useService.ts";
+import { useOrderChat } from "~/composables/useOrderChat.ts";
 import ChatConversation from "./ChatConversation.vue";
+const haptics = useHaptics();
 const props = defineProps({
-  presentation: { type: Object, default: () => ({}) },
+  presentation: { type: Object as PropType<ChatPresentation>, default: () => ({}) },
+  events: { type: Array as PropType<OrderStatusEvent[]>, default: () => [] },
   emptyPrompt: Boolean,
   conversation: Boolean,
   orderId: { type: String, required: true },
 });
 const app = useApp(),
   { service } = useService();
-const rows = ref([]),
-  text = computed({
-    get: () => app.chatDrafts[props.orderId] || "",
-    set: (value) => {
-      app.chatDrafts[props.orderId] = value;
-    },
-  }),
-  hasMore = ref(false),
-  refreshing = ref(false),
-  error = ref(""),
-  readError = ref(""),
-  loading = ref(true),
-  sending = ref(false),
-  canSend = ref(false),
-  unread = ref("0"),
-  feed = ref(null);
-if (!app.chatStates[props.orderId]) app.chatStates[props.orderId] = {};
-const sendState = app.chatStates[props.orderId];
-const send = createChatSender(
-  service.sendMessage,
-  () => crypto.randomUUID(),
-  sendState,
-);
-const controller = new AbortController();
-let alive = true,
-  fetching = false,
-  observer,
-  cursor = "0",
-  readSequence = "0",
-  seenSequence = "0",
-  marking = false;
-const visible = () =>
-  document.visibilityState === "visible" && !app.sheet && app.authorized;
-function messageDay(value) {
+const {
+  rows,
+  text,
+  hasMore,
+  refreshing,
+  error,
+  readError,
+  loading,
+  sending,
+  canSend,
+  unread,
+  feed,
+  refresh,
+  submit,
+  markRead,
+} = useOrderChat(props, { app, service, haptics });
+function messageDay(value: string) {
   const date = new Date(value);
   return Number.isFinite(date.getTime())
     ? date.toLocaleDateString("ru-RU", { day: "numeric", month: "long" })
     : "Дата не указана";
 }
-function messageTime(value) {
+function messageTime(value: string) {
   const date = new Date(value);
   return Number.isFinite(date.getTime())
     ? date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })
     : "—";
 }
-async function markRead() {
-  if (marking || !visible() || BigInt(seenSequence) <= BigInt(readSequence))
-    return;
-  marking = true;
-  try {
-    while (alive && visible() && BigInt(seenSequence) > BigInt(readSequence)) {
-    const target = seenSequence;
-    const result = await service.markChatRead(
-      props.orderId,
-      target,
-      controller.signal,
-    );
-    if (alive) {
-      if (BigInt(result.lastReadSequence) <= BigInt(readSequence))
-        throw new Error("Read cursor did not advance");
-      readSequence = String(result.lastReadSequence);
-      unread.value = String(result.unreadCount);
-      readError.value = "";
-    }
-    }
-  } catch (e) {
-    if (alive && e.name !== "AbortError")
-      readError.value = "Не удалось отметить сообщения прочитанными.";
-  } finally {
-    marking = false;
-  }
-}
-async function observeRows() {
-  await nextTick();
-  if (!alive || !feed.value) return;
-  observer?.disconnect();
-  observer = new IntersectionObserver(
-    (entries) => {
-      if (!visible()) return;
-      for (const entry of entries)
-        if (entry.isIntersecting && entry.intersectionRatio >= 1) {
-          const value = entry.target.dataset.sequence;
-          if (BigInt(value) > BigInt(seenSequence)) seenSequence = value;
-        }
-      markRead();
-    },
-    { threshold: 1 },
-  );
-  (feed.value?.$el || feed.value)
-    .querySelectorAll("[data-sequence]")
-    .forEach((el) => observer.observe(el));
-}
-async function refresh(advance = false) {
-  if (fetching || !alive) return;
-  fetching = true;
-  refreshing.value = true;
-  error.value = "";
-  try {
-    do {
-      const page = await service.chatMessages(
-        props.orderId,
-        cursor,
-        controller.signal,
-      );
-      if (!alive) return;
-      const next = String(page.nextAfter);
-      if (page.hasMore && BigInt(next) <= BigInt(cursor))
-        throw new Error("Сервер не продвинул курсор чата. Повторите загрузку.");
-      rows.value = mergeMessages(rows.value, page.items);
-      cursor = next;
-      canSend.value = page.canSend;
-      unread.value = String(page.unreadCount);
-      if (BigInt(page.lastReadSequence) > BigInt(readSequence))
-        readSequence = String(page.lastReadSequence);
-      hasMore.value = page.hasMore;
-    } while (hasMore.value && advance !== true && alive);
-    await observeRows();
-  } catch (e) {
-    if (alive && e.name !== "AbortError") {
-      error.value = e.message;
-      haptics.play("error");
-    }
-  } finally {
-    fetching = false;
-    refreshing.value = false;
-    if (alive) loading.value = false;
-  }
-}
-function visibilityChanged() {
-  if (visible()) observeRows();
-}
-async function submit() {
-  if (sending.value || !canSend.value) return;
-  if (!text.value.trim()) {
-    if (props.emptyPrompt) app.notify("Выберите вопрос или напишите свой");
-    return;
-  }
-  sending.value = true;
-  error.value = "";
-  const draft = text.value;
-  try {
-    const result = await send(props.orderId, draft, controller.signal);
-    // Clear the shared draft after success even if navigation disposed this instance.
-    if (app.chatStates[props.orderId] === sendState && text.value === draft)
-      text.value = "";
-    if (!alive) return;
-    rows.value = mergeMessages(rows.value, [result]);
-    haptics.play("success");
-    await refresh();
-  } catch (e) {
-    if (alive && e.name !== "AbortError") {
-      error.value = e.message;
-      haptics.play("error");
-    }
-  } finally {
-    if (alive) sending.value = false;
-  }
-}
-onMounted(() => {
-  refresh();
-  document.addEventListener("visibilitychange", visibilityChanged);
-});
-onScopeDispose(() => {
-  alive = false;
-  controller.abort();
-  observer?.disconnect();
-  document.removeEventListener("visibilitychange", visibilityChanged);
-});
 </script>
 <template>
   <ChatConversation
     v-if="conversation"
     ref="feed"
     :messages="rows"
+    :events="events"
     v-model="text"
     :loading="loading"
     :sending="sending"
@@ -224,7 +90,7 @@ onScopeDispose(() => {
           v-if="
             conversation &&
             (index === 0 ||
-              new Date(rows[index - 1].createdAt).toLocaleDateString(
+              new Date(rows[index - 1]!.createdAt).toLocaleDateString(
                 'ru-RU',
               ) !== new Date(m.createdAt).toLocaleDateString('ru-RU'))
           "
@@ -257,8 +123,8 @@ onScopeDispose(() => {
     <p v-if="!loading && !error && !rows.length" class="muted">
       Сообщений пока нет.
     </p>
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <p v-if="readError" class="error" role="alert">{{ readError }}</p>
+    <UiInlineError v-if="error" class="error" role="alert">{{ error }}</UiInlineError>
+    <UiInlineError v-if="readError" class="error" role="alert">{{ readError }}</UiInlineError>
     <p v-if="hasMore" class="muted">
       Показана часть переписки с начала. Загрузите следующие сообщения, чтобы
       дойти до новых.
@@ -280,7 +146,7 @@ onScopeDispose(() => {
       Обновить чат
     </button>
     <form @submit.prevent="submit">
-      <label class="field"
+      <UiField class="field"
         ><span :class="{ 'sr-only': conversation }">Сообщение менеджеру</span
         ><textarea
           v-model="text"
@@ -288,7 +154,7 @@ onScopeDispose(() => {
           :disabled="loading || sending || !canSend"
           :placeholder="conversation ? 'Сообщение' : 'Напишите сообщение'"
         />
-      </label>
+      </UiField>
       <button
         class="button primary"
         :aria-label="

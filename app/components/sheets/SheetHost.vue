@@ -1,6 +1,12 @@
-<script setup>
+<script setup lang="ts">
+import { supplyDateLabel, buyerDeliveryDateLabel } from "~/services/order-dates.ts";
+import UiInlineError from "~/components/ui/UiInlineError.vue";
+import type { DeliverySelection } from "~/types/domain";
+import type { Order } from '~/types/domain';
+import type { ClientTracking, AccountLinkView } from '~/types/api';
+import { errorInfo } from "~/utils/errors";
 import DeliverySelector from "../orders/DeliverySelector.vue";
-import { canChangeDelivery } from "~/services/delivery.js";
+import { canChangeDelivery } from "~/services/delivery.ts";
 import PickupPoint from "../orders/PickupPoint.vue";
 import PaymentPanel from "../orders/PaymentPanel.vue";
 import ProductThumb from "../orders/ProductThumb.vue";
@@ -9,13 +15,13 @@ import { useRouter } from "#imports";
 import BottomSheet from "../ui/BottomSheet.vue";
 import Icon from "../ui/Icon.vue";
 import OrderRows from "../orders/OrderRows.vue";
-import { useApp } from "../../stores/app.js";
-import { useService } from "~/composables/useService.js";
+import { useApp } from "../../stores/app.ts";
+import { useService } from "~/composables/useService.ts";
 const { service } = useService();
-import { money, dateRange, dateLabel } from "../../services/adapters/order.js";
-import { createRequestSender } from "../../services/requests.js";
-import { copyText, openExternal } from "../../integrations/telegram/index.js";
-import { calendarOrders, downloadCalendar } from "../../utils/calendar.js";
+import { money, dateRange, dateLabel } from "../../services/adapters/order.ts";
+import { createRequestSender } from "../../services/requests.ts";
+import { copyText, openExternal } from "../../integrations/telegram/index.ts";
+import { calendarOrders, downloadCalendar } from "../../utils/calendar.ts";
 const app = useApp(),
   router = useRouter(),
   busy = ref(false),
@@ -25,17 +31,17 @@ const app = useApp(),
   category = ref("Получатель или телефон"),
   code = ref(""),
   name = ref(""),
-  orders = ref([]),
-  hasMoreOrders = ref(false),
-  tracking = ref(null),
-  link = ref(null),
+  orders = ref<Order[]>([]),
+  hasMoreOrders = ref<boolean | null>(false),
+  tracking = ref<ClientTracking | null>(null),
+  link = ref<AccountLinkView | null>(null),
   linkToken = ref(""),
-  selected = ref([]),
+  selected = ref<string[]>([]),
   finished = ref(false);
 const send = createRequestSender(service.createRequest);
 const s = computed(() => app.sheet),
   order = computed(() => s.value?.order);
-const titles = {
+const titles: Record<string,string> = {
   payment: "Оплата",
   items: "Состав заказа",
   delivery: "Доставка",
@@ -47,13 +53,14 @@ const titles = {
   accounts: "Другой мессенджер",
   calendar: "В календарь телефона",
   about: "Как мы работаем",
+  orderStages: "Этап заказа",
   catalog: "Каталог",
-  day: "Ожидаемые доставки",
+  day: "Поступления в Москву",
 };
 const title = computed(() =>
   s.value?.type === "payment"
     ? `Оплата ${money(order.value?.total, order.value?.currency)}`
-    : titles[s.value?.type] || "Информация",
+    : titles[s.value?.type || ""] || "Информация",
 );
 const dirty = computed(
   () =>
@@ -64,7 +71,7 @@ const dirty = computed(
         name.value !== (app.profile?.user?.displayName || ""))),
 );
 let generation = 0,
-  controller;
+  controller: AbortController | undefined;
 onScopeDispose(() => {
   ++generation;
   controller?.abort();
@@ -92,7 +99,7 @@ watch(s, async (value) => {
       busy.value = true;
       const p = await service.orders(
         { scope: "all", limit: 100, offset: 0 },
-        controller.signal,
+        controller!.signal,
       );
       if (g === generation) {
         orders.value = p.items;
@@ -101,16 +108,16 @@ watch(s, async (value) => {
     }
     if (value.type === "tracking") {
       busy.value = true;
-      const t = await service.tracking(value.order.id, controller.signal);
+      const t = await service.tracking(value.order!.id, controller!.signal);
       if (g === generation) tracking.value = t;
     }
   } catch (e) {
-    if (g === generation && e.name !== "AbortError") error.value = e.message;
+    if (g === generation && errorInfo(e).name !== "AbortError") error.value = errorInfo(e).message;
   } finally {
     if (g === generation) busy.value = false;
   }
 });
-async function run(fn) {
+async function run(fn: (current: () => void) => Promise<unknown>) {
   if (busy.value) return;
   busy.value = true;
   error.value = "";
@@ -121,7 +128,7 @@ async function run(fn) {
       if (g !== generation) throw new DOMException("Aborted", "AbortError");
     });
   } catch (e) {
-    if (g === generation && e.name !== "AbortError") error.value = e.message;
+    if (g === generation && errorInfo(e).name !== "AbortError") error.value = errorInfo(e).message;
   } finally {
     if (g === generation) busy.value = false;
   }
@@ -129,29 +136,29 @@ async function run(fn) {
 function close() {
   if (!busy.value) app.sheet = null;
 }
-function detail(o) {
+function detail(o: Order) {
   app.sheet = null;
   router.push({ path: "/orders/" + o.id, query: { details: "1" } });
 }
-function copy(value) {
+function copy(value: unknown) {
   run(async (current) => {
     await copyText(value);
     current();
     success.value = "Скопировано";
   });
 }
-function external(url) {
+function external(url: string | null | undefined) {
   try {
-    openExternal(url);
+    openExternal(url || "");
   } catch (e) {
-    error.value = e.message;
+    error.value = errorInfo(e).message;
   }
 }
 async function submitCorrection() {
   await run(async (current) => {
     const text = message.value.trim();
     if (!text) throw new Error("Опишите, что нужно проверить.");
-    await send(order.value.id, "data_correction", `${category.value}: ${text}`);
+    await send(order.value!.id, "data_correction", `${category.value}: ${text}`);
     current();
     message.value = "";
     success.value = "Обращение сохранено. Данные заказа не изменены.";
@@ -169,18 +176,19 @@ function moreOrders() {
     hasMoreOrders.value = p.hasMore;
   });
 }
-function choose(o) {
+function choose(o: Order) {
   app.selection = o;
   app.sheet = null;
 }
-function saveDelivery(body) {
+function saveDelivery(body: DeliverySelection) {
   const context = s.value;
+  if (!context?.order) return;
   run(async (current) => {
     try {
       const updated = await service.selectDelivery(
-        context.order.id,
+        context.order!.id,
         body,
-        controller.signal,
+        controller!.signal,
       );
       current();
       context.order = updated;
@@ -189,7 +197,7 @@ function saveDelivery(body) {
     } catch (e) {
       // A failed response may follow a completed write. Read the revision before retrying.
       try {
-        const fresh = await service.order(context.order.id, controller.signal);
+        const fresh = await service.order(context.order!.id, controller!.signal);
         current();
         context.order = fresh;
         context.onUpdated?.(fresh);
@@ -200,12 +208,15 @@ function saveDelivery(body) {
 }
 function exportCalendar() {
   run(async (current) => {
-    const list = (s.value.orders || []).filter((o) =>
+    const list = (s.value?.orders || []).filter((o) =>
       selected.value.includes(o.id),
     );
-    downloadCalendar(list);
-    success.value =
-      "Файл календаря подготовлен. Откройте его, чтобы добавить события.";
+    const result = await downloadCalendar(list);
+    current();
+    if (result === "cancelled") return;
+    success.value = result === "shared"
+      ? "Файл передан выбранному приложению. Добавление событий подтвердите в календаре."
+      : "Файл календаря подготовлен. Откройте его, чтобы добавить события.";
   });
 }
 function createLink() {
@@ -233,7 +244,7 @@ function acceptLink() {
 }
 function refreshLink() {
   run(async (current) => {
-    const result = await service.link(link.value.id);
+    const result = await service.link(link.value!.id);
     current();
     link.value = result;
   });
@@ -241,8 +252,8 @@ function refreshLink() {
 function confirmLink() {
   run(async (current) => {
     const result = await service.confirmLink(
-      link.value.id,
-      link.value.candidate.identityId,
+      link.value!.id,
+      link.value!.candidate!.identityId!,
     );
     current();
     link.value = result;
@@ -253,7 +264,7 @@ function confirmLink() {
 }
 function cancelLink() {
   run(async (current) => {
-    const result = await service.cancelLink(link.value.id);
+    const result = await service.cancelLink(link.value!.id);
     current();
     link.value = result;
     finished.value = true;
@@ -268,7 +279,7 @@ function cancelLink() {
     :key="s.type"
     :title="title"
     :variant="
-      s.type === 'about' ? 'about' : ['payment', 'items', 'correction'].includes(s.type)
+      s.type === 'orderStages' ? 'stages' : s.type === 'about' ? 'about' : ['payment', 'items', 'correction'].includes(s.type)
         ? 'reference'
         : undefined
     "
@@ -282,23 +293,23 @@ function cancelLink() {
       "
       class="muted sheet-subtitle"
     >
-      {{ s.type === "payment" ? "Заказ " + order.number + "." : order.number
+      {{ s.type === "payment" ? "Заказ " + order!.number + "." : order!.number
       }}<template v-if="s.type === 'items'">
-        · {{ order.itemCount ?? "—" }} позиции,
-        {{ order.quantityCount ?? "—" }} шт. ·
-        {{ money(order.total, order.currency) }}</template
+        · {{ order!.itemCount ?? "—" }} позиции,
+        {{ order!.quantityCount ?? "—" }} шт. ·
+        {{ money(order!.total, order!.currency) }}</template
       >
     </p>
     <PaymentPanel
       v-if="s.type === 'payment'"
-      :order-id="order.id"
+      :order-id="order!.id"
       @busy="busy = $event"
       @updated="s.onUpdated?.($event)"
     />
     <template v-else-if="s.type === 'items'"
       ><div class="card sheet-items">
         <p v-if="!order?.items">Состав не передан сервером.</p>
-        <p v-else-if="!order.items.length">В заказе нет позиций.</p>
+        <p v-else-if="!order!.items.length">В заказе нет позиций.</p>
         <div v-for="i in order?.items" :key="i.id" class="row">
           <ProductThumb
             v-if="i.imageUrl"
@@ -313,7 +324,7 @@ function cancelLink() {
               >{{ i.quantity ?? "—" }} шт.
             </small>
           </div>
-          <b>{{ money(i.lineAmount, order.currency) }}</b>
+          <b>{{ money(i.lineAmount, order!.currency) }}</b>
         </div>
         <div class="row delivery-item">
           <span class="thumb delivery-icon"><Icon name="truck" /></span>
@@ -326,19 +337,20 @@ function cancelLink() {
           <b>{{ money(order?.deliveryAmount, order?.currency) }}</b>
         </div>
       </div>
-      <button class="button primary" @click="detail(order)">
+      <button class="button primary" @click="detail(order!)">
         Открыть заказ
       </button></template
     ><template v-else-if="s.type === 'delivery'">
       <DeliverySelector
         v-if="canChangeDelivery(order)"
-        :order="order"
+        :order="order!"
         :disabled="busy"
         @save="saveDelivery"
       />
-      <div v-if="order.delivery" class="card">
+      <div v-if="order!.delivery" class="card">
+        <div class="row"><small>Доставка покупателю</small><span>{{ buyerDeliveryDateLabel(order) }}</span></div>
         <div
-          v-for="[label, key] in [
+          v-for="[label, key] in ([
             ['Получатель', 'recipientName'],
             ['Телефон', 'phone'],
             ['Город', 'city'],
@@ -346,9 +358,9 @@ function cancelLink() {
             ['Пункт выдачи', 'pickupName'],
             ['Код ПВЗ', 'pickupCode'],
             ['Способ', 'method'],
-          ].filter(
+          ] as const).filter(
             ([, key]) =>
-              !order.delivery.pickupCode ||
+              !order!.delivery!.pickupCode ||
               !['city', 'address', 'pickupName', 'pickupCode'].includes(key),
           )"
           :key="key"
@@ -357,18 +369,18 @@ function cancelLink() {
           <small>{{ label }}</small
           ><span>{{
             key === "method"
-              ? {
+              ? ({
                   cdek_pickup: "Пункт выдачи СДЭК",
                   ivanovo_office: "Офис MAJLIS в Иваново",
-                }[order.delivery[key]] ||
-                order.delivery[key] ||
+                } as Record<string,string>)[order!.delivery![key] || ''] ||
+                order!.delivery![key] ||
                 "Не указан"
-              : order.delivery[key] || "Не указан"
+              : order!.delivery![key] || "Не указан"
           }}</span>
         </div>
       </div>
       <p v-else>Данные доставки пока не указаны.</p>
-      <PickupPoint :order="order" />
+      <PickupPoint :order="order!" />
       <button class="button" @click="app.open('tracking', { order })">
         Отслеживание</button
       ><button
@@ -407,7 +419,7 @@ function cancelLink() {
       @submit.prevent="submitCorrection"
     >
       <p class="muted sheet-subtitle">
-        Заказ {{ order.number }}. Менеджер проверит и исправит.
+        Заказ {{ order!.number }}. Менеджер проверит и исправит.
       </p>
       <label
         v-for="c in [
@@ -523,7 +535,7 @@ function cancelLink() {
         ><input v-model="selected" type="checkbox" :value="o.id" /><span
           >{{ o.previewName || o.number
           }}<small
-            >ожидаем {{ dateRange(o.expectedFrom, o.expectedTo) }}</small
+            >поступление в Москву: {{ supplyDateLabel(o) }}</small
           ></span
         ></label
       >
@@ -532,7 +544,7 @@ function cancelLink() {
       </p>
       <button
         class="button primary"
-        :disabled="!selected.length"
+        :disabled="busy || !selected.length"
         @click="exportCalendar"
       >
         Добавить
@@ -540,10 +552,16 @@ function cancelLink() {
     ><template v-else-if="s.type === 'day'"
       ><p>{{ dateLabel(s.date) }}</p>
       <OrderRows :orders="s.orders" @select="detail" />
-      <p v-if="!s.orders.length">
+      <p v-if="!s.orders!.length">
         На эту дату нет ожидаемых доставок.
       </p></template
-    ><template v-else-if="s.type === 'about'"
+    ><template v-else-if="s.type === 'orderStages'">
+      <div class="stage-options" role="group" aria-label="Фильтр по этапу заказа">
+        <button v-for="stage in [{ code: '', name: 'Все этапы' }, ...(s.statuses || [])]" :key="stage.code" type="button" :aria-pressed="app.status === stage.code" class="stage-option" @click="app.status = stage.code || ''; close()">
+          <span>{{ stage.name }}</span><span aria-hidden="true">{{ app.status === stage.code ? '✓' : '' }}</span>
+        </button>
+      </div>
+    </template><template v-else-if="s.type === 'about'"
       ><div class="card">
         <div
           v-for="[label, text] in [
@@ -580,7 +598,7 @@ function cancelLink() {
       </button></template
     >
     <p v-if="busy" role="status" class="muted">Подождите…</p>
-    <p v-if="error" role="alert" class="error">{{ error }}</p>
+    <UiInlineError v-if="error" role="alert" class="error">{{ error }}</UiInlineError>
     <button
       v-if="error && ['tracking', 'choose'].includes(s.type)"
       class="button"
@@ -734,4 +752,12 @@ form textarea:placeholder-shown {
   overflow-x: hidden;
   text-overflow: ellipsis;
 }
+</style>
+
+<style scoped>
+.stage-options { display: grid; }
+.stage-option { display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; min-height: 52px; padding: 14px 4px; background: transparent; border: 0; border-bottom: 1px solid #ffffff14; text-align: left; font: 400 16px/1.4 Onest, sans-serif; color: white; }
+.stage-option span:first-child { min-width: 0; overflow-wrap: break-word; }
+.stage-option span:last-child { width: 24px; flex-shrink: 0; color: #aebaff; }
+.stage-option[aria-pressed="true"] { color: #c5ceff; }
 </style>

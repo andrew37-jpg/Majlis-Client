@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { ref, watch, onMounted, onBeforeUnmount, nextTick, useId } from "vue";
 import Icon from "./Icon.vue";
 const props = defineProps({
@@ -8,20 +8,20 @@ const props = defineProps({
   swipe: Boolean,
   variant: String,
 });
-const emit = defineEmits(["close"]);
+const emit = defineEmits<{ "close": [] }>();
 const titleId = `sheet-title-${useId()}`;
-const panel = ref(null),
+const panel = ref<HTMLElement | null>(null),
   confirm = ref(false);
-const continueButton = ref(null);
-let previous,
-  draftFocus,
-  bodyStyle,
-  scrollPosition,
-  swipeStart,
+const continueButton = ref<HTMLButtonElement | null>(null);
+let previous: HTMLElement | null,
+  draftFocus: HTMLElement | null,
+  bodyStyle: Record<string,string> | undefined,
+  scrollPosition: {x:number;y:number} | undefined,
+  swipeStart: number | null | undefined,
   disposed = false;
 function focusable() {
   return [
-    ...(panel.value?.querySelectorAll(
+    ...(panel.value?.querySelectorAll<HTMLElement>(
       'button,input,textarea,select,a[href],[tabindex],[contenteditable="true"]',
     ) || []),
   ].filter(
@@ -33,8 +33,8 @@ function focusable() {
       getComputedStyle(n).visibility !== "hidden",
   );
 }
-function keepFocus(e) {
-  if (panel.value && !panel.value.contains(e.target))
+function keepFocus(e: FocusEvent) {
+  if (panel.value && !panel.value.contains(e.target as Node))
     (focusable()[0] || panel.value).focus({ preventScroll: true });
 }
 watch(confirm, async (value) => {
@@ -44,25 +44,25 @@ watch(confirm, async (value) => {
   else if (draftFocus?.isConnected) draftFocus.focus({ preventScroll: true });
   else panel.value?.focus({ preventScroll: true });
 });
-function touchStart(e) {
+function touchStart(e: TouchEvent) {
   if (props.swipe) swipeStart = e.touches[0]?.clientY;
 }
-function touchEnd(e) {
+function touchEnd(e: TouchEvent) {
   const end = e.changedTouches[0]?.clientY;
-  if (swipeStart != null && end - swipeStart > 60) close();
+  if (swipeStart != null && (end ?? NaN) - swipeStart > 60) close();
   swipeStart = null;
 }
 function close() {
   if (props.busy) return;
   if (props.dirty) {
-    if (!confirm.value) draftFocus = document.activeElement;
+    if (!confirm.value) draftFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     confirm.value = true;
   } else emit("close");
 }
 function discard() {
   if (!props.busy) emit("close");
 }
-function key(e) {
+function key(e: KeyboardEvent) {
   if (e.key === "Escape") {
     e.preventDefault();
     if (confirm.value && !props.busy) confirm.value = false;
@@ -80,7 +80,7 @@ function key(e) {
       !panel.value?.contains(document.activeElement)
     ) {
       e.preventDefault();
-      (e.shiftKey ? last : first).focus();
+      (e.shiftKey ? last : first)!.focus();
     } else if (e.shiftKey && document.activeElement === first) {
       e.preventDefault();
       last?.focus();
@@ -91,10 +91,10 @@ function key(e) {
   }
 }
 onMounted(async () => {
-  previous = document.activeElement;
+  previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   scrollPosition = { x: window.scrollX, y: window.scrollY };
   bodyStyle = Object.fromEntries(
-    ["overflow", "position", "top", "left", "width"].map((key) => [
+    (["overflow", "position", "top", "left", "width"] as const).map((key) => [
       key,
       document.body.style[key],
     ]),
@@ -137,6 +137,7 @@ onBeforeUnmount(() => {
           tabindex="-1"
           class="sheet"
           :class="{
+            'stages-sheet': variant === 'stages',
             'about-sheet': variant === 'about',
             'checkout-sheet': variant === 'checkout',
             'avito-sheet': variant === 'avito',
@@ -301,4 +302,9 @@ onBeforeUnmount(() => {
 .sheet.about-sheet :deep(.item strong) { font-family: Onest, sans-serif; font-size: 16px; font-weight: 500; line-height: 1.3; }
 .sheet.about-sheet :deep(.item p) { font-family: Onest, sans-serif; font-size: 14px; font-weight: 400; line-height: 1.45; color: #90919f; margin: 4px 0 0; }
 .sheet.about-sheet :deep(.sheet-content > .button) { width: 100%; min-height: 58px; margin-top: 8px; padding: 16px; border: 0; border-radius: 30px; background: #232638; color: white; font: 600 16px Onest, sans-serif; }
+</style>
+
+<style scoped>
+.sheet.stages-sheet { width: min(100%, 440px); max-height: min(78dvh, calc(var(--viewport-height, 100dvh) - max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) - 24px)); overflow-y: auto; overscroll-behavior: contain; padding: 36px 20px calc(20px + max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px))); border-radius: 28px 28px 20px 20px; }
+.sheet.stages-sheet h2 { margin: 0 0 12px; padding-right: 30px; font-size: 22px; }
 </style>

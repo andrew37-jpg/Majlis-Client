@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bindMainButton } from "../app/services/telegram-main-button.js";
+import { bindMainButton } from "../app/services/telegram-main-button.ts";
 test("MainButton owns exactly one action and removes it, progress and visibility on disposal", () => {
   const calls = [];
   const button = Object.fromEntries(

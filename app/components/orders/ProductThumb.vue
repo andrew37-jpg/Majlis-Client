@@ -1,6 +1,7 @@
-<script setup>
+<script setup lang="ts">
+import type { PropType } from "vue";
 import ProductImage from "./ProductImage.vue";
-defineProps({ name: String, imageUrl: String });
+defineProps({ name: String as PropType<string | null>, imageUrl: String as PropType<string | null> });
 </script>
 <template>
   <span class="thumb product-thumbnail"

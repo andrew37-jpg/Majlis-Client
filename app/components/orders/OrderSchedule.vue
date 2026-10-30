@@ -1,14 +1,16 @@
-<script setup>
+<script setup lang="ts">
+import type { PropType } from "vue";
+import type { OrderStatusEvent } from "~/types/order-contract";
 import { computed } from "vue";
-import { scheduleRows } from "~/services/order-schedule.js";
-import { eventDate } from "~/services/adapters/order.js";
-const props = defineProps({ schedule: Array });
-const rows = computed(() => scheduleRows(props.schedule));
+import { statusHistoryRows } from "~/services/order-schedule.ts";
+import { eventDate } from "~/services/adapters/order.ts";
+const props = defineProps({ statusHistory: Array as PropType<OrderStatusEvent[]>, statusCode: String });
+const rows = computed(() => statusHistoryRows(props.statusHistory, props.statusCode));
 </script>
 <template>
-  <section class="schedule-card" aria-label="Плановые этапы заказа">
-    <h2 class="sr-only">Плановые этапы</h2>
-    <p v-if="!rows.length" class="muted">План этапов не предоставлен.</p>
+  <section class="schedule-card" aria-label="История этапов заказа">
+    <h2 class="sr-only">История этапов</h2>
+    <p v-if="!rows.length" class="muted">История этапов пока не предоставлена.</p>
     <ol v-else>
       <li
         v-for="step in rows"
@@ -26,15 +28,8 @@ const rows = computed(() => scheduleRows(props.schedule));
                 : "Запланирован"
           }}</small>
           <p v-if="step.description">{{ step.description }}</p>
-          <small v-if="step.expected">Ожидается: {{ step.expected }}</small>
-          <small v-if="step.baseline && step.baseline !== step.expected"
-            >Исходный план: {{ step.baseline }}</small
-          >
           <small v-if="step.startedAt"
             >Начат: {{ eventDate(step.startedAt) }}</small
-          >
-          <small v-if="step.completedAt"
-            >Завершён: {{ eventDate(step.completedAt) }}</small
           >
         </div>
       </li>

@@ -1,80 +1,110 @@
-# Автодеплой client
+# GitHub Actions: проверка, сборка и staging
 
-Push в защищённую `dev` запускает сборку production-образа.
-Собранный образ публикуется в GitLab Container Registry и передаётся на VPS по digest.
-CI обновляет сервис `client` в существующем Swarm-стеке `majlis` через SSH и Portainer.
-API, manager, тома, сертификаты и переменные остальных сервисов сохраняются.
+Репозиторий: [korytovaf/majlis.client](https://github.com/korytovaf/majlis.client).
+Workflow: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
-## Перед первым запуском
+На push в любую ветку и pull request выполняются `npm ci`, `npm run typecheck`,
+`npm test` и сборка production Docker-образа для `linux/amd64`.
+Ручной запуск через Actions → MAJLIS client → Run workflow выполняет те же проверки.
+Для появления ручного запуска workflow должен находиться в default branch репозитория.
 
-1. В репозитории manager примените поддержку Nginx Config `v3` в `deploy/deploy.py`.
-   Это позволит последующим деплоям manager работать после обновления Nginx.
-2. Выполните деплой API с `majlis_nginx_https_v3`. Он добавляет client и сохраняет маршруты manager.
-3. В проекте client защитите `dev` и включите instance runners с тегом `saas-linux-small-amd64`.
-4. Проверьте доступ к registry client у Deploy Token, который используется пользователем `deploy`
-   на VPS и в Portainer → Registries. Для общего стека нужен доступ ко всем его приватным образам.
-5. Добавьте переменные ниже. Затем выполните push в `dev` либо запустите pipeline через интерфейс GitLab.
+Только push или ручной запуск на `dev` публикует образ в
+`ghcr.io/korytovaf/majlis.client`. В тег входят commit SHA, run ID и run attempt.
+Публикация использует временный `GITHUB_TOKEN` с `packages: write`.
+Деплою передаётся неизменяемый `image@sha256:...`, а не тег `latest`.
 
-Пока подготовка не завершена, задайте `STAGING_DEPLOY_ENABLED=false` со scope `*`.
-Сборка продолжит работать. Перед первым деплоем удалите этот флаг или задайте `true`.
+Деплой выполняется только при repository variable `STAGING_DEPLOY_ENABLED=true`.
+Пока переменная отсутствует или имеет другое значение, проверки и сборка работают,
+но задание деплоя пропускается. Публикация образа на `dev` не зависит от этого флага.
+В pull request нет публикации образа и доступа к секретам staging.
 
-## GitLab Variables
+## Перед первым деплоем
 
-Scope `staging` или `*`; переменные и ветка `dev` — Protected.
-Для секретов отключите expansion. Токен Portainer — Masked/Hidden.
+1. Загрузите изменения в GitHub отдельным согласованным push. Локальная настройка
+   remote сама по себе не создаёт файлы и workflow на GitHub.
+2. Защитите `dev` и настройте необходимые проверки pull request.
+3. Создайте GitHub Environment `staging`, разрешите деплой только из `dev`;
+   при необходимости назначьте обязательное подтверждение деплоя.
+4. Проверьте существующий Swarm-стек: API должен быть развёрнут с Nginx Config
+   `majlis_nginx_https_v3`. Скрипт деплоя manager также должен поддерживать Config `v3`.
+5. Настройте чтение приватного GHCR-образа на VPS для пользователя `deploy` и
+   в Portainer → Registries. Для внешнего сервера нужен GitHub PAT (classic)
+   с `read:packages` и доступом к пакету. Не используйте временный токен Actions
+   как постоянные учётные данные VPS. Сохраните доступ к образам остальных сервисов стека.
+6. Добавьте переменные и секреты ниже. После проверки настроек установите
+   repository variable `STAGING_DEPLOY_ENABLED=true` и запустите workflow на `dev`.
 
-| Имя | Тип | Значение |
+## Переменные и секреты GitHub
+
+Settings → Secrets and variables → Actions — переменные репозитория.
+Settings → Environments → staging — переменные и секреты окружения.
+Флаг включения должен быть переменной **репозитория**, поскольку он проверяется
+до старта задания с environment `staging`.
+
+| Имя | Где задать | Значение |
 | --- | --- | --- |
-| `SSH_PRIVATE_KEY` | File | Ключ CI, наследуется из группы |
-| `SSH_KNOWN_HOSTS` | File | Проверенный host key VPS, наследуется из группы |
-| `STAGING_HOST` | Variable | `72.56.28.209`, наследуется из группы |
-| `STAGING_USER` | Variable | `deploy`, наследуется из группы |
-| `PORTAINER_API_KEY` | Variable | Тот же токен с доступом к стеку `majlis` |
-| `STAGING_ROOT` | Variable, необязательно | `/opt/majlis` |
-| `STAGING_SSH_PORT` | Variable, необязательно | `22` |
+| `STAGING_DEPLOY_ENABLED` | Repository variable | `true` только после подготовки сервера; иначе не задавать или `false` |
+| `STAGING_HOST` | staging variable | Адрес существующего VPS |
+| `STAGING_USER` | staging variable | Пользователь SSH с правами деплоя, например `deploy` |
+| `STAGING_ROOT` | staging variable, необязательно | По умолчанию `/opt/majlis` |
+| `STAGING_SSH_PORT` | staging variable, необязательно | По умолчанию `22` |
+| `SSH_PRIVATE_KEY` | staging secret | Полное многострочное содержимое отдельного ключа CI для VPS |
+| `SSH_KNOWN_HOSTS` | staging secret | Проверенные строки host key VPS в формате `known_hosts` |
+| `PORTAINER_API_KEY` | staging secret | Существующий токен с доступом к стеку `majlis` |
 
-Не дублируйте унаследованные переменные. `CLIENT_IMAGE` приходит из build по digest.
-В GitLab включите Prevent outdated deployment jobs.
+`SSH_PRIVATE_KEY` и `SSH_KNOWN_HOSTS` содержат текст, не пути к файлам.
+Скрипт создаёт временные файлы с правами `600` и удаляет их при завершении.
+Личный SSH-ключ разработчика для GitHub не требуется передавать в workflow.
+`GITHUB_TOKEN` создаётся GitHub автоматически. `CLIENT_IMAGE` приходит из build.
 
-## Portainer Variables
+## Существующее приложение и Portainer
+
+CI обновляет сервис `client` в существующем Swarm-стеке `majlis` через SSH и Portainer.
+Сохраняются API, manager, тома, сертификаты и переменные остальных сервисов.
 
 | Имя | Значение |
 | --- | --- |
 | `CLIENT_DOMAIN` | Уже настроенный `client.inside-test.ru` |
 | `CLIENT_API_BASE_URL` | По умолчанию `https://client.inside-test.ru`, без `/api` |
-| `CLIENT_IMAGE` | CI обновляет автоматически |
+| `CLIENT_IMAGE` | Workflow обновляет автоматически по digest |
 
-В контейнер передаётся `NUXT_PUBLIC_API_BASE_URL`. Значение применяется при запуске Node-сервера,
-без пересборки образа. Nginx отправляет `/api/` в API, остальные запросы — в `majlis-client:8080`.
-Порт client наружу не публикуется. Бот-токены и пароли во frontend не передаются.
+В контейнер передаётся `NUXT_PUBLIC_API_BASE_URL`; значение применяется при запуске
+Node без пересборки образа. Nginx направляет `/api/` в API, остальные запросы —
+в `majlis-client:8080`. Порт client наружу не публикуется.
+Бот-токены и пароли во frontend не передаются.
 
-Этот образ собран для Telegram: SDK выбирается при сборке, `NUXT_PUBLIC_MESSENGER=telegram`.
-Для MAX нужен отдельный образ с соответствующим SDK. Изменение только runtime-переменной недостаточно.
-Приложение требует подписанный initData мессенджера. После деплоя проверяется readiness.
+Образ сохраняет текущий Dockerfile и выбирает Telegram SDK при сборке
+(`NUXT_PUBLIC_MESSENGER=telegram`). Для MAX требуется отдельная сборка.
+Финальный образ содержит Node и `.output`, работает без root.
+Версии зависимостей приложения и виджета СДЭК при переносе CI не меняются.
 
-## Обновление и откат
+## Очередь, защита от устаревшего запуска и откат
 
-Runner собирает linux/amd64-образ. Docker CLI/DinD используют версию `28.5.2`, TLS и MTU 1360.
-Pipeline выполняет сборку, публикацию и деплой. Тесты приложения и их настройки
-поддерживает фронтенд-команда; этот pipeline тесты не запускает.
-Финальный образ содержит только Node и `.output`, работает без root.
+Workflow на `dev` и задание staging используют `concurrency` без отмены выполняемого
+деплоя. Перед подключением к VPS скрипт сравнивает `GITHUB_SHA` с текущим `origin/dev`;
+устаревший запуск пропускается. На сервере сохраняется общий lock `/opt/majlis/.deploy.lock`.
+Отдельный маркер `.last-client-github-run` хранит `GITHUB_RUN_NUMBER` этого workflow:
+счётчик прежней CI-системы не сравнивается со счётчиком Actions.
+При переносе workflow в другой репозиторий или сбросе его нумерации нужна отдельная
+проверка этого маркера; автоматически удалять его нельзя.
 
-Все три проекта используют `/opt/majlis/.deploy.lock`. У client отдельный маркер `.last-client-pipeline`.
-Скрипт заменяет только свой сервис, сохраняет файл и переменные Portainer, проверяет Swarm и HTTPS.
-При ошибке восстанавливает предыдущий стек и образ. При неудаче первого запуска удаляет только новый client.
-Миграции БД и очистка резервных копий при деплое client не выполняются.
-Запрос записи Portainer не повторяется после обрыва; скрипт проверяет сохранённые настройки.
-Стек со статусом Error не переобновляется автоматически.
+Релизы: `/opt/majlis/releases/client-gh-<run-id>-<attempt>-<commit>`.
+Повторный запуск получает отдельный каталог. Скрипт сохраняет текущие настройки
+Portainer, проверяет Swarm и HTTPS, при ошибке выполняет существующий откат.
+Запрос записи Portainer после обрыва не повторяется: проверяются сохранённые настройки.
+Миграции БД и очистка резервных копий не выполняются.
 
-Релизы: `/opt/majlis/releases/client-<pipeline>-<job>-<commit>`.
-
-## Проверка
+## Проверки перед публикацией
 
 ```sh
+npm run typecheck
+npm test
+npm run build
+bash -n scripts/ci-deploy-staging.sh
 docker build --platform linux/amd64 -t majlis-client:check .
 ```
 
-На VPS:
+На VPS после согласованного деплоя:
 
 ```sh
 docker service ls
@@ -83,8 +113,12 @@ docker service logs --tail 80 majlis_client
 curl --fail https://client.inside-test.ru/health/ready
 ```
 
-После деплоя откройте Mini App через тестового Telegram-бота и проверьте авторизацию и загрузку заказов.
+Затем откройте Mini App через тестового Telegram-бота и проверьте авторизацию и заказы.
+Успешные локальные тесты не подтверждают наличие секретов, доступ GHCR, работу VPS
+или выполнение GitHub Actions; это проверяется отдельно.
 
-### Карта СДЭК
+Для карты СДЭК сохранён `CLIENT_YANDEX_MAPS_KEY` в окружении стека, передаваемый как
+`NUXT_PUBLIC_YANDEX_MAPS_KEY`. См. [интеграцию СДЭК](cdek-integration.md).
 
-Для карты задайте `CLIENT_YANDEX_MAPS_KEY` в окружении стека. Он передаётся как `NUXT_PUBLIC_YANDEX_MAPS_KEY` при запуске Nuxt. Это публичный ключ Яндекс.Карт («JavaScript API и HTTP Геокодер»); ограничьте HTTP Referrer доменами frontend. Секреты СДЭК остаются на API. См. [интеграцию СДЭК](cdek-integration.md).
+Основание настройки: [синтаксис GitHub Actions](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax),
+[аутентификация GHCR](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry).

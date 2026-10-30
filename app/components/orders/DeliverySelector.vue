@@ -1,10 +1,12 @@
-<script setup>
+<script setup lang="ts">
+import type { Order, DeliverySelection } from "~/types/domain";
+import type { PropType } from "vue";
 import { ref, watch } from "vue";
 import CdekWidget from "./CdekWidget.vue";
-import { canChangeDelivery } from "~/services/delivery.js";
-import { deliveryMode, OFFICE_ADDRESS } from "~/services/delivery-selection.js";
-const props = defineProps({ order: Object, disabled: Boolean });
-const emit = defineEmits(["save"]);
+import { canChangeDelivery } from "~/services/delivery.ts";
+import { deliveryMode, OFFICE_ADDRESS } from "~/services/delivery-selection.ts";
+const props = defineProps({ order: {type: Object as PropType<Order>, required: true}, disabled: Boolean });
+const emit = defineEmits<{ "save": [delivery: DeliverySelection] }>();
 const method = ref(""),
   showMap = ref(false),
   draftPickup = ref("");
@@ -26,7 +28,7 @@ watch(method, () => {
   draftPickup.value = "";
   showMap.value = false;
 });
-function save(code) {
+function save(code?: string) {
   if (
     props.disabled ||
     !canChangeDelivery(props.order) ||

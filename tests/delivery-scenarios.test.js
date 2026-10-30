@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { deliveryMode, deliveryTitle, requiresDeliveryChoice, OFFICE_ADDRESS } from '../app/services/delivery-selection.js';
+import { deliveryMode, deliveryTitle, requiresDeliveryChoice, OFFICE_ADDRESS } from '../app/services/delivery-selection.ts';
 test('office pickup needs no CDEK address even with stale required flag', () => {
  const order = { requiresDeliverySelection:true, delivery:{deliveryType:'ivanovo_office'} };
  assert.equal(deliveryMode(order),'office'); assert.equal(requiresDeliveryChoice(order),false);

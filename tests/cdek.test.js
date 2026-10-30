@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createApi } from "../app/services/api/client.js";
-import { createHttp } from "../app/services/api/http.js";
+import { createApi } from "../app/services/api/client.ts";
+import { createHttp } from "../app/services/api/http.ts";
 import {
   canChangeDelivery,
   cdekWidgetOptions,
-} from "../app/services/delivery.js";
+} from "../app/services/delivery.ts";
 const id = "10000000-0000-4000-8000-000000000001";
 test("delivery editing depends on confirmation state, not source or required-selection flag", () => {
   const order = {
@@ -167,7 +167,7 @@ test("CDEK errors propagate without retry or fake saved result; stale pickup res
 
 test("mandatory delivery selection is independent from edit availability", async () => {
   const { requiresDeliveryChoice } = await import(
-    "../app/services/delivery.js"
+    "../app/services/delivery.ts"
   );
   assert.equal(
     requiresDeliveryChoice({ requiresDeliverySelection: false }),

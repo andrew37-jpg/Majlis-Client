@@ -1,6 +1,6 @@
-<script setup>
+<script setup lang="ts">
 defineProps({ name: { type: String, default: "box" } });
-const paths = {
+const paths: Record<string,string> = {
   bag: "M4 7h16l-2 14H6Z M8 7V5a4 4 0 0 1 8 0v2",
   trash: "M4 6h16 M9 6V3h6v3 M6 6l1 15h10l1-15 M10 10v7 M14 10v7",
   up: "M12 20V4 M5 11l7-7 7 7",

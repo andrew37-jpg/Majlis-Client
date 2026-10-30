@@ -1,6 +1,6 @@
-<script setup>
+<script setup lang="ts">
 import { useRouter } from "#imports";
-import { telegram } from "~/integrations/telegram/index.js";
+import { telegram } from "~/integrations/telegram/index.ts";
 const router = useRouter();
 function close() {
   const sdk = telegram();

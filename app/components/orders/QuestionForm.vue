@@ -1,17 +1,19 @@
-<script setup>
+<script setup lang="ts">
+import UiInlineError from "~/components/ui/UiInlineError.vue";
+import { errorInfo } from "~/utils/errors";
 import { computed, ref } from "vue";
-import { useService } from "~/composables/useService.js";
-import { useApp } from "~/stores/app.js";
-import { createRequestSender } from "~/services/requests.js";
+import { useService } from "~/composables/useService.ts";
+import { useApp } from "~/stores/app.ts";
+import { createRequestSender } from "~/services/requests.ts";
 const props = defineProps({
   orderId: { type: String, required: true },
-  orderNumber: String,
+  orderNumber: String as import("vue").PropType<string | null>,
 });
 const { service } = useService(),
   app = useApp();
 if (!app.questionStates[props.orderId])
   app.questionStates[props.orderId] = { text: "", sent: [], request: {} };
-const state = app.questionStates[props.orderId],
+const state = app.questionStates[props.orderId]!,
   error = ref("");
 const text = computed({ get: () => state.text, set: (v) => (state.text = v) });
 const send = createRequestSender(
@@ -32,7 +34,7 @@ async function submit() {
     state.sent.push({ id: result.id, text: result.message || message });
     if (text.value.trim() === message) text.value = "";
   } catch (e) {
-    if (e.name !== "AbortError") error.value = e.message;
+    if (errorInfo(e).name !== "AbortError") error.value = errorInfo(e).message;
   }
 }
 </script>
@@ -58,7 +60,7 @@ async function submit() {
         :disabled="state.request.busy"
         placeholder="Напишите вопрос по заказу"
       />
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <UiInlineError v-if="error" class="error" role="alert">{{ error }}</UiInlineError>
       <div
         v-for="message in state.sent"
         :key="message.id"

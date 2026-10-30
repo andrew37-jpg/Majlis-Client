@@ -4,21 +4,21 @@ import {
   decimal,
   compareDecimal,
   decimalMoney,
-} from "../app/services/decimal.js";
-import { paymentState } from "../app/services/payments.js";
-import { checkoutDecision } from "../app/services/checkout.js";
-import { createApi } from "../app/services/api/client.js";
-import { createHttp } from "../app/services/api/http.js";
-import { calendarOrders, makeCalendar } from "../app/utils/calendar.js";
+} from "../app/services/decimal.ts";
+import { paymentState } from "../app/services/payments.ts";
+import { checkoutDecision } from "../app/services/checkout.ts";
+import { createApi } from "../app/services/api/client.ts";
+import { createHttp } from "../app/services/api/http.ts";
+import { calendarOrders, makeCalendar } from "../app/utils/calendar.ts";
 import {
   dateParts,
   orderProgress,
-} from "../app/services/order-presentation.js";
+} from "../app/services/order-presentation.ts";
 import {
   rememberPosition,
   rememberedPosition,
   clearPositions,
-} from "../app/services/navigation-context.js";
+} from "../app/services/navigation-context.ts";
 const waiting = {
   id: "a1000000-0000-4000-8000-000000000001",
   statusCode: "awaiting_payment",
@@ -154,19 +154,20 @@ test("calendar export rejects invalid/reversed/received dates and folds UTF-8 li
   for (const line of ics.split("\r\n"))
     assert.ok(new TextEncoder().encode(line).length <= 75);
 });
-test("progress is based on actual schedule, never a fixed eight-stage demo", () => {
+test("supply progress uses the approved stages and only observed transitions", () => {
   assert.deepEqual(orderProgress({}).steps, []);
   const p = orderProgress({
-    schedule: [
-      { stage: 1, name: "A", completedAt: "2026-10-23" },
-      { stage: 2, name: "B", startedAt: "2026-10-24" },
-      { stage: 3, name: "C", expectedFrom: "2026-10-25" },
+    statusCode: "received_us",
+    statusHistory: [
+      { statusCode: "purchased_us", changedAt: "2026-10-23T10:00:00Z" },
+      { statusCode: "received_us", changedAt: "2026-10-24T10:00:00Z" },
     ],
   });
-  assert.equal(p.total, 3);
+  assert.equal(p.total, 10);
   assert.equal(p.done, 1);
   assert.equal(p.current, 1);
-  assert.equal(p.next.name, "C");
+  assert.equal(p.next.name, "Проверка и подготовка к отправке");
+  assert.equal(p.next.description, "Рабочий день 4");
   assert.equal(dateParts("2026-11-12", "2026-11-18").unit, "ноя");
 });
 test("scroll contexts are separate per order/query and cleared at identity change", () => {
@@ -209,7 +210,7 @@ test("server review and refund prohibit both confirmation and new payment creati
   }
 });
 
-import { canChangeDelivery } from "../app/services/delivery.js";
+import { canChangeDelivery } from "../app/services/delivery.ts";
 test("stale awaiting_confirmation does not unlock delivery after confirmed payment facts", () => {
   const editable = {
     statusCode: "awaiting_confirmation",
@@ -228,7 +229,7 @@ test("stale awaiting_confirmation does not unlock delivery after confirmed payme
     assert.equal(canChangeDelivery({ ...editable, ...patch }), false);
 });
 
-import { createRequestSender } from "../app/services/requests.js";
+import { createRequestSender } from "../app/services/requests.ts";
 test("question request preserves UUID/payload across remount and uncertain response; chat is not used", async () => {
   const state = {},
     calls = [];

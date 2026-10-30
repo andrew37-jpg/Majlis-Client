@@ -66,13 +66,15 @@
   color: #8e96b4;
 }
 .commerce-search input {
-  width: 100%;
+  flex: 1 1 0%;
+  width: 0;
   min-width: 0;
   background: none;
   border: none;
   color: #fff;
   outline: none;
-  font-size: 14px;
+  /* Keep the focused search readable without iOS input auto-zoom. */
+  font-size: 16px;
 }
 .commerce-search:focus-within {
   outline: 1px solid #adb9ff;

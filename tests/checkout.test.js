@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkoutDecision } from "../app/services/checkout.js";
+import { checkoutDecision } from "../app/services/checkout.ts";
 const order = {
   id: "a1000000-0000-4000-8000-000000000001",
   revision: "9007199254740993",
@@ -134,7 +134,7 @@ test("saved delivery bypasses repeated selection even when the legacy requiremen
 });
 
 test("manager-entered address with legacy required flag reaches server confirmation without opening pickup", async () => {
-  const { paymentState } = await import("../app/services/payments.js");
+  const { paymentState } = await import("../app/services/payments.ts");
   const saved = {
     ...order,
     requiresDeliverySelection: true,

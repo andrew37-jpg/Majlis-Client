@@ -1,7 +1,8 @@
-<script setup>
+<script setup lang="ts">
+import { errorInfo } from "~/utils/errors";
 import { computed, ref } from "vue";
 import { useRuntimeConfig } from "#imports";
-import { safeUrl, openExternal } from "~/integrations/telegram/index.js";
+import { safeUrl, openExternal } from "~/integrations/telegram/index.ts";
 const config = useRuntimeConfig();
 const error = ref("");
 const url = computed(() => {
@@ -10,9 +11,9 @@ const url = computed(() => {
 });
 function contact() {
   try {
-    openExternal(url.value);
+    openExternal(url.value || "");
   } catch (e) {
-    error.value = e.message;
+    error.value = errorInfo(e).message;
   }
 }
 </script>

@@ -6,7 +6,7 @@ import {
   preflightCases,
   corsPreflightOk,
 } from "../scripts/lib/backend-readiness.mjs";
-import { createHttp } from "../app/services/api/http.js";
+import { createHttp } from "../app/services/api/http.ts";
 const base = "https://api.example.test",
   origin = "http://localhost:3001";
 const contract = JSON.parse(
@@ -53,7 +53,7 @@ test("preflights cover mutations/idempotency and use only published paths", () =
   );
   assert.equal(
     cases.length,
-    Object.values(contract.paths).reduce(
+    Object.entries(contract.paths).filter(([path]) => path !== "/api/client/order-statuses").map(([, operations]) => operations).reduce(
       (n, p) =>
         n +
         Object.keys(p).filter((m) =>

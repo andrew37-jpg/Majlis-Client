@@ -1,8 +1,10 @@
-<script setup>
+<script setup lang="ts">
+import type { Order } from "~/types/domain";
+import type { PropType } from "vue";
 import { computed } from "vue";
-import { detailTimeline } from "~/services/order-detail-presentation.js";
-import { eventDate } from "~/services/adapters/order.js";
-const props = defineProps({ order: Object });
+import { detailTimeline } from "~/services/order-detail-presentation.ts";
+import { eventDate } from "~/services/adapters/order.ts";
+const props = defineProps({ order: {type: Object as PropType<Order>, required: true} });
 const rows = computed(() => detailTimeline(props.order));
 </script>
 <template>
@@ -15,8 +17,7 @@ const rows = computed(() => detailTimeline(props.order));
           ><small v-if="step.state === 'active'"
             >сейчас здесь · {{ eventDate(step.startedAt) }}</small
           ><small v-else-if="step.description"
-            >{{ step.state === "planned" ? "план: " : ""
-            }}{{ step.description }}</small
+            >{{ step.description }}</small
           >
         </div>
         <time>{{ step.date }}</time>

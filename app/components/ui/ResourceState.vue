@@ -1,8 +1,8 @@
-<script setup>
+<script setup lang="ts">
 import { computed } from "vue";
 import Icon from "./Icon.vue";
 const props = defineProps({ loading: Boolean, error: String, empty: Boolean });
-defineEmits(["retry"]);
+defineEmits<{ "retry": [] }>();
 const offline = computed(() => props.error?.startsWith("Нет связи") === true);
 </script>
 <template>
