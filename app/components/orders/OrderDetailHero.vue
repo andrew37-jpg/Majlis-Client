@@ -64,18 +64,14 @@ const amount = computed(() =>
             ? "Получен"
             : view.kind === "payment"
               ? "Ждёт оплаты"
-              : order.statusName
+              : view.statusPill
         }}</span
       >
       <span v-if="view.kind === 'payment'"
         >поступление в Москву: {{ supplyDateLabel(order) }}</span
       >
       <span v-else-if="view.kind === 'transit'"
-        >{{ order.statusName
-        }}<template v-if="view.progress.current >= 0">
-          · {{ view.progress.current + 1 }} из
-          {{ view.progress.total }}</template
-        ></span
+        >{{ view.stage }}</span
       >
       <span v-else-if="view.kind === 'received'">{{
         eventDate(order.delivery?.deliveredAt)

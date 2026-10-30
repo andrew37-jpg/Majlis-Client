@@ -147,21 +147,20 @@ function sheet(type: string) {
           @click="detail()"
         >
           <div class="split">
-            <small>Последнее событие</small
-            ><small>{{
-              homeEventTime(presentation.lastEvent?.startedAt)
-            }}</small>
+            <small>{{ presentation.lastEvent ? "Последнее событие" : "Текущий статус" }}</small>
+            <time v-if="presentation.lastEvent && homeEventTime(presentation.lastEvent.startedAt) !== '—'"
+              :datetime="presentation.lastEvent.startedAt">{{ homeEventTime(presentation.lastEvent.startedAt) }}</time>
           </div>
-          <p>{{ presentation.lastEvent?.name || order.statusName }}</p>
+          <p>{{ presentation.eventLabel }}</p>
           <div v-if="nextStep" class="client-next">
-            <small>Дальше</small>
-            <div class="split">
-              <strong>{{ nextStep.name }}</strong
-              ><b>{{
-                /^\d+(?:[–-]\d+)?\s*дн$/u.test(nextStep.description)
-                  ? nextStep.description
-                  : nextStep.description || "План уточняется"
-              }}</b>
+            <div class="home-next-stage">
+              <small>Дальше</small>
+              <strong>{{ nextStep.label }}</strong>
+            </div>
+            <div v-if="nextStep.workingDayValue" class="home-next-days"
+              :aria-label="`${nextStep.description} графика поставки`">
+              <small>{{ nextStep.workingDayLabel }}</small>
+              <b>{{ nextStep.workingDayValue }}</b>
             </div>
           </div>
         </button>
@@ -287,11 +286,41 @@ function sheet(type: string) {
 }
 </style>
 <style scoped>
+.home-screen .event-card > .split time {
+  flex-shrink: 0;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--muted);
+}
 .home-screen .event-card p {
   font-size: 16px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.home-screen .client-next {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+.home-next-stage, .home-next-days {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.home-next-days {
+  text-align: right;
+}
+.home-screen .client-next small {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--muted);
 }
 .home-screen .client-next strong {
   font-size: 16px;
+  line-height: 1.35;
   font-weight: 400;
+  overflow-wrap: anywhere;
 }
 </style>

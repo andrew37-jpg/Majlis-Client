@@ -1,8 +1,8 @@
 import type { Order } from "../types/domain";
 import { orderPaymentAction } from "./order-navigation.ts";
-import { orderStatus } from "./order-status.ts";
+import { orderStatus, orderStatusLabel } from "./order-status.ts";
 import { statusHistoryRows } from "./order-schedule.ts";
-import { orderProgress } from "./order-presentation.ts";
+import { orderProgress, orderStageLabel } from "./order-presentation.ts";
 import { paymentState } from "./payments.ts";
 import { calendarDate, eventDate } from "./adapters/order.ts";
 
@@ -26,18 +26,19 @@ export function homePresentation(order?: Order | null) {
             ? "ready"
             : orderStatus(order?.statusCode).kind === "unknown" ? "unknown" : "transit";
   const step = progress.steps[progress.current];
+  const lastEvent = statusHistoryRows(order?.statusHistory, order?.statusCode).at(-1);
   return {
     kind,
     progress,
-    lastEvent: statusHistoryRows(order?.statusHistory, order?.statusCode).at(-1),
+    lastEvent,
+    eventLabel: orderStatusLabel(lastEvent?.event.statusCode || order?.statusCode),
+    statusPill: order?.statusCode === "confirmed" ? "Подтверждён"
+      : progress.current >= 0 ? "Поставка" : orderStatusLabel(order?.statusCode),
     step,
     refunded: cancelled && paymentState(order).refunded,
-    stage:
-      progress.current >= 0
-        ? `${step!.name} · ${progress.current + 1} из ${progress.total}`
-        : orderStatus(order?.statusCode).name,
-    // route is the documented server route label, not an inferred origin country.
-    route: order?.route || "",
+    stage: order?.statusCode === "confirmed"
+      ? `${progress.total} этапов поставки` : orderStageLabel(order),
+    route: order?.route || "Поставка в Москву",
     next: progress.next,
   };
 }

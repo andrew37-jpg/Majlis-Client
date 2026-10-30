@@ -12,11 +12,14 @@ const progress = computed(() => orderProgress(props.order));
     <div
       class="client-progress"
       role="img"
-      :aria-label="`Этапов завершено: ${progress.done} из ${progress.total}`"
+      :aria-label="progress.current >= 0
+        ? `Текущий этап: ${progress.steps[progress.current]?.name}. ${progress.current + 1} из ${progress.total}.`
+        : `График поставки: ${progress.total} этапов. Текущий статус: ${order.statusName}.`"
     >
       <i
         v-for="(step, index) in progress.steps"
         :key="step.key"
+        aria-hidden="true"
         :class="{
           done: step.state === 'completed',
           current: index === progress.current,
@@ -25,7 +28,7 @@ const progress = computed(() => orderProgress(props.order));
     </div>
     <div class="client-progress-caption">
       <span>{{
-        routeLabel || progress.steps[progress.current]?.name || order.statusName
+        routeLabel || order.route || "Поставка в Москву"
       }}</span
       ><button class="text-button" @click="$emit('history')">
         Все этапы ›
@@ -36,3 +39,21 @@ const progress = computed(() => orderProgress(props.order));
     Все этапы ›
   </button>
 </template>
+
+<style scoped>
+.client-progress .current {
+  background: #fff;
+}
+.client-progress-caption > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.client-progress-caption .text-button {
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-height: 32px;
+  margin-block: -8px;
+  padding-block: 8px;
+  font-size: 12px;
+}
+</style>

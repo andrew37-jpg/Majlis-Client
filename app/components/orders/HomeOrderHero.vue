@@ -78,10 +78,10 @@ const amount = computed(() =>
                 ? "Ждёт оплаты"
                 : view.refunded
                   ? "Возврат оформлен"
-                  : order.statusName
+                  : view.statusPill
         }}</span
       >
-      <span v-if="view.kind === 'transit'">{{ view.stage }}</span>
+      <span v-if="view.kind === 'transit'" class="home-status-stage">{{ view.stage }}</span>
       <span v-else-if="view.kind === 'payment'">{{ order.number }}</span>
     </div>
     <template v-if="view.kind === 'checking'"
@@ -149,7 +149,7 @@ h1.home-amount small {
   color: #9092a3;
   font-size: 12px;
   line-height: 1.4;
-  margin: 10px 0 14px;
+  margin: 2px 0 12px;
 }
 .home-status-line {
   display: flex;
@@ -159,10 +159,17 @@ h1.home-amount small {
   color: #b7bdd9;
   font-size: 14px;
   line-height: 1.3;
-  margin-top: 16px;
+  margin-top: 14px;
+}
+.home-status-stage {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
 }
 .home-pill {
   display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   border-radius: 20px;
   padding: 4px 10px;
   background: #b5bfff26;
@@ -173,10 +180,6 @@ h1.home-amount small {
 .home-pill-green {
   color: #77e9c7;
   background: #158c7438;
-}
-.home-pill-delay {
-  color: #ff9878;
-  background: #ff987826;
 }
 .home-pill-payment {
   color: #ffd173;
@@ -238,17 +241,10 @@ h1.home-amount small {
     animation: none;
   }
 }
-</style>
-<style scoped>
-.home-date-caption {
-  margin-top: 2px;
-  margin-bottom: 12px;
+h1.supply-date-pending {
+  font-size: clamp(26px, 8vw, 36px);
+  line-height: 1.1;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
-.home-kind-transit .home-status-line {
-  margin-top: 14px;
-}
-</style>
-
-<style scoped>
-h1.supply-date-pending { font-size: clamp(26px, 8vw, 36px); line-height: 1.1; white-space: normal; overflow-wrap: anywhere; }
 </style>

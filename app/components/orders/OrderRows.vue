@@ -1,30 +1,39 @@
 <script setup lang="ts">
 import { supplyDateLabel } from "~/services/order-dates.ts";
-import type { PropType } from "vue";
+import { computed, type PropType } from "vue";
+import { orderStageLabel } from "~/services/order-presentation.ts";
 import type { Order } from "~/types/domain";
 import ProductThumb from "./ProductThumb.vue";
-import Icon from "../ui/Icon.vue";
 import { eventDate } from "../../services/adapters/order.ts";
-defineProps({ orders: Array as PropType<Order[]>, home: Boolean });
+const props = defineProps({ orders: Array as PropType<Order[]>, home: Boolean });
 defineEmits<{ "select": [order: Order] }>();
+const rows = computed(() => (props.orders || []).map(order => {
+  const delivered = !!order.delivery?.deliveredAt && Number.isFinite(Date.parse(order.delivery.deliveredAt));
+  const count = Number(order.quantityCount);
+  return {
+    order,
+    status: props.home ? delivered ? "Получен" : orderStageLabel(order) : order.statusName,
+    count: Number.isSafeInteger(count) && count > 1 ? count : null,
+  };
+}));
 </script>
 <template>
   <div class="card rows" :class="{ 'home-order-rows': home }">
     <button
-      v-for="o in orders"
+      v-for="{ order: o, status, count } in rows"
       :key="o.id"
       class="row"
       :class="{ 'home-completed-row': home && o.isCompleted }"
       @click="$emit('select', o)"
     >
-      <ProductThumb
-        :name="o.previewName"
-        :image-url="o.items?.[0]?.imageUrl"
-      /><span class="row-content"
+      <span v-if="home" class="home-thumb-wrap">
+        <ProductThumb :name="o.previewName" :image-url="o.items?.[0]?.imageUrl" />
+        <small v-if="home && count" class="home-quantity" :aria-label="`Товаров: ${count}`">{{ count }}</small>
+      </span><ProductThumb v-else :name="o.previewName" :image-url="o.items?.[0]?.imageUrl" /><span class="row-content"
         ><strong>{{ o.previewName || o.number }}</strong
         ><small
           ><i v-if="home" class="home-order-dot" aria-hidden="true" />{{
-            o.statusName
+            status
           }}<template v-if="!home"> · {{ o.number }}</template></small
         ></span
       ><b class="row-value">{{
@@ -85,16 +94,38 @@ defineEmits<{ "select": [order: Order] }>();
 .home-order-rows .row-value {
   font: 500 15px/1.2 var(--heading);
   letter-spacing: -0.04em;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
 }
 .home-completed-row .row-value {
   color: var(--muted);
 }
-</style>
-<style scoped>
+
 /* Existing shared .row-value has !important; constrain the override to home. */
 .home-order-rows .row-value {
   font-size: 15px !important;
-  max-width: none;
+  max-width: 40%;
+}
+
+.home-thumb-wrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.home-quantity {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  min-width: 17px;
+  padding: 1px 4px;
+  border-radius: 8px;
+  background: #fff;
+  color: #111320;
+  font: 500 10px/1.2 var(--font);
+  text-align: center;
+}
+.home-order-rows .row-content small {
+  overflow-wrap: anywhere;
 }
 </style>
