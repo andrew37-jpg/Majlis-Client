@@ -2,7 +2,7 @@
 import type { Order } from "~/types/domain";
 import type { PropType } from "vue";
 import { computed } from "vue";
-import { supplyDateParts } from "~/services/order-presentation.ts";
+import { dateParts } from "~/services/order-presentation.ts";
 import {
   money,
   splitMoneyLabel,
@@ -13,8 +13,9 @@ const props = defineProps({ order: {type: Object as PropType<Order>, required: t
 defineEmits<{ "open": []; "pay": []; "history": [] }>();
 const view = computed(() => homePresentation(props.order));
 const date = computed(() =>
-  supplyDateParts(props.order),
+  dateParts(props.order.delivery?.expectedFrom, props.order.delivery?.expectedTo),
 );
+const destination = computed(() => props.order.delivery?.city?.trim() || "");
 const amount = computed(() =>
   splitMoneyLabel(money(props.order.total, props.order.currency)),
 );
@@ -61,7 +62,7 @@ const amount = computed(() =>
       ><template v-else>{{ date.label }}</template>
     </h1>
     <p v-if="view.kind === 'transit'" class="home-date-caption">
-      ожидаемое поступление в Москву
+      {{ destination ? `ожидаемое поступление · ${destination}` : "ожидаемый срок доставки · город не указан" }}
     </p>
     <div class="home-status-line">
       <span

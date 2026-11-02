@@ -118,7 +118,6 @@ export function createApi(http: HttpTransport, provider = "telegram") {
       ++authEpoch;
       http.setSession(null);
     },
-    imageContent: (url: string, signal?: AbortSignal) => http.image(url, { signal }),
     async login(initData: string) {
       const epoch = ++authEpoch;
       if (typeof initData !== "string" || !initData.trim())

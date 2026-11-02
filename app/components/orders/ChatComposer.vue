@@ -71,6 +71,14 @@ function onInput(event: Event) {
   </div>
 </template>
 <style scoped>
+/* Keep long drafts scrollable without showing a scrollbar beside Send. */
+.reader-compose textarea {
+  scrollbar-width: none;
+}
+.reader-compose textarea::-webkit-scrollbar {
+  display: none;
+}
+
 .reader-compose .reader-send:disabled {
   opacity: 0.45;
   cursor: default;

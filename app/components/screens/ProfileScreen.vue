@@ -154,7 +154,6 @@ function openDeliveryDay(iso: string) { app.open('day', { date: iso, orders: del
       @retry="loadSummary"
     >
     </ResourceState>
-    <div class="section-label">Календарь поступлений в Москву</div>
     <ResourceState
       :loading="deliveryLoading"
       :error="deliveryError"
@@ -162,12 +161,6 @@ function openDeliveryDay(iso: string) { app.open('day', { date: iso, orders: del
     >
       <template v-if="deliveries">
         <DeliveryCalendar :title="title" :days="days" :has-more="deliveries.hasMore" @shift="shift" @select="openDeliveryDay" />
-        <button
-          class="button calendar-export"
-          @click="app.open('calendar', { orders: deliveries.items })"
-        >
-          <Icon name="calendar" />Добавить даты в календарь телефона
-        </button>
       </template>
     </ResourceState>
     <div class="section-label">Полученные заказы</div>
