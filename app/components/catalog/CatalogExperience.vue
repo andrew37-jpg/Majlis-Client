@@ -24,12 +24,14 @@ const props = defineProps({
   items: { type: Array as PropType<CatalogProduct[]>, default: () => [] },
   accessories: { type: Array as PropType<CatalogProduct[]>, default: () => [] },
   initialCart: { type: Array as PropType<CartItem[]>, default: () => [] },
-  cartState: { type: Object as PropType<{items: CartItem[]}> },
+  cartState: { type: Object as PropType<{ items: CartItem[] }> },
   contact: Function as PropType<CatalogProps["contact"]>,
   initialSortOpen: Boolean,
   checkout: Function as PropType<CatalogProps["checkout"]>,
 });
-const emit = defineEmits<{ "contact": [product: CatalogProduct | null | undefined] }>();
+const emit = defineEmits<{
+  contact: [product: CatalogProduct | null | undefined];
+}>();
 const route = useRoute(),
   router = useRouter();
 const query = ref(String(route.query.q || "")),
@@ -60,10 +62,28 @@ const mode = computed(() =>
       ? "product"
       : "list",
 );
-const { visibleAccessories, modelRows, modelError, modelsBusy, remoteTotal,
-  remoteMore, remoteBusy, remoteError, categoryError, product, filters,
-  filterLabel, rows, accessoryError, accessoriesBusy, loadRemote, loadCategories,
-  loadDetail, retryModels, retryAccessories } = useCatalog(props, route, { query, filter, sort, mode });
+const {
+  visibleAccessories,
+  modelRows,
+  modelError,
+  modelsBusy,
+  remoteTotal,
+  remoteMore,
+  remoteBusy,
+  remoteError,
+  categoryError,
+  product,
+  filters,
+  filterLabel,
+  rows,
+  accessoryError,
+  accessoriesBusy,
+  loadRemote,
+  loadCategories,
+  loadDetail,
+  retryModels,
+  retryAccessories,
+} = useCatalog(props, route, { query, filter, sort, mode });
 let lastSubmittedSearch = query.value.trim();
 function submitSearch() {
   if (!props.remoteSource) return;
@@ -74,7 +94,8 @@ function commitSearch() {
   if (query.value.trim() !== lastSubmittedSearch) submitSearch();
 }
 function onSearchKeydown(event: KeyboardEvent) {
-  if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+  if (event.key !== "Enter" || event.isComposing || event.keyCode === 229)
+    return;
   // Cancel the native search-input commit: it would also fire change and fetch twice.
   event.preventDefault();
   submitSearch();
@@ -112,7 +133,7 @@ const cardPrice = (p: CatalogProduct) =>
     : props.remoteSource
       ? money(p.price, p.currency)
       : fmt(p.price);
-const sorts: [string,string][] = [
+const sorts: [string, string][] = [
   ["new", "Сначала новые"],
   ["low", "Сначала дешевле"],
   ["high", "Сначала дороже"],
@@ -148,7 +169,7 @@ async function openCart() {
   await router.push({ path: "/catalog", query: { view: "cart" } });
   window.scrollTo(0, 0);
 }
-function addRow(row: Omit<CartItem,"quantity">) {
+function addRow(row: Omit<CartItem, "quantity">) {
   const existing = cart.value.find((x) => x.key === row.key);
   if (existing) existing.quantity++;
   else cart.value.push({ ...row, quantity: 1 });
@@ -218,7 +239,7 @@ function decrease(row: CartItem) {
   if (row.quantity > 1) row.quantity--;
   else cart.value = cart.value.filter((x) => x.key !== row.key);
 }
-function contact() {
+function contactProduct() {
   if (props.remoteSource) {
     router.push("/manager");
     return;
@@ -230,7 +251,7 @@ function contact() {
   sheet.value = "contact";
   emit("contact", product.value);
 }
-async function checkout() {
+async function submitCheckout() {
   if (!props.checkout) {
     sheet.value = "checkout";
     return;
@@ -250,12 +271,18 @@ async function checkout() {
           <h1>Каталог</h1>
           <button
             class="round cart-open"
-            aria-label="Открыть корзину"
+            :aria-label="
+              remoteSource ? 'Корзина пока недоступна' : 'Открыть корзину'
+            "
+            :disabled="!!remoteSource"
             @click="openCart"
           >
             <Icon name="bag" /><b v-if="count">{{ count }}</b>
           </button>
         </div>
+        <p v-if="remoteSource" class="muted">
+          Корзина пока недоступна. Заказ оформляется по ссылке менеджера.
+        </p>
         <label class="commerce-search"
           ><Icon name="search" /><input
             v-model="query"
@@ -294,11 +321,23 @@ async function checkout() {
         <p v-if="remoteBusy && !rows.length" role="status">
           Загружаем каталог…
         </p>
-        <UiInlineError v-if="remoteError && mode === 'list'" class="error" role="alert">
+        <UiInlineError
+          v-if="remoteError && mode === 'list'"
+          class="error"
+          role="alert"
+        >
           {{ remoteError }} <button @click="loadRemote()">Повторить</button>
         </UiInlineError>
         <div v-if="rows.length" class="commerce-grid">
-          <CatalogProductCard v-for="p in rows" :key="p.id" :p="p" :remote-source="!!remoteSource" :card-price="cardPrice" :catalog-swatch="catalogSwatch" @open="openProduct" />
+          <CatalogProductCard
+            v-for="p in rows"
+            :key="p.id"
+            :p="p"
+            :remote-source="!!remoteSource"
+            :card-price="cardPrice"
+            :catalog-swatch="catalogSwatch"
+            @open="openProduct"
+          />
         </div>
         <div v-else-if="!remoteBusy && !remoteError" class="commerce-empty">
           <div class="empty-symbol"><Icon name="search" /></div>
@@ -316,10 +355,7 @@ async function checkout() {
                 : "Попробуйте «Pro», «Air» или «17e»"
             }}
           </p>
-          <UiButton
-            class="commerce-button secondary"
-            @click="resetSearch"
-          >
+          <UiButton class="commerce-button secondary" @click="resetSearch">
             Сбросить поиск
           </UiButton>
         </div>
@@ -331,7 +367,7 @@ async function checkout() {
         >
           Показать ещё
         </UiButton>
-        <button class="commerce-other" @click="contact">
+        <button class="commerce-other" @click="contactProduct">
           <span class="icon-tile"><Icon name="link" /></span
           ><span
             ><b>Нужна другая модель?</b
@@ -375,24 +411,51 @@ async function checkout() {
             <Icon name="truck" /> привезём {{ product.delivery }}, считаем со
             дня оплаты
           </p>
-          <label v-if="!remoteSource || /^iPhone\s+\d+(?=\s|$)/i.test(product.name)" class="option-label">Модель</label>
-          <ProductModelSelector v-if="!remoteSource || /^iPhone\s+\d+(?=\s|$)/i.test(product.name)" :product="product" :models="remoteSource ? modelRows : items.filter(x => x.family === product!.family)" :card-price="cardPrice" @select="openProduct" />
+          <label
+            v-if="!remoteSource || /^iPhone\s+\d+(?=\s|$)/i.test(product.name)"
+            class="option-label"
+            >Модель</label
+          >
+          <ProductModelSelector
+            v-if="!remoteSource || /^iPhone\s+\d+(?=\s|$)/i.test(product.name)"
+            :product="product"
+            :models="
+              remoteSource
+                ? modelRows
+                : items.filter((x) => x.family === product!.family)
+            "
+            :card-price="cardPrice"
+            @select="openProduct"
+          />
           <p v-if="modelsBusy" class="muted" role="status">Загружаем модели…</p>
-          <UiInlineError v-if="modelError" class="error" role="alert">{{ modelError }}
+          <UiInlineError v-if="modelError" class="error" role="alert"
+            >{{ modelError }}
             <button @click="retryModels()">Повторить</button>
           </UiInlineError>
           <div class="option-label">
             Цвет <span>{{ product.colors?.[color]?.name }}</span>
           </div>
-          <ProductColorSelector :colors="product.colors" :selected="color" :swatch="catalogSwatch" @select="color = $event" />
+          <ProductColorSelector
+            :colors="product.colors"
+            :selected="color"
+            :swatch="catalogSwatch"
+            @select="color = $event"
+          />
           <label class="option-label">Память</label>
-          <ProductMemorySelector :product="product" :selected="memory" :fmt="fmt" @select="memory = $event" />
+          <ProductMemorySelector
+            :product="product"
+            :selected="memory"
+            :fmt="fmt"
+            @select="memory = $event"
+          />
         </template>
         <div v-else class="commerce-empty">
           <p v-if="remoteBusy" role="status">Загружаем товар…</p>
           <UiInlineError v-if="remoteError" class="error" role="alert">
             {{ remoteError }}
-            <button @click="loadDetail(String(route.query.product))">Повторить</button>
+            <button @click="loadDetail(String(route.query.product))">
+              Повторить
+            </button>
           </UiInlineError>
           <h2 v-if="!remoteBusy && !remoteError">Товар не найден</h2>
           <button @click="back">Вернуться в каталог</button>
@@ -414,9 +477,19 @@ async function checkout() {
             {{ count === 1 ? "ТОВАР" : count < 5 ? "ТОВАРА" : "ТОВАРОВ" }}
           </p>
           <div class="cart-items">
-            <CartItemRow v-for="row in cart" :key="row.key" :row="row" :fmt="fmt" @open="row.productId && openProduct(items.find(p => p.id === row.productId)!)" @decrease="decrease(row)" @increase="row.quantity++" />
-          </div></template
-        >
+            <CartItemRow
+              v-for="row in cart"
+              :key="row.key"
+              :row="row"
+              :fmt="fmt"
+              @open="
+                row.productId &&
+                openProduct(items.find((p) => p.id === row.productId)!)
+              "
+              @decrease="decrease(row)"
+              @increase="row.quantity++"
+            /></div
+        ></template>
         <div v-else class="commerce-empty cart-empty">
           <div class="empty-symbol"><Icon name="bag" /></div>
           <h2>
@@ -436,15 +509,43 @@ async function checkout() {
           (mode === 'product' && product) || (mode === 'cart' && cart.length)
         "
       >
-        <p v-if="accessoriesBusy && mode === 'product'" role="status" class="muted">Загружаем аксессуары…</p>
-        <UiInlineError v-if="accessoryError && mode === 'product'" role="alert" class="error">{{ accessoryError }} <button @click="retryAccessories()">Повторить</button></UiInlineError>
-        <div v-if="visibleAccessories.length" class="section-label accessories-label">
+        <p
+          v-if="accessoriesBusy && mode === 'product'"
+          role="status"
+          class="muted"
+        >
+          Загружаем аксессуары…
+        </p>
+        <UiInlineError
+          v-if="accessoryError && mode === 'product'"
+          role="alert"
+          class="error"
+          >{{ accessoryError }}
+          <button @click="retryAccessories()">Повторить</button></UiInlineError
+        >
+        <div
+          v-if="visibleAccessories.length"
+          class="section-label accessories-label"
+        >
           <span>{{
-            remoteSource ? "АКСЕССУАРЫ" : mode === "cart" ? "ДОБАВИТЬ К ЗАКАЗУ" : "ПОДОЙДЁТ К IPHONE"
+            remoteSource
+              ? "АКСЕССУАРЫ"
+              : mode === "cart"
+                ? "ДОБАВИТЬ К ЗАКАЗУ"
+                : "ПОДОЙДЁТ К IPHONE"
           }}</span
           ><span v-if="!remoteSource">в той же посылке</span>
         </div>
-        <AccessoryCarousel v-if="visibleAccessories.length" :accessories="visibleAccessories" :remote-source="!!remoteSource" :is-added="isAdded" :card-price="cardPrice" :fmt="fmt" @open="remoteSource ? openProduct($event) : accessoryDetails($event)" @toggle="toggleAccessory" />
+        <AccessoryCarousel
+          v-if="visibleAccessories.length"
+          :accessories="visibleAccessories"
+          :remote-source="!!remoteSource"
+          :is-added="isAdded"
+          :card-price="cardPrice"
+          :fmt="fmt"
+          @open="remoteSource ? openProduct($event) : accessoryDetails($event)"
+          @toggle="toggleAccessory"
+        />
         <template v-if="mode === 'product'"
           ><div class="product-sections">
             <button
@@ -459,7 +560,7 @@ async function checkout() {
               {{ label }}<Icon name="arrow" />
             </button>
           </div>
-          <button class="product-contact" @click="contact">
+          <button class="product-contact" @click="contactProduct">
             <Icon name="chat" /> Вопрос менеджеру об этом товаре</button
           ><UiButton
             class="commerce-button primary"
@@ -492,7 +593,7 @@ async function checkout() {
               <span>Итого</span><strong>{{ fmt(total) }}</strong>
             </div>
           </div>
-          <UiButton class="commerce-button primary" @click="checkout">
+          <UiButton class="commerce-button primary" @click="submitCheckout">
             Оформить · {{ fmt(total) }}
           </UiButton></template
         >

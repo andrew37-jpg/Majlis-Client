@@ -33,12 +33,25 @@ export async function copyText(value: unknown) {
 }
 export function setupTelegram(back: () => void) {
   const tg = telegram();
+  let unfocusedHeight = 0;
   const update = () => {
-    const h = window.visualViewport?.height || window.innerHeight;
+    const viewport = window.visualViewport;
+    const h = viewport?.height || window.innerHeight;
+    const height = Math.min(tg?.viewportHeight || h, h);
+    const composing = document.activeElement?.matches(".reader-compose textarea") ?? false;
+    if (!composing) unfocusedHeight = height;
+    // A focused field alone is not proof of a soft keyboard (e.g. a hardware keyboard).
+    // Ignore small browser-toolbar changes and pinch zoom when removing the bottom inset.
+    const keyboard = composing && (viewport?.scale || 1) === 1 &&
+      Math.max(unfocusedHeight, window.innerHeight) - height > 80;
+    document.documentElement.dataset.chatKeyboard = String(keyboard);
+    document.documentElement.style.setProperty(
+      "--viewport-offset-top", `${Math.max(0, viewport?.offsetTop || 0)}px`,
+    );
     document.documentElement.style.setProperty("--profile-native-top", `${profileNativeTop(tg)}px`);
     document.documentElement.style.setProperty(
       "--viewport-height",
-      `${Math.min(tg?.viewportHeight || h, h)}px`,
+      `${height}px`,
     );
     document.documentElement.style.setProperty(
       "--safe-bottom",
@@ -60,6 +73,10 @@ export function setupTelegram(back: () => void) {
   ];
   events.forEach((e) => tg?.onEvent?.(e, update));
   window.visualViewport?.addEventListener("resize", update);
+  window.visualViewport?.addEventListener("scroll", update);
+  window.addEventListener("resize", update);
+  document.addEventListener("focusin", update);
+  document.addEventListener("focusout", update);
   update();
   return () => {
     events.forEach((e) => tg?.offEvent?.(e, update));
@@ -68,5 +85,11 @@ export function setupTelegram(back: () => void) {
       tg?.BackButton?.hide();
     }
     window.visualViewport?.removeEventListener("resize", update);
+    window.visualViewport?.removeEventListener("scroll", update);
+    window.removeEventListener("resize", update);
+    document.removeEventListener("focusin", update);
+    document.removeEventListener("focusout", update);
+    delete document.documentElement.dataset.chatKeyboard;
+    document.documentElement.style.removeProperty("--viewport-offset-top");
   };
 }

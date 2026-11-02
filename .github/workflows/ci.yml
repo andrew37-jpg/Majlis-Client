@@ -2,7 +2,7 @@ name: MAJLIS client
 
 on:
   push:
-    branches: ['**']
+    branches: ["**"]
   pull_request:
   workflow_dispatch:
 
@@ -40,8 +40,14 @@ jobs:
         run: |
           bash -n scripts/ci-deploy-staging.sh
           python3 -m py_compile deploy/deploy.py
+      - run: npm run lint
+      - run: npm run format-check
       - run: npm run typecheck
       - run: npm test
+      - run: npm run api:contract
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
 
   build:
     name: Production image

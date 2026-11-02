@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, nextTick, watch, onBeforeUnmount } from "vue";
+import { computed, ref, nextTick, watch, onMounted, onBeforeUnmount } from "vue";
 import ChatMessageBubble from "./ChatMessageBubble.vue";
 import ChatSystemEvent from "./ChatSystemEvent.vue";
 import { createChatTimeline } from "~/services/chat-timeline";
@@ -17,6 +17,22 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ quickSend: [text: string]; more: [] }>();
 const feed = ref<HTMLElement | null>(null);
+// Keep the latest message visible as the keyboard resizes the feed, while
+// preserving the position of someone reading older messages.
+let followBottom = true;
+let feedResize: ResizeObserver | undefined;
+function rememberScroll() {
+  const el = feed.value;
+  if (el) followBottom = el.scrollHeight - el.clientHeight - el.scrollTop <= 48;
+}
+onMounted(() => {
+  if (!feed.value || typeof ResizeObserver === "undefined") return;
+  feedResize = new ResizeObserver(() => {
+    if (followBottom && feed.value) feed.value.scrollTop = feed.value.scrollHeight;
+  });
+  feedResize.observe(feed.value);
+});
+onBeforeUnmount(() => feedResize?.disconnect());
 const prepareTimeline = createChatTimeline();
 // Draft changes belong to the composer and never invalidate this computed feed.
 const timeline = computed(() => prepareTimeline(props.messages, props.events));
@@ -61,9 +77,10 @@ watch(
     <div
       ref="feed"
       class="reader-feed"
+      @scroll.passive="rememberScroll"
       role="log"
       aria-live="polite"
-      aria-label="Сообщения заказа"
+      :aria-label="general ? 'Переписка с менеджером' : 'Сообщения заказа'"
     >
       <p v-if="loading" role="status">Загружаем сообщения…</p>
       <div

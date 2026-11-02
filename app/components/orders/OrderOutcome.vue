@@ -10,7 +10,14 @@ const props = defineProps({
   notifications: { type: Boolean, default: true },
   canToggleNotifications: Boolean,
 });
-const emit = defineEmits<{ "open": []; "retry": []; "manager": []; "home": []; "back": []; "notifications": [value: boolean] }>();
+const emit = defineEmits<{
+  open: [];
+  retry: [];
+  manager: [];
+  home: [];
+  back: [];
+  notifications: [value: boolean];
+}>();
 const content = computed(
   () =>
     ({
@@ -112,6 +119,14 @@ const content = computed(
   </section>
 </template>
 <style scoped>
+/* Document spacing belongs to the outcome view, not the shared dialog. */
+:global(main:has(> .order-outcome)) {
+  padding-top: 0;
+}
+:global(main > .order-outcome) {
+  margin-inline: -6px;
+}
+
 .order-outcome {
   padding: 46px 2px 110px;
   font-family: var(--font);

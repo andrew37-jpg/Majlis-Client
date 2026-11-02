@@ -8,6 +8,7 @@ const props = defineProps<{
   canSend: boolean;
   presentation: ChatPresentation;
   attachment: boolean;
+  unavailableNote?: string;
 }>();
 const emit = defineEmits<{
   "update:modelValue": [text: string];
@@ -36,7 +37,7 @@ function onInput(event: Event) {
     <p class="reader-compose-note" role="status">
       {{
         !loading && !canSend
-          ? "Отправка недоступна · можно подготовить текст"
+          ? unavailableNote || "Отправка недоступна · можно подготовить текст"
           : presentation.replyNote || "Переписка сохраняется в приложении"
       }}
     </p>
@@ -69,3 +70,9 @@ function onInput(event: Event) {
     </p>
   </div>
 </template>
+<style scoped>
+.reader-compose .reader-send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+</style>

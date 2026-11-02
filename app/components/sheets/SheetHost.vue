@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { supplyDateLabel, buyerDeliveryDateLabel } from "~/services/order-dates.ts";
+import AccountLinkSheet from "./AccountLinkSheet.vue";
+import {
+  supplyDateLabel,
+  buyerDeliveryDateLabel,
+} from "~/services/order-dates.ts";
 import UiInlineError from "~/components/ui/UiInlineError.vue";
 import type { DeliverySelection } from "~/types/domain";
-import type { Order } from '~/types/domain';
-import type { ClientTracking, AccountLinkView } from '~/types/api';
+import type { Order } from "~/types/domain";
+import type { ClientTracking, AccountLinkView } from "~/types/api";
 import { errorInfo } from "~/utils/errors";
 import DeliverySelector from "../orders/DeliverySelector.vue";
 import { canChangeDelivery } from "~/services/delivery.ts";
@@ -41,7 +45,38 @@ const app = useApp(),
 const send = createRequestSender(service.createRequest);
 const s = computed(() => app.sheet),
   order = computed(() => s.value?.order);
-const titles: Record<string,string> = {
+const deliveryFields = computed(() => {
+  const delivery = order.value?.delivery;
+  const methods: Record<string, string> = {
+    cdek_pickup: "Пункт выдачи СДЭК",
+    ivanovo_office: "Офис MAJLIS в Иваново",
+  };
+  return (
+    [
+      ["Получатель", "recipientName"],
+      ["Телефон", "phone"],
+      ["Город", "city"],
+      ["Адрес", "address"],
+      ["Пункт выдачи", "pickupName"],
+      ["Код ПВЗ", "pickupCode"],
+      ["Способ", "method"],
+    ] as const
+  )
+    .filter(
+      ([, key]) =>
+        !delivery?.pickupCode ||
+        !["city", "address", "pickupName", "pickupCode"].includes(key),
+    )
+    .map(([label, key]) => ({
+      label,
+      key,
+      value:
+        (key === "method"
+          ? methods[delivery?.method || ""] || delivery?.method
+          : delivery?.[key]) || "Не указан",
+    }));
+});
+const titles: Record<string, string> = {
   payment: "Оплата",
   items: "Состав заказа",
   delivery: "Доставка",
@@ -112,7 +147,8 @@ watch(s, async (value) => {
       if (g === generation) tracking.value = t;
     }
   } catch (e) {
-    if (g === generation && errorInfo(e).name !== "AbortError") error.value = errorInfo(e).message;
+    if (g === generation && errorInfo(e).name !== "AbortError")
+      error.value = errorInfo(e).message;
   } finally {
     if (g === generation) busy.value = false;
   }
@@ -128,7 +164,8 @@ async function run(fn: (current: () => void) => Promise<unknown>) {
       if (g !== generation) throw new DOMException("Aborted", "AbortError");
     });
   } catch (e) {
-    if (g === generation && errorInfo(e).name !== "AbortError") error.value = errorInfo(e).message;
+    if (g === generation && errorInfo(e).name !== "AbortError")
+      error.value = errorInfo(e).message;
   } finally {
     if (g === generation) busy.value = false;
   }
@@ -158,7 +195,11 @@ async function submitCorrection() {
   await run(async (current) => {
     const text = message.value.trim();
     if (!text) throw new Error("Опишите, что нужно проверить.");
-    await send(order.value!.id, "data_correction", `${category.value}: ${text}`);
+    await send(
+      order.value!.id,
+      "data_correction",
+      `${category.value}: ${text}`,
+    );
     current();
     message.value = "";
     success.value = "Обращение сохранено. Данные заказа не изменены.";
@@ -197,7 +238,10 @@ function saveDelivery(body: DeliverySelection) {
     } catch (e) {
       // A failed response may follow a completed write. Read the revision before retrying.
       try {
-        const fresh = await service.order(context.order!.id, controller!.signal);
+        const fresh = await service.order(
+          context.order!.id,
+          controller!.signal,
+        );
         current();
         context.order = fresh;
         context.onUpdated?.(fresh);
@@ -214,9 +258,10 @@ function exportCalendar() {
     const result = await downloadCalendar(list);
     current();
     if (result === "cancelled") return;
-    success.value = result === "shared"
-      ? "Файл передан выбранному приложению. Добавление событий подтвердите в календаре."
-      : "Файл календаря подготовлен. Откройте его, чтобы добавить события.";
+    success.value =
+      result === "shared"
+        ? "Файл передан выбранному приложению. Добавление событий подтвердите в календаре."
+        : "Файл календаря подготовлен. Откройте его, чтобы добавить события.";
   });
 }
 function createLink() {
@@ -279,9 +324,13 @@ function cancelLink() {
     :key="s.type"
     :title="title"
     :variant="
-      s.type === 'orderStages' ? 'stages' : s.type === 'about' ? 'about' : ['payment', 'items', 'correction'].includes(s.type)
-        ? 'reference'
-        : undefined
+      s.type === 'orderStages'
+        ? 'stages'
+        : s.type === 'about'
+          ? 'about'
+          : ['payment', 'items', 'correction'].includes(s.type)
+            ? 'reference'
+            : undefined
     "
     swipe
     :dirty="dirty"
@@ -302,6 +351,7 @@ function cancelLink() {
     </p>
     <PaymentPanel
       v-if="s.type === 'payment'"
+      :key="order!.id"
       :order-id="order!.id"
       @busy="busy = $event"
       @updated="s.onUpdated?.($event)"
@@ -348,35 +398,13 @@ function cancelLink() {
         @save="saveDelivery"
       />
       <div v-if="order!.delivery" class="card">
-        <div class="row"><small>Доставка покупателю</small><span>{{ buyerDeliveryDateLabel(order) }}</span></div>
-        <div
-          v-for="[label, key] in ([
-            ['Получатель', 'recipientName'],
-            ['Телефон', 'phone'],
-            ['Город', 'city'],
-            ['Адрес', 'address'],
-            ['Пункт выдачи', 'pickupName'],
-            ['Код ПВЗ', 'pickupCode'],
-            ['Способ', 'method'],
-          ] as const).filter(
-            ([, key]) =>
-              !order!.delivery!.pickupCode ||
-              !['city', 'address', 'pickupName', 'pickupCode'].includes(key),
-          )"
-          :key="key"
-          class="row"
-        >
-          <small>{{ label }}</small
-          ><span>{{
-            key === "method"
-              ? ({
-                  cdek_pickup: "Пункт выдачи СДЭК",
-                  ivanovo_office: "Офис MAJLIS в Иваново",
-                } as Record<string,string>)[order!.delivery![key] || ''] ||
-                order!.delivery![key] ||
-                "Не указан"
-              : order!.delivery![key] || "Не указан"
-          }}</span>
+        <div class="row">
+          <small>Доставка покупателю</small
+          ><span>{{ buyerDeliveryDateLabel(order) }}</span>
+        </div>
+        <div v-for="field in deliveryFields" :key="field.key" class="row">
+          <small>{{ field.label }}</small
+          ><span>{{ field.value }}</span>
         </div>
       </div>
       <p v-else>Данные доставки пока не указаны.</p>
@@ -477,55 +505,21 @@ function cancelLink() {
       <label class="field">Имя<input :value="name" disabled /></label
       ><button class="button primary" disabled>Сохранить</button>
     </template>
-    <template v-else-if="s.type === 'accounts'"
-      ><p>
-        Создайте код и введите его в клиенте другого мессенджера. Затем
-        проверьте кандидата и подтвердите связь здесь.
-      </p>
-      <form @submit.prevent="acceptLink">
-        <label class="field"
-          >Код из другого мессенджера<input
-            v-model="code"
-            :disabled="busy"
-            autocomplete="off" /></label
-        ><button class="button" :disabled="busy || !code.trim()">
-          Принять код
-        </button>
-      </form>
-      <button class="button primary" :disabled="busy" @click="createLink">
-        {{ link ? "Создать новый код" : "Создать код" }}
-      </button>
-      <div v-if="link && !finished" class="card">
-        <small
-          >Действует до
-          {{ new Date(link.expiresAt).toLocaleTimeString("ru-RU") }}</small
-        ><button v-if="linkToken" class="row full" @click="copy(linkToken)">
-          {{ linkToken }}<Icon name="copy" />
-        </button>
-        <p>Состояние: {{ link.status }}</p>
-        <button class="button" :disabled="busy" @click="refreshLink">
-          Проверить состояние
-        </button>
-        <div v-if="link.candidate">
-          <h3>Проверьте аккаунт</h3>
-          <p>
-            {{ link.candidate.provider }} ·
-            {{ link.candidate.displayName || link.candidate.username }}
-          </p>
-          <small>{{ link.candidate.identityId }}</small
-          ><button
-            class="button primary"
-            :disabled="busy || Date.now() >= Date.parse(link.expiresAt)"
-            @click="confirmLink"
-          >
-            Подтвердить этот аккаунт
-          </button>
-        </div>
-        <button class="button" :disabled="busy" @click="cancelLink">
-          Отменить заявку
-        </button>
-      </div></template
-    ><template v-else-if="s.type === 'calendar'"
+    <AccountLinkSheet
+      v-else-if="s.type === 'accounts'"
+      v-model:code="code"
+      :busy="busy"
+      :link="link"
+      :link-token="linkToken"
+      :finished="finished"
+      @accept-link="acceptLink"
+      @create-link="createLink"
+      @refresh-link="refreshLink"
+      @confirm-link="confirmLink"
+      @cancel-link="cancelLink"
+      @copy="copy"
+    />
+    <template v-else-if="s.type === 'calendar'"
       ><p class="muted">Добавим ожидаемые даты. Сроки могут измениться.</p>
       <label
         v-for="o in calendarOrders(s.orders || [])"
@@ -534,9 +528,7 @@ function cancelLink() {
         :class="{ selected: selected.includes(o.id) }"
         ><input v-model="selected" type="checkbox" :value="o.id" /><span
           >{{ o.previewName || o.number
-          }}<small
-            >поступление в Москву: {{ supplyDateLabel(o) }}</small
-          ></span
+          }}<small>поступление в Москву: {{ supplyDateLabel(o) }}</small></span
         ></label
       >
       <p v-if="!calendarOrders(s.orders || []).length">
@@ -556,12 +548,32 @@ function cancelLink() {
         На эту дату нет ожидаемых доставок.
       </p></template
     ><template v-else-if="s.type === 'orderStages'">
-      <div class="stage-options" role="group" aria-label="Фильтр по этапу заказа">
-        <button v-for="stage in [{ code: '', name: 'Все этапы' }, ...(s.statuses || [])]" :key="stage.code" type="button" :aria-pressed="app.status === stage.code" class="stage-option" @click="app.status = stage.code || ''; close()">
-          <span>{{ stage.name }}</span><span aria-hidden="true">{{ app.status === stage.code ? '✓' : '' }}</span>
+      <div
+        class="stage-options"
+        role="group"
+        aria-label="Фильтр по этапу заказа"
+      >
+        <button
+          v-for="stage in [
+            { code: '', name: 'Все этапы' },
+            ...(s.statuses || []),
+          ]"
+          :key="stage.code"
+          type="button"
+          :aria-pressed="app.status === stage.code"
+          class="stage-option"
+          @click="
+            app.status = stage.code || '';
+            close();
+          "
+        >
+          <span>{{ stage.name }}</span
+          ><span aria-hidden="true">{{
+            app.status === stage.code ? "✓" : ""
+          }}</span>
         </button>
-      </div>
-    </template><template v-else-if="s.type === 'about'"
+      </div> </template
+    ><template v-else-if="s.type === 'about'"
       ><div class="card">
         <div
           v-for="[label, text] in [
@@ -598,7 +610,9 @@ function cancelLink() {
       </button></template
     >
     <p v-if="busy" role="status" class="muted">Подождите…</p>
-    <UiInlineError v-if="error" role="alert" class="error">{{ error }}</UiInlineError>
+    <UiInlineError v-if="error" role="alert" class="error">{{
+      error
+    }}</UiInlineError>
     <button
       v-if="error && ['tracking', 'choose'].includes(s.type)"
       class="button"
@@ -614,23 +628,13 @@ function cancelLink() {
 </template>
 
 <style scoped>
-.sheet-subtitle {
-  font-size: 13px;
-  color: #9394a3;
-  line-height: 1.4;
-  margin: 6px 0 17px;
-}
+/* Base content, forms and stage picker. Overrides are consolidated below. */
+
 .sheet-items {
   margin: 16px 0;
   padding: 0 14px;
   border-radius: 24px;
   background: #0b0d1d66;
-}
-.sheet-items .row {
-  padding: 12px 0;
-  gap: 12px;
-  min-height: 69px;
-  border-bottom: 1px solid #ffffff14;
 }
 .sheet-items .row:last-child {
   border: 0;
@@ -663,21 +667,6 @@ function cancelLink() {
   color: #b7b7c5;
   flex-shrink: 0;
 }
-form .choice {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 13px 15px;
-  min-height: 53px;
-  margin: 8px 0;
-  background: #ffffff14;
-  border: 1.5px solid transparent;
-  border-radius: 28px;
-  font-size: 16px;
-}
-form .choice.selected {
-  border-color: white;
-}
 form .choice input {
   appearance: none;
   flex-shrink: 0;
@@ -692,43 +681,37 @@ form .choice input:checked {
   border: 6px solid white;
   background: #222437;
 }
-form .field {
-  margin: 14px 0 16px;
-}
-form textarea {
-  border: 0;
-  border-radius: 26px;
-  min-height: 85px;
-  background: #ffffff14;
-  padding: 14px 15px;
-  font: 16px/1.4 var(--font);
-  resize: vertical;
-}
 form .button.primary,
 .sheet-items + .button.primary {
   min-height: 56px;
   font-size: 17px;
   font-weight: 600;
 }
-</style>
-<style scoped>
+
+/* Variant rules: keep cascade order explicit. */
+
 form .choice.selected {
+  border-color: white;
+  /* Global selected choices add a shadow; the reference form deliberately has none. */
   box-shadow: none !important;
-}
-form textarea {
-  height: 82px;
-  min-height: 82px;
-  margin-top: 0;
 }
 form .button.primary {
   margin: 0;
 }
-</style>
-<style scoped>
+
+/* Variant rules: keep cascade order explicit. */
+
 .sheet-subtitle {
+  font-size: 13px;
+  color: #9394a3;
+  line-height: 1.4;
+  margin: 6px 0 17px;
   margin-bottom: 13px;
 }
 .sheet-items .row {
+  padding: 12px 0;
+  gap: 12px;
+  border-bottom: 1px solid #ffffff14;
   min-height: 65px;
   padding-block: 10px;
 }
@@ -736,15 +719,33 @@ form .button.primary {
   margin-bottom: 0;
 }
 form .choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  margin: 8px 0;
+  background: #ffffff14;
+  border: 1.5px solid transparent;
+  border-radius: 28px;
+  font-size: 16px;
   min-height: 51px;
   padding-block: 12px;
 }
 form .field {
   margin: 8px 0;
 }
-</style>
-<style scoped>
+
+/* Variant rules: keep cascade order explicit. */
+
 form textarea {
+  border: 0;
+  border-radius: 26px;
+  background: #ffffff14;
+  padding: 14px 15px;
+  font: 16px/1.4 var(--font);
+  height: 82px;
+  min-height: 82px;
+  margin-top: 0;
   resize: none;
 }
 form textarea:placeholder-shown {
@@ -752,12 +753,39 @@ form textarea:placeholder-shown {
   overflow-x: hidden;
   text-overflow: ellipsis;
 }
-</style>
 
-<style scoped>
-.stage-options { display: grid; }
-.stage-option { display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; min-height: 52px; padding: 14px 4px; background: transparent; border: 0; border-bottom: 1px solid #ffffff14; text-align: left; font: 400 16px/1.4 Onest, sans-serif; color: white; }
-.stage-option span:first-child { min-width: 0; overflow-wrap: break-word; }
-.stage-option span:last-child { width: 24px; flex-shrink: 0; color: #aebaff; }
-.stage-option[aria-pressed="true"] { color: #c5ceff; }
+/* Variant rules: keep cascade order explicit. */
+
+.stage-options {
+  display: grid;
+}
+.stage-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 52px;
+  padding: 14px 4px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #ffffff14;
+  text-align: left;
+  font:
+    400 16px/1.4 Onest,
+    sans-serif;
+  color: white;
+}
+.stage-option span:first-child {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.stage-option span:last-child {
+  width: 24px;
+  flex-shrink: 0;
+  color: #aebaff;
+}
+.stage-option[aria-pressed="true"] {
+  color: #c5ceff;
+}
 </style>

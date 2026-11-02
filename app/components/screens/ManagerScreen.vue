@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useRouter } from "#imports";
+import UiActionRow from "~/components/ui/UiActionRow.vue";
 import UiInlineError from "~/components/ui/UiInlineError.vue";
 import type { ClientRequestDetails } from "~/types/api";
 import { errorInfo } from "~/utils/errors";
@@ -8,16 +10,17 @@ import { ref, watch, onScopeDispose } from "vue";
 import { useApp } from "~/stores/app.ts";
 import { useService } from "~/composables/useService.ts";
 import { useResource } from "~/composables/useResource.ts";
-import { createRequestSender } from "~/services/requests.ts";
+import { useSessionRequestSender } from "~/composables/useSessionRequestSender";
 import ResourceState from "~/components/ui/ResourceState.vue";
 import Icon from "~/components/ui/Icon.vue";
+const router = useRouter();
 const app = useApp(),
-  { service } = useService();
+  { service, generalChat } = useService();
 const question = ref("Где сейчас заказ?"),
   busy = ref(false),
   error = ref(""),
   sent = ref(false);
-const send = createRequestSender(service.createRequest);
+const send = useSessionRequestSender();
 let alive = true;
 onScopeDispose(() => {
   alive = false;
@@ -59,17 +62,23 @@ async function submit() {
     return;
   }
   const id = app.selection.id;
+  const session = app.sessionVersion;
   busy.value = true;
   error.value = "";
   sent.value = false;
   try {
     await send(id, "contact_manager", question.value);
-    if (alive && app.selection?.id === id) {
+    if (alive && app.sessionVersion === session && app.selection?.id === id) {
       sent.value = true;
       await load();
     }
   } catch (e) {
-    if (alive && app.selection?.id === id && errorInfo(e).name !== "AbortError")
+    if (
+      alive &&
+      app.sessionVersion === session &&
+      app.selection?.id === id &&
+      errorInfo(e).name !== "AbortError"
+    )
       error.value = errorInfo(e).message;
   } finally {
     if (alive) busy.value = false;
@@ -82,6 +91,21 @@ async function submit() {
     <h1>Менеджер</h1>
     <p>Обращения по вашему заказу</p>
   </section>
+  <UiActionRow
+    class="card row full manager-general-question"
+    @click="router.push({ path: '/chats', query: { general: '1' } })"
+  >
+    <span class="thumb" aria-hidden="true"><Icon name="chat" /></span>
+    <span class="row-content"
+      ><strong>Вопрос без заказа</strong
+      ><small>{{
+        generalChat
+          ? "По каталогу, наличию и доставке"
+          : "Можно сохранить черновик. Отправка пока недоступна."
+      }}</small></span
+    >
+    <Icon name="arrow" />
+  </UiActionRow>
   <button
     class="card row full manager-order-picker"
     :disabled="busy"
@@ -119,7 +143,9 @@ async function submit() {
     <Icon name="chat" />{{ busy ? "Сохраняем…" : `Спросить: ${question}` }}
   </button>
   <p v-if="sent" class="success" role="status">Обращение сохранено сервером.</p>
-  <UiInlineError v-if="error" class="error" role="alert">{{ error }}</UiInlineError>
+  <UiInlineError v-if="error" class="error" role="alert">{{
+    error
+  }}</UiInlineError>
   <p class="center muted">
     Обращение сохраняется вместе с номером заказа. Отправка уведомления в бот не
     подтверждена.

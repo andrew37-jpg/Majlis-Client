@@ -1,7 +1,6 @@
 .chat-reader {
   display: flex;
   flex-direction: column;
-  min-height: calc(100svh - 244px);
   font: 14px/1.45 Onest;
   min-width: 0;
 }
@@ -131,7 +130,7 @@
   flex-direction: column;
   gap: 10px;
   margin-top: 16px;
-  padding-bottom: 34px;
+  padding-bottom: max(12px, var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px));
   flex-shrink: 0;
 }
 .reader-compose > p {
@@ -164,7 +163,7 @@
   resize: none;
   min-width: 0;
   flex: 1;
-  font: 15px/1.4 Onest;
+  font: 16px/1.4 Onest;
   color: white;
   height: 28px;
   padding: 3px 0;
@@ -393,8 +392,48 @@
 .chat-reader .reader-message article p {
   font-weight: 400;
 }
-:where(html[data-majlis-ui="client"]) .has-conversation main {
+/* One viewport-sized column: the feed shrinks, the context and composer do not. */
+:where(html[data-majlis-ui="client"]) .app-frame.has-conversation {
+  position: fixed;
+  top: var(--viewport-offset-top, 0px);
+  inset-inline: 0;
+  width: 100%;
+  height: var(--viewport-height, 100dvh);
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+:where(html[data-majlis-ui="client"]) .has-conversation > .client-chrome {
+  flex-shrink: 0;
+}
+:where(html[data-majlis-ui="client"]) .app-frame.has-conversation main {
+  flex: 1;
+  min-height: 0;
   padding: 0 12px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+:where(html[data-majlis-ui="client"]) .has-conversation .motion-surface {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+:where(html[data-majlis-ui="client"]) .has-conversation .motion-surface > :not(.chat-reader) {
+  flex-shrink: 0;
+}
+:where(html[data-majlis-ui="client"]) .has-conversation .chat-reader {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+/* The keyboard replaces the home-indicator inset; do not leave it above the keys. */
+:where(html[data-chat-keyboard="true"]) .reader-compose {
+  padding-bottom: 8px;
+  margin-top: 8px;
+  gap: 6px;
 }
 .chat-context.chat-reference-context {
   width: 100%;
@@ -405,9 +444,6 @@
 }
 .chat-context-facts b {
   white-space: nowrap;
-}
-.chat-reader {
-  min-height: calc(100svh - 220px);
 }
 .reader-event {
   line-height: 1.4;
@@ -420,9 +456,6 @@
 }
 .reader-manager {
   margin-bottom: 23px;
-}
-.chat-reader {
-  min-height: calc(100svh - 208px);
 }
 .reader-manager {
   margin-bottom: 0;
@@ -461,7 +494,6 @@
   object-fit: contain !important;
 }
 .chat-reader {
-  height: max(180px, calc(var(--viewport-height, 100dvh) - 208px));
   min-height: 0;
 }
 .reader-feed {
@@ -472,9 +504,6 @@
 }
 .reader-feed > :first-child {
   margin-top: auto;
-}
-.reader-compose {
-  background: linear-gradient(transparent, #050609 22px);
 }
 .reader-feed .read-marker {
   pointer-events: none;

@@ -1,13 +1,22 @@
 import type { OrderStatus } from "../services/order-status";
-import type { Order, ChatSendState } from '../types/domain';
-import type { ClientProfile } from '../types/api';
-import type { RequestSendState } from '../services/requests';
-import { errorInfo } from '../utils/errors';
+import type { Order, ChatSendState } from "../types/domain";
+import type { ClientProfile } from "../types/api";
+import type { RequestSendState } from "../services/requests";
+import { errorInfo } from "../utils/errors";
 export interface SheetContext {
- type: string; order?: Order | null; orders?: Order[]; statuses?: readonly OrderStatus[];
- onUpdated?: (order: Order) => void; date?: string; category?: string;
+  type: string;
+  order?: Order | null;
+  orders?: Order[];
+  statuses?: readonly OrderStatus[];
+  onUpdated?: (order: Order) => void;
+  date?: string;
+  category?: string;
 }
-interface QuestionState {text: string;sent: {id?:string;text:string}[];request: RequestSendState}
+interface QuestionState {
+  text: string;
+  sent: { id?: string; text: string }[];
+  request: RequestSendState;
+}
 import { clearPositions } from "../services/navigation-context.ts";
 import { useHaptics } from "./haptics.ts";
 import { defineStore } from "pinia";
@@ -23,10 +32,13 @@ export const useApp = defineStore("app", () => {
     authError = ref(""),
     authLoading = ref(false),
     authStatus = ref<string | number | null>(null),
-    views = ref<Record<string,{month?:number;history?:boolean;items?:boolean}>>({}),
-    chatDrafts = ref<Record<string,string>>({}),
-    chatStates = ref<Record<string,ChatSendState>>({}),
-    questionStates = ref<Record<string,QuestionState>>({}),
+    views = ref<
+      Record<string, { month?: number; history?: boolean; items?: boolean }>
+    >({}),
+    chatDrafts = ref<Record<string, string>>({}),
+    chatStates = ref<Record<string, ChatSendState>>({}),
+    requestStates = ref<Record<string, RequestSendState>>({}),
+    questionStates = ref<Record<string, QuestionState>>({}),
     profile = ref<ClientProfile | null>(null),
     sheet = ref<SheetContext | null>(null),
     notice = ref(""),
@@ -47,6 +59,7 @@ export const useApp = defineStore("app", () => {
     chatDrafts.value = {};
     chatStates.value = {};
     questionStates.value = {};
+    requestStates.value = {};
     authorized.value = false;
     profile.value = selection.value = sheet.value = null;
     scope.value = "all";
@@ -68,7 +81,9 @@ export const useApp = defineStore("app", () => {
         throw new Error(configError);
       }
       const raw = browserSession ? "" : readInitData(provider);
-      const session = browserSession ? await browserSession.refresh() : await service.login(raw);
+      const session = browserSession
+        ? await browserSession.refresh()
+        : await service.login(raw);
       restoringBrowserSession = false;
       if (current !== generation) return;
       const result = await service.profile();
@@ -96,7 +111,11 @@ export const useApp = defineStore("app", () => {
         authorized.value = false;
         authError.value = authNotice || errorInfo(e).message;
         authStatus.value ??= errorInfo(e).status ?? "authorization";
-        if (restoringBrowserSession && errorInfo(e).status === 401 && !authNotice)
+        if (
+          restoringBrowserSession &&
+          errorInfo(e).status === 401 &&
+          !authNotice
+        )
           browserSession?.autoLogin?.();
       }
     } finally {
@@ -106,15 +125,16 @@ export const useApp = defineStore("app", () => {
   function unauthorized() {
     clearSession();
     authStatus.value = 401;
-    authError.value =
-      browserSession ? "Войдите через Telegram." : "Сессия завершена. Откройте приложение заново через бота.";
+    authError.value = browserSession
+      ? "Войдите через Telegram."
+      : "Сессия завершена. Откройте приложение заново через бота.";
   }
   function notify(text: string, duration = 2600) {
     notice.value = text;
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(() => (notice.value = ""), duration);
   }
-  function open(type: string, data: Omit<SheetContext,"type"> = {}) {
+  function open(type: string, data: Omit<SheetContext, "type"> = {}) {
     sheet.value = { type, ...data };
   }
   function unavailable() {
@@ -129,8 +149,11 @@ export const useApp = defineStore("app", () => {
         clearSession();
         authStatus.value = 401;
         authError.value = "Вы вышли из аккаунта.";
-      } catch (e) { notify(errorInfo(e).message, 6000); }
-      finally { logoutLoading.value = false; }
+      } catch (e) {
+        notify(errorInfo(e).message, 6000);
+      } finally {
+        logoutLoading.value = false;
+      }
       return;
     }
     const pending = service.logout();
@@ -153,6 +176,7 @@ export const useApp = defineStore("app", () => {
     chatDrafts,
     chatStates,
     questionStates,
+    requestStates,
     authorized,
     authError,
     authLoading,

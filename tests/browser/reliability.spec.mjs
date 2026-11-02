@@ -1,0 +1,308 @@
+import { test, expect } from "@playwright/test";
+import { mockApi } from "./api.mjs";
+import fs from "node:fs/promises";
+import path from "node:path";
+let api, errors;
+test.beforeEach(async ({ context, page }) => {
+  api = await mockApi(context);
+  errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (message) => {
+    if (
+      ["warning", "error"].includes(message.type()) &&
+      !message.text().startsWith("Failed to load resource:")
+    )
+      errors.push(message.text());
+  });
+});
+test.afterEach(() => {
+  expect(errors).toEqual([]);
+  expect(api.unknown).toEqual([]);
+});
+async function payment(page) {
+  await page.goto(`/orders/${api.order.id}?details=1`);
+  await page.locator(".detail-row").filter({ hasText: "Оплата" }).click();
+  await expect(
+    page.getByRole("button", { name: "Перейти к оплате", exact: true }),
+  ).toBeVisible();
+}
+async function bank(page) {
+  const popup = page.waitForEvent("popup");
+  await page
+    .getByRole("button", { name: "Перейти к оплате", exact: true })
+    .click();
+  const tab = await popup;
+  await tab.waitForLoadState();
+  return tab;
+}
+async function returned(page, tab) {
+  await tab.close();
+  await page.bringToFront();
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(new Event("pageshow"));
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+}
+for (const status of ["pending", "succeeded", "failed"])
+  test(`bank return reads server ${status} without replaying commands`, async ({
+    page,
+  }) => {
+    await payment(page);
+    const tab = await bank(page);
+    const before = api.reads;
+    api.order.payment.status = status;
+    if (status === "succeeded") api.order.paymentStatus = "paid";
+    await returned(page, tab);
+    await expect.poll(() => api.reads).toBeGreaterThan(before);
+    if (status === "pending") {
+      await expect(
+        page.getByRole("button", { name: "Обновить статус оплаты" }),
+      ).toBeVisible();
+      await page.waitForTimeout(400);
+      expect(api.reads).toBe(before + 1);
+    } else
+      await expect(page.locator(".order-outcome h1")).toContainText(
+        status === "succeeded" ? "получена" : "не прошла",
+      );
+    expect(
+      api.calls.filter(
+        (c) => c.method === "POST" && /\/(payment|confirm)$/.test(c.path),
+      ),
+    ).toEqual([]);
+  });
+test("return network error retains manual retry and recovers paid state", async ({
+  page,
+}) => {
+  await payment(page);
+  const tab = await bank(page);
+  api.orderError = 503;
+  await returned(page, tab);
+  await expect(page.locator('.payment-panel [role="alert"]')).toBeVisible();
+  api.orderError = 0;
+  api.order.paymentStatus = "paid";
+  await page.getByRole("button", { name: "Обновить статус оплаты" }).click();
+  await expect(page.locator(".order-outcome h1")).toContainText("получена");
+});
+test("expired session on return cannot display payment success", async ({
+  page,
+}) => {
+  await payment(page);
+  const tab = await bank(page);
+  api.orderError = 401;
+  api.expired = true;
+  await returned(page, tab);
+  await expect(
+    page
+      .getByRole("button", { name: /Войти через Telegram|Попробовать снова/ })
+      .first(),
+  ).toBeVisible();
+  await expect(page.locator(".order-outcome")).toHaveCount(0);
+});
+test("unmounted payment sheet does not refresh on return", async ({ page }) => {
+  await payment(page);
+  const tab = await bank(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const reads = api.reads;
+  await returned(page, tab);
+  await page.waitForTimeout(400);
+  expect(api.reads).toBe(reads);
+});
+async function manager(page) {
+  await page.goto("/manager");
+  await page.locator(".manager-order-picker").click();
+  await page
+    .getByRole("dialog")
+    .getByText(api.order.previewName, { exact: true })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Спросить: Где сейчас заказ?" }),
+  ).toBeVisible();
+}
+async function remountManager(page) {
+  await page.getByRole("link", { name: "Главная", exact: true }).click();
+  await page.locator(".home-screen .manager-avatar").click();
+  await expect(page.locator(".manager-heading")).toBeVisible();
+}
+test("accepted request with lost response keeps key across navigation, then renews", async ({
+  page,
+}) => {
+  await manager(page);
+  api.loseResponse = true;
+  await page
+    .getByRole("button", { name: "Спросить: Где сейчас заказ?" })
+    .click();
+  await expect(page.getByRole("alert").first()).toBeVisible();
+  await remountManager(page);
+  await page
+    .getByRole("button", { name: "Спросить: Где сейчас заказ?" })
+    .click();
+  await expect(
+    page.getByText("Обращение сохранено сервером.", { exact: true }),
+  ).toBeVisible();
+  expect(api.keys).toHaveLength(2);
+  expect(api.keys[0]).toBe(api.keys[1]);
+  expect(api.records.size).toBe(1);
+  await page
+    .getByRole("button", { name: "Спросить: Где сейчас заказ?" })
+    .click();
+  await expect.poll(() => api.keys.length).toBe(3);
+  expect(api.keys[2]).not.toBe(api.keys[0]);
+});
+test("logout clears pending request and drafts before another user enters", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.Telegram = {
+      WebApp: {
+        initData: "fixture-native-init-data",
+        isVersionAtLeast: () => false,
+      },
+    };
+  });
+  await manager(page);
+  api.loseResponse = true;
+  await page
+    .getByRole("button", { name: "Спросить: Где сейчас заказ?" })
+    .click();
+  await expect(page.getByRole("alert").first()).toBeVisible();
+  const key = api.keys[0];
+  await page.getByRole("link", { name: "Профиль", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Выйти из аккаунта", exact: true })
+    .click();
+  await expect(
+    page.getByText("Вы вышли из аккаунта.", { exact: false }),
+  ).toBeVisible();
+  api.user = "another-fixture-user";
+  // Login through the same app/store; no page reload or test-only store mutation.
+  await page
+    .getByRole("button", { name: /Попробовать снова|Обновить сессию/ })
+    .first()
+    .click();
+  await page.getByRole("link", { name: "Главная", exact: true }).click();
+  await page.locator(".home-screen .manager-avatar").click();
+  await page.locator(".manager-order-picker").click();
+  await page
+    .getByRole("dialog")
+    .getByText(api.order.previewName, { exact: true })
+    .first()
+    .click();
+  await page
+    .getByRole("button", { name: "Спросить: Где сейчас заказ?" })
+    .click();
+  await expect.poll(() => api.keys.length).toBe(2);
+  expect(api.keys[1]).not.toBe(key);
+});
+test("orders error retries, dialog traps focus and Escape restores focus", async ({
+  page,
+}) => {
+  api.listError = 503;
+  await page.goto("/orders");
+  await expect(page.getByRole("alert")).toBeVisible();
+  api.listError = 0;
+  await page
+    .getByRole("button", { name: "Попробовать снова", exact: true })
+    .click();
+  await expect(
+    page.getByText(api.order.previewName, { exact: true }).first(),
+  ).toBeVisible();
+  await page.locator(".stage-trigger").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press("Tab");
+    expect(
+      await page.evaluate(
+        () => !!document.activeElement?.closest('[role="dialog"]'),
+      ),
+    ).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".stage-trigger")).toBeFocused();
+});
+test("unconnected general chat announces limitation and preserves draft; cart is disabled", async ({
+  page,
+}) => {
+  await page.goto("/chats");
+  await expect(page.locator(".general-question")).toContainText(
+    "Отправка пока недоступна",
+  );
+  await page.locator(".general-question").click();
+  await page
+    .getByRole("textbox", { name: "Сообщение", exact: true })
+    .fill("Локальный черновик");
+  await expect(
+    page.getByRole("button", { name: "Отправить сообщение" }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "‹ Назад", exact: true }).click();
+  await page.locator(".general-question").click();
+  await expect(
+    page.getByRole("textbox", { name: "Сообщение", exact: true }),
+  ).toHaveValue("Локальный черновик");
+  await page.goto("/catalog");
+  await expect(
+    page.getByRole("button", { name: "Корзина пока недоступна" }),
+  ).toBeDisabled();
+});
+for (const [width, height] of [
+  [375, 812],
+  [768, 1024],
+  [1440, 900],
+])
+  test(`screens and keyboard dialog ${width}`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height });
+    for (const [label, url] of [
+      ["checkout", `/orders/${api.order.id}?checkout=1`],
+      ["details", `/orders/${api.order.id}?details=1`],
+      ["manager", "/manager"],
+      ["general-chat", "/chats?general=1"],
+    ]) {
+      await page.goto(url);
+      await page.waitForTimeout(800);
+      await page.evaluate(() => document.fonts.ready);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      const out = process.env.MAJLIS_SCREENSHOTS || testInfo.outputDir;
+      await fs.mkdir(out, { recursive: true });
+      await page.screenshot({
+        path: path.join(out, `${label}-${width}.png`),
+        fullPage: true,
+      });
+      if (label === "details") {
+        await page.getByRole("button", { name: /Состав/ }).click();
+        await expect(page.locator("#detail-items")).toBeVisible();
+        await expect(page.locator("#detail-items")).toHaveCSS(
+          "padding-left",
+          "52px",
+        );
+        await page.screenshot({
+          path: path.join(out, `items-${width}.png`),
+          fullPage: true,
+        });
+        await page.locator(".detail-row").filter({ hasText: "Оплата" }).click();
+        await page
+          .getByRole("button", { name: "Перейти к оплате", exact: true })
+          .waitFor();
+        await page.screenshot({
+          path: path.join(out, `payment-${width}.png`),
+          fullPage: true,
+        });
+      }
+    }
+    api.order.source = "avito";
+    await page.goto(`/orders/${api.order.id}?checkout=1`);
+    await expect(page.locator(".avito")).toBeVisible();
+  });
+
+test("compact order items retain the narrow-screen breakpoint", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 359, height: 812 });
+  await page.goto(`/orders/${api.order.id}?details=1`);
+  await page.getByRole("button", { name: /Состав/ }).click();
+  await expect(page.locator("#detail-items")).toHaveCSS("padding-left", "0px");
+});

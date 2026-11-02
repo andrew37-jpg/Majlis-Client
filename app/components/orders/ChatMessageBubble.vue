@@ -20,15 +20,16 @@ defineProps<{ m: ChatMessage; timeLabel: string }>();
         alt="Прикреплённое изображение"
       /><small
         >{{ timeLabel
-        }}<template v-if="m.authorRole === 'client'">
+        }}<template v-if="m.authorRole === 'client' && (m.readLabel || m.status)">
           ·
           {{
             m.readLabel || (m.status === "sent" ? "Сохранено в чате" : m.status)
           }}</template
         ></small
       ><span
-        v-if="m.sequence != null"
-        :data-sequence="String(m.sequence)"
+        v-if="m.sequence != null || m.id"
+        :data-sequence="m.sequence != null ? String(m.sequence) : undefined"
+        :data-read-message-id="m.id"
         class="read-marker"
       />
     </article>

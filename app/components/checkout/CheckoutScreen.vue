@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAnimatedAmount } from "~/composables/useAnimatedAmount";
 import { supplyDateLabel } from "~/services/order-dates.ts";
 import UiActionRow from "~/components/ui/UiActionRow.vue";
 import UiButton from "~/components/ui/UiButton.vue";
@@ -62,47 +63,9 @@ const order = ref<ReturnType<typeof adaptOrder> | null>(null),
   outcome = ref(""),
   elapsed = ref(false);
 const state = computed(() => paymentState(order.value));
-const animatedTotal = ref<string | number | null | undefined>(null);
-let amountFrame = 0;
+const animatedTotal = useAnimatedAmount(() => order.value?.total);
 const total = computed(() =>
   money(animatedTotal.value ?? order.value?.total, order.value?.currency),
-);
-watch(
-  () => order.value?.total,
-  (value, old) => {
-    cancelAnimationFrame(amountFrame);
-    if (
-      value == null ||
-      old == null ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      animatedTotal.value = value;
-      return;
-    }
-    const from = Number(animatedTotal.value ?? old),
-      target = Number(value),
-      start = performance.now();
-    if (
-      !Number.isFinite(from) ||
-      !Number.isFinite(target) ||
-      Math.abs(from) > Number.MAX_SAFE_INTEGER / 100 ||
-      Math.abs(target) > Number.MAX_SAFE_INTEGER / 100
-    ) {
-      animatedTotal.value = value;
-      return;
-    }
-    const tick = (now: number) => {
-      const t = Math.min((now - start) / 300, 1);
-      animatedTotal.value =
-        t === 1
-          ? value
-          : Math.round(
-              (from + (target - from) * (1 - Math.pow(1 - t, 3))) / 100,
-            ) * 100;
-      if (t < 1) amountFrame = requestAnimationFrame(tick);
-    };
-    amountFrame = requestAnimationFrame(tick);
-  },
 );
 const totalParts = computed(() => splitMoneyLabel(total.value));
 const priceExpiry = computed(() => {
@@ -110,9 +73,7 @@ const priceExpiry = computed(() => {
   return raw && Number.isFinite(Date.parse(raw)) ? new Date(raw) : null;
 });
 const paid = computed(() => state.value.paid);
-const paidDate = computed(() =>
-  supplyDateParts(order.value),
-);
+const paidDate = computed(() => supplyDateParts(order.value));
 const pickup = ref<CdekPickupPoint | null>(null);
 const deliveryLabel = computed(() =>
   deliveryTitle(order.value, pickup.value?.address),
@@ -122,7 +83,9 @@ let disposed = false,
 let entryResolved = false;
 const controller = new AbortController();
 async function refresh() {
-  return applyOrder(await service.order(String(route.params.id), controller.signal));
+  return applyOrder(
+    await service.order(String(route.params.id), controller.signal),
+  );
 }
 async function applyOrder(dto: Order) {
   if (disposed) return;
@@ -131,7 +94,11 @@ async function applyOrder(dto: Order) {
     entryResolved = true;
     if (orderEntryView(order.value, route.query) === "details") {
       await router.replace(
-        orderLocation(order.value!.id, "details", typeof route.query.from === 'string' ? route.query.from : undefined),
+        orderLocation(
+          order.value!.id,
+          "details",
+          typeof route.query.from === "string" ? route.query.from : undefined,
+        ),
       );
       return dto;
     }
@@ -265,7 +232,11 @@ async function primary() {
   if (view.value === "pickup") return savePickup();
   if (view.value === "success")
     return router.replace(
-      orderLocation(order.value!.id, "details", typeof route.query.from === 'string' ? route.query.from : undefined),
+      orderLocation(
+        order.value!.id,
+        "details",
+        typeof route.query.from === "string" ? route.query.from : undefined,
+      ),
     );
   if (state.value.creating || state.value.checking) return checkPayment();
   if (requiresDeliveryChoice(order.value)) {
@@ -275,7 +246,9 @@ async function primary() {
   }
   sheet.value = "method";
 }
-const mainTotal = computed(() => money(order.value?.total, order.value?.currency));
+const mainTotal = computed(() =>
+  money(order.value?.total, order.value?.currency),
+);
 function syncMain() {
   mainBinding?.update({
     text:
@@ -375,7 +348,11 @@ async function pay() {
 }
 async function retryPayment() {
   await router.replace(
-    orderLocation(order.value!.id, "details", typeof route.query.from === 'string' ? route.query.from : undefined),
+    orderLocation(
+      order.value!.id,
+      "details",
+      typeof route.query.from === "string" ? route.query.from : undefined,
+    ),
   );
   app.open("payment", { order: order.value });
 }
@@ -409,7 +386,6 @@ onMounted(async () => {
 onScopeDispose(() => {
   disposed = true;
   mainBinding?.destroy();
-  cancelAnimationFrame(amountFrame);
   controller.abort();
   window.removeEventListener("majlis:checkout-back", backEvent);
 });
@@ -428,7 +404,7 @@ function product(i: OrderItem) {
     @check="checkPayment"
     :actions="{
       delivery: saveDelivery,
-      pickup: async (point: {code:string}) => {
+      pickup: async (point: { code: string }) => {
         staged = point.code;
         await savePickup();
         if (error) throw new Error(error);
@@ -439,7 +415,15 @@ function product(i: OrderItem) {
       pay();
     "
     @manager="change('chat')"
-    @done="router.replace(orderLocation(order!.id, 'details', typeof route.query.from === 'string' ? route.query.from : undefined))"
+    @done="
+      router.replace(
+        orderLocation(
+          order!.id,
+          'details',
+          typeof route.query.from === 'string' ? route.query.from : undefined,
+        ),
+      )
+    "
   />
   <section
     v-else
@@ -463,7 +447,9 @@ function product(i: OrderItem) {
     <template v-if="order">
       <template v-if="view === 'checkout'">
         <div class="buyer-source">
-          <span>{{ order!.source === "avito" ? "Заказ с Авито" : "Заказ" }}</span
+          <span>{{
+            order!.source === "avito" ? "Заказ с Авито" : "Заказ"
+          }}</span
           ><button @click="copy">
             {{ order!.number || "Без номера" }} <Icon name="copy" />
           </button>
@@ -487,7 +473,13 @@ function product(i: OrderItem) {
           <span>{{ order!.itemCount ?? order!.items?.length ?? 0 }} ПОЗ.</span>
         </div>
         <div class="buyer-card buyer-items">
-          <CheckoutItemRow v-for="i in order!.items" :key="i.id" :i="i" :amount="money(i.lineAmount, order!.currency)" @open="product(i)" />
+          <CheckoutItemRow
+            v-for="i in order!.items"
+            :key="i.id"
+            :i="i"
+            :amount="money(i.lineAmount, order!.currency)"
+            @open="product(i)"
+          />
           <p v-if="!order!.items?.length" class="buyer-sub">
             Состав заказа не предоставлен.
           </p>
@@ -499,8 +491,12 @@ function product(i: OrderItem) {
           <UiActionRow class="buyer-row" @click="sheet = 'recipient'">
             <span class="buyer-icon"><Icon name="user" /></span>
             <div class="buyer-grow">
-              <b>{{ order!.delivery?.recipientName || "Уточнить получателя" }}</b
-              ><small>{{ order!.delivery?.phone || "Телефон не указан" }}</small>
+              <b>{{
+                order!.delivery?.recipientName || "Уточнить получателя"
+              }}</b
+              ><small>{{
+                order!.delivery?.phone || "Телефон не указан"
+              }}</small>
             </div>
             <Icon name="arrow" /></UiActionRow
           ><UiActionRow class="buyer-row" @click="change('pickup')">
@@ -664,7 +660,15 @@ function product(i: OrderItem) {
         @open="primary"
         @retry="retryPayment"
         @back="
-          router.replace(orderLocation(order!.id, 'details', typeof route.query.from === 'string' ? route.query.from : undefined))
+          router.replace(
+            orderLocation(
+              order!.id,
+              'details',
+              typeof route.query.from === 'string'
+                ? route.query.from
+                : undefined,
+            ),
+          )
         "
         @manager="change('chat')"
       />
@@ -793,7 +797,15 @@ function product(i: OrderItem) {
       <button
         class="buyer-button buyer-primary"
         @click="
-          router.push(orderLocation(order!.id, 'history', typeof route.query.from === 'string' ? route.query.from : undefined))
+          router.push(
+            orderLocation(
+              order!.id,
+              'history',
+              typeof route.query.from === 'string'
+                ? route.query.from
+                : undefined,
+            ),
+          )
         "
       >
         История и отслеживание

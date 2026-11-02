@@ -8,15 +8,15 @@ const props = defineProps({
   swipe: Boolean,
   variant: String,
 });
-const emit = defineEmits<{ "close": [] }>();
+const emit = defineEmits<{ close: [] }>();
 const titleId = `sheet-title-${useId()}`;
 const panel = ref<HTMLElement | null>(null),
   confirm = ref(false);
 const continueButton = ref<HTMLButtonElement | null>(null);
 let previous: HTMLElement | null,
   draftFocus: HTMLElement | null,
-  bodyStyle: Record<string,string> | undefined,
-  scrollPosition: {x:number;y:number} | undefined,
+  bodyStyle: Record<string, string> | undefined,
+  scrollPosition: { x: number; y: number } | undefined,
   swipeStart: number | null | undefined,
   disposed = false;
 function focusable() {
@@ -55,7 +55,11 @@ function touchEnd(e: TouchEvent) {
 function close() {
   if (props.busy) return;
   if (props.dirty) {
-    if (!confirm.value) draftFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (!confirm.value)
+      draftFocus =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
     confirm.value = true;
   } else emit("close");
 }
@@ -91,7 +95,10 @@ function key(e: KeyboardEvent) {
   }
 }
 onMounted(async () => {
-  previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  previous =
+    document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
   scrollPosition = { x: window.scrollX, y: window.scrollY };
   bodyStyle = Object.fromEntries(
     (["overflow", "position", "top", "left", "width"] as const).map((key) => [
@@ -224,9 +231,9 @@ onBeforeUnmount(() => {
     transition: none;
   }
 }
-</style>
 
-<style scoped>
+/* Variant rules: keep cascade order explicit. */
+
 .sheet.reference-sheet {
   font-family: var(--font);
   padding: 33px 18px
@@ -266,9 +273,9 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   z-index: 2;
 }
-</style>
 
-<style scoped>
+/* Variant rules: keep cascade order explicit. */
+
 :global(body:has(.reference-sheet) main.app-sheet-depth) {
   transform: none;
   filter: none;
@@ -276,35 +283,101 @@ onBeforeUnmount(() => {
 :global(.sheet-overlay:has(.reference-sheet)) {
   background: rgba(0, 0, 0, 0.45);
 }
-</style>
-<style scoped>
-:global(main:has(> .order-outcome)) {
-  padding-top: 0;
-}
-:global(main > .order-outcome) {
-  margin-inline: -6px;
-}
-</style>
 
-<style scoped>
+/* Variant rules: keep cascade order explicit. */
+
+/* Variant rules: keep cascade order explicit. */
+
 .sheet.about-sheet {
   width: min(100%, 420px);
-  padding: 12px 15px calc(24px + max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)));
+  padding: 12px 15px
+    calc(24px + max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)));
   background: #101225;
   border: 0;
-  border-radius: 32px;
+  border-radius: var(--radius-sheet);
 }
-.sheet.about-sheet .handle { position: static; flex-shrink: 0; transform: none; width: 40px; height: 5px; margin: 0 auto 16px; border-radius: 8px; background: #505366; }
-.sheet.about-sheet h2 { font-family: Unbounded, sans-serif; font-size: 23px; font-weight: 500; line-height: 1.2; letter-spacing: -.055em; margin: 0 0 14px; padding: 0; }
-.sheet.about-sheet :deep(.card) { background: #0c0f22; border: 0; box-shadow: none; border-radius: 26px; padding: 0 16px; }
-.sheet.about-sheet :deep(.item) { padding: 14px 0; border: 0; border-bottom: 1px solid #ffffff16; }
-.sheet.about-sheet :deep(.item:last-child) { border-bottom: 0; }
-.sheet.about-sheet :deep(.item strong) { font-family: Onest, sans-serif; font-size: 16px; font-weight: 500; line-height: 1.3; }
-.sheet.about-sheet :deep(.item p) { font-family: Onest, sans-serif; font-size: 14px; font-weight: 400; line-height: 1.45; color: #90919f; margin: 4px 0 0; }
-.sheet.about-sheet :deep(.sheet-content > .button) { width: 100%; min-height: 58px; margin-top: 8px; padding: 16px; border: 0; border-radius: 30px; background: #232638; color: white; font: 600 16px Onest, sans-serif; }
-</style>
+.sheet.about-sheet .handle {
+  position: static;
+  flex-shrink: 0;
+  transform: none;
+  width: 40px;
+  height: 5px;
+  margin: 0 auto 16px;
+  border-radius: 8px;
+  background: #505366;
+}
+.sheet.about-sheet h2 {
+  font-family: var(--heading);
+  font-size: 23px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.055em;
+  margin: 0 0 14px;
+  padding: 0;
+}
+.sheet.about-sheet :deep(.card) {
+  background: #0c0f22;
+  border: 0;
+  box-shadow: none;
+  border-radius: 26px;
+  padding: 0 16px;
+}
+.sheet.about-sheet :deep(.item) {
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 1px solid #ffffff16;
+}
+.sheet.about-sheet :deep(.item:last-child) {
+  border-bottom: 0;
+}
+.sheet.about-sheet :deep(.item strong) {
+  font-family: var(--font);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.sheet.about-sheet :deep(.item p) {
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: #90919f;
+  margin: 4px 0 0;
+}
+.sheet.about-sheet :deep(.sheet-content > .button) {
+  width: 100%;
+  min-height: 58px;
+  margin-top: 8px;
+  padding: 16px;
+  border: 0;
+  border-radius: 30px;
+  background: #232638;
+  color: white;
+  font:
+    600 16px Onest,
+    sans-serif;
+}
 
-<style scoped>
-.sheet.stages-sheet { width: min(100%, 440px); max-height: min(78dvh, calc(var(--viewport-height, 100dvh) - max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) - 24px)); overflow-y: auto; overscroll-behavior: contain; padding: 36px 20px calc(20px + max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px))); border-radius: 28px 28px 20px 20px; }
-.sheet.stages-sheet h2 { margin: 0 0 12px; padding-right: 30px; font-size: 22px; }
+/* Variant rules: keep cascade order explicit. */
+
+.sheet.stages-sheet {
+  width: min(100%, 440px);
+  max-height: min(
+    78dvh,
+    calc(
+      var(--viewport-height, 100dvh) -
+        max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) - 24px
+    )
+  );
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 36px 20px
+    calc(20px + max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)));
+  border-radius: 28px 28px 20px 20px;
+}
+.sheet.stages-sheet h2 {
+  margin: 0 0 12px;
+  padding-right: 30px;
+  font-size: 22px;
+}
 </style>

@@ -19,6 +19,8 @@ const props = defineProps({
   refreshing: Boolean,
   presentation: { type: Object as PropType<ChatPresentation>, default: () => ({}) },
   general: Boolean,
+  refreshable: Boolean,
+  unavailableNote: String,
 });
 const emit = defineEmits<{ "update:modelValue": [value: string]; "send": []; "more": []; "refresh": []; "attachment": [] }>();
 const attachment = ref(false);
@@ -36,14 +38,14 @@ function send(text: string) {
       <button @click="emit('refresh')">Повторить</button>
     </UiInlineError>
     <button
-      v-if="!general"
+      v-if="!general || refreshable"
       class="text-button reader-refresh"
       :disabled="loading || refreshing"
       @click="emit('refresh')"
     >
       {{ refreshing ? "Обновляем…" : "Обновить сообщения" }}
     </button>
-    <ChatComposer :model-value="modelValue" :loading="loading" :sending="sending" :can-send="canSend" :presentation="presentation" :attachment="attachment" @update:model-value="emit('update:modelValue', $event)" @send="send" @attachment="presentation.attachments ? emit('attachment') : (attachment = !attachment)" />
+    <ChatComposer :unavailable-note="unavailableNote" :model-value="modelValue" :loading="loading" :sending="sending" :can-send="canSend" :presentation="presentation" :attachment="attachment" @update:model-value="emit('update:modelValue', $event)" @send="send" @attachment="presentation.attachments ? emit('attachment') : (attachment = !attachment)" />
   </section>
 </template>
 <style src="./chat-reference.css"></style>

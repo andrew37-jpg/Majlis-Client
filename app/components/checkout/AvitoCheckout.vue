@@ -1,10 +1,16 @@
 <script setup lang="ts">
+import AvitoRecipientForm from "./AvitoRecipientForm.vue";
 import { supplyDateLabel } from "~/services/order-dates.ts";
 import AvitoItemSummary from "~/components/checkout/AvitoItemSummary.vue";
 import UiActionRow from "~/components/ui/UiActionRow.vue";
 import UiButton from "~/components/ui/UiButton.vue";
 import UiInlineError from "~/components/ui/UiInlineError.vue";
-import type { CheckoutExperience, CheckoutActions, Accessory, LegalRow } from '~/types/checkout';
+import type {
+  CheckoutExperience,
+  CheckoutActions,
+  Accessory,
+  LegalRow,
+} from "~/types/checkout";
 import type { Order } from "~/types/domain";
 import type { PropType } from "vue";
 import { errorInfo } from "~/utils/errors";
@@ -36,7 +42,10 @@ const props = defineProps({
   manualCheck: Boolean,
   checkingBusy: Boolean,
   order: { type: Object as PropType<Order>, required: true },
-  experience: { type: Object as PropType<CheckoutExperience>, default: () => ({}) },
+  experience: {
+    type: Object as PropType<CheckoutExperience>,
+    default: () => ({}),
+  },
   actions: { type: Object as PropType<CheckoutActions>, default: () => ({}) },
   status: { type: String, default: "checkout" },
   initialView: { type: String, default: "checkout" },
@@ -44,10 +53,19 @@ const props = defineProps({
   initialSearch: { type: String, default: "" },
   initialPoint: String,
   initialPhone: String,
-  initialMessages: { type: Array as PropType<{text:string;answer?:string}[]>, default: () => [] },
-  initialToast: Object as PropType<Accessory | {name:string;price?:never}>,
+  initialMessages: {
+    type: Array as PropType<{ text: string; answer?: string }[]>,
+    default: () => [],
+  },
+  initialToast: Object as PropType<Accessory | { name: string; price?: never }>,
 });
-const emit = defineEmits<{ "manager": []; "done": []; "pay": []; "delivery": [code: string]; "check": [] }>();
+const emit = defineEmits<{
+  manager: [];
+  done: [];
+  pay: [];
+  delivery: [code: string];
+  check: [];
+}>();
 const page = ref(props.initialView),
   sheet = ref(props.initialSheet || ""),
   query = ref(props.initialSearch),
@@ -56,7 +74,9 @@ const page = ref(props.initialView),
   pending = ref(false),
   error = ref(""),
   phoneError = ref(""),
-  toast = ref<Accessory | {name:string;price?:never} | null>(props.initialToast || null),
+  toast = ref<Accessory | { name: string; price?: never } | null>(
+    props.initialToast || null,
+  ),
   draft = ref(""),
   messages = ref(props.initialMessages),
   accessory = ref(props.experience.accessories?.[0]),
@@ -93,20 +113,20 @@ const current = computed(() =>
   ["checking", "success"].includes(props.status) ? props.status : page.value,
 );
 const dates = computed(
-  () =>
-    props.experience.dateLabel ||
-    supplyDateLabel(props.order),
+  () => props.experience.dateLabel || supplyDateLabel(props.order),
 );
 const titles = computed(
   () =>
-    ({
-      recipient: "Получатель",
-      after: "Как поедет заказ",
-      terms: "Условия заказа",
-      method: `Оплата ${total.value}`,
-      payfor: "Оплатить может другой",
-      legal: legal.value?.title || "",
-    } as Record<string,string>)[sheet.value] || "",
+    (
+      ({
+        recipient: "Получатель",
+        after: "Как поедет заказ",
+        terms: "Условия заказа",
+        method: `Оплата ${total.value}`,
+        payfor: "Оплатить может другой",
+        legal: legal.value?.title || "",
+      }) as Record<string, string>
+    )[sheet.value] || "",
 );
 let toastTimer: ReturnType<typeof setTimeout> | undefined,
   scroll = 0;
@@ -140,12 +160,13 @@ async function run(fn: () => Promise<unknown>) {
     await fn();
   } catch (e) {
     error.value =
-      errorInfo(e).message || "Не удалось выполнить действие. Повторите попытку.";
+      errorInfo(e).message ||
+      "Не удалось выполнить действие. Повторите попытку.";
   } finally {
     pending.value = false;
   }
 }
-function isAdded(a: {id?:string}) {
+function isAdded(a: { id?: string }) {
   return addons.value.some((i) => i.id === a.id);
 }
 async function toggle(a: Accessory | undefined) {
@@ -310,7 +331,18 @@ onBeforeUnmount(() => {
         </div>
         <div class="av-card av-items">
           <div v-for="(item, i) in order.items" :key="item.id" class="av-row">
-            <AvitoItemSummary :item="item" :i="i" @open="i === 0 ? go('product') : ((accessory = experience.accessories?.find(a => a.id === item.id)), accessory ? show('accessory') : manager())" />
+            <AvitoItemSummary
+              :item="item"
+              :i="i"
+              @open="
+                i === 0
+                  ? go('product')
+                  : ((accessory = experience.accessories?.find(
+                      (a) => a.id === item.id,
+                    )),
+                    accessory ? show('accessory') : manager())
+              "
+            />
             <strong>{{ money(item.lineAmount, order.currency) }}</strong
             ><button
               v-if="i"
@@ -395,7 +427,7 @@ onBeforeUnmount(() => {
                     ]
                       .filter(Boolean)
                       .join(" · ")
-                  : order.delivery?.city || ''
+                  : order.delivery?.city || ""
               }}</small></span
             ><Icon name="arrow" />
           </UiActionRow>
@@ -658,7 +690,9 @@ onBeforeUnmount(() => {
           >
         </div></template
       >
-      <UiInlineError v-if="error && !sheet" class="av-error" role="alert">{{ error }}</UiInlineError>
+      <UiInlineError v-if="error && !sheet" class="av-error" role="alert">{{
+        error
+      }}</UiInlineError>
       <footer v-if="current !== 'checking'" class="av-footer">
         <template v-if="['checkout', 'product'].includes(current)"
           ><div class="av-pay-row">
@@ -691,7 +725,9 @@ onBeforeUnmount(() => {
           @click="send()"
         >
           Отправить</UiButton
-        ><UiButton v-else class="av-primary" @click="emit('done')">Готово</UiButton>
+        ><UiButton v-else class="av-primary" @click="emit('done')"
+          >Готово</UiButton
+        >
       </footer>
     </div>
     <div v-if="toast" class="av-toast" role="status" :inert="!!sheet">
@@ -740,31 +776,16 @@ onBeforeUnmount(() => {
             }}
           </UiButton></template
         >
-        <form v-else-if="sheet === 'recipient'" @submit.prevent="saveRecipient">
-          <p>СДЭК выдаёт заказ по паспорту, поэтому ФИО как в документе.</p>
-          <label
-            >Фамилия, имя, отчество<input
-              v-model="recipient"
-              autocomplete="name"
-              :readonly="!actions.recipient" /></label
-          ><label
-            >Телефон<input
-              v-model="phone"
-              autocomplete="tel"
-              inputmode="tel"
-              :class="{ invalid: phoneError }"
-              :aria-invalid="!!phoneError"
-              :readonly="!actions.recipient"
-              @input="phoneError = ''"
-          /></label>
-          <UiInlineError v-if="phoneError" class="av-error" role="alert">
-            {{ phoneError }}
-          </UiInlineError>
-          <UiButton class="av-primary" :disabled="pending || !actions.recipient">
-            Сохранить
-          </UiButton>
-          <p v-if="!actions.recipient">Изменение данных — через менеджера.</p>
-        </form>
+        <AvitoRecipientForm
+          v-else-if="sheet === 'recipient'"
+          v-model:recipient="recipient"
+          v-model:phone="phone"
+          :editable="!!actions.recipient"
+          :pending="pending"
+          :phone-error="phoneError"
+          @clear-error="phoneError = ''"
+          @save="saveRecipient"
+        />
         <template v-else-if="sheet === 'after'"
           ><p>
             {{
@@ -785,7 +806,9 @@ onBeforeUnmount(() => {
               <span>{{ step.date }}</span>
             </div>
           </div>
-          <UiButton class="av-secondary" @click="close">Понятно</UiButton></template
+          <UiButton class="av-secondary" @click="close"
+            >Понятно</UiButton
+          ></template
         >
         <template v-else-if="sheet === 'terms'"
           ><p>
@@ -809,7 +832,9 @@ onBeforeUnmount(() => {
               ><Icon name="arrow" />
             </UiActionRow>
           </div>
-          <UiButton class="av-secondary" @click="close">Понятно</UiButton></template
+          <UiButton class="av-secondary" @click="close"
+            >Понятно</UiButton
+          ></template
         >
         <template v-else-if="sheet === 'legal'"
           ><p>
@@ -898,7 +923,9 @@ onBeforeUnmount(() => {
             Создание ссылки пока недоступно.
           </p></template
         >
-        <UiInlineError v-if="error" class="av-error" role="alert">{{ error }}</UiInlineError>
+        <UiInlineError v-if="error" class="av-error" role="alert">{{
+          error
+        }}</UiInlineError>
       </div></BottomSheet
     >
   </div>

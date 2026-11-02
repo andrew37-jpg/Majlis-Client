@@ -792,23 +792,29 @@ html:where([data-majlis-ui="client"]),
   justify-content: center;
   align-items: flex-end;
   background: rgba(0, 0, 0, 0.58);
-  animation: majlis-client-fade var(--duration);
+  animation: none;
 }
+/* Dialog base. Opening/closing motion is owned by BottomSheet transitions; theme variants stay in that component. */
 :where(html[data-majlis-ui="client"]) .sheet {
   position: relative;
-  background: var(--sheet);
   backdrop-filter: blur(24px);
   padding: 32px 18px
     calc(25px + max(var(--safe-bottom), env(safe-area-inset-bottom)));
-  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-  width: 100%;
-  max-width: 430px;
-  max-height: calc(var(--viewport-height) - 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  animation: majlis-client-slide var(--duration);
+  animation: none;
   outline: none;
   box-shadow: 0 -1px 0 #ffffff05;
+  background: var(--sheet);
+  border-radius: var(--radius-sheet);
+  width: calc(100% - 12px);
+  max-width: 418px;
+  margin-bottom: 6px;
+  max-height: calc(
+    var(--viewport-height) - max(var(--safe-top), env(safe-area-inset-top)) -
+      18px
+  );
+  scroll-padding-block: 24px;
 }
 :where(html[data-majlis-ui="client"]) .handle {
   position: absolute;
@@ -1014,14 +1020,6 @@ html:where([data-majlis-ui="client"]) {
   border-radius: 14px;
 }
 
-:where(html[data-majlis-ui="client"]) .sheet-overlay,
-:where(html[data-majlis-ui="client"]) .sheet {
-  animation: none;
-}
-:where(html[data-majlis-ui="client"]) .sheet {
-  background: rgba(17, 19, 39, 0.97);
-}
-
 :where(html[data-majlis-ui="client"]) .result {
   display: flex;
   flex-direction: column;
@@ -1070,12 +1068,6 @@ html:where([data-majlis-ui="client"]) {
   background: white;
   border-radius: 50%;
   box-shadow: 0 0 0 3px #aabcf34d;
-}
-:where(html[data-majlis-ui="client"]) .sheet {
-  border-radius: var(--radius-sheet);
-  width: calc(100% - 12px);
-  max-width: 418px;
-  margin-bottom: 6px;
 }
 :where(html[data-majlis-ui="client"]) .hero h1.dates {
   font-size: 72px;
@@ -1184,13 +1176,6 @@ html:where([data-majlis-ui="client"]) {
 }
 :where(html[data-majlis-ui="client"]) .bottom-nav a span {
   white-space: nowrap;
-}
-:where(html[data-majlis-ui="client"]) .sheet {
-  max-height: calc(
-    var(--viewport-height) - max(var(--safe-top), env(safe-area-inset-top)) -
-      18px
-  );
-  scroll-padding-block: 24px;
 }
 :where(html[data-majlis-ui="client"]) .sheet h2 {
   font-size: 24px;
@@ -1865,7 +1850,10 @@ html:where([data-majlis-ui="client"]) {
 
 /* Profile-only native header clearance; other sections retain their layout. */
 :where(html[data-majlis-ui="client"]) .has-native-chrome .profile-screen {
-  padding-top: max(0px, calc(var(--profile-native-top, 48px) - var(--safe-top, 0px)));
+  padding-top: max(
+    0px,
+    calc(var(--profile-native-top, 48px) - var(--safe-top, 0px))
+  );
 }
 :where(html[data-majlis-ui="client"]) .profile-screen .profile-received,
 :where(html[data-majlis-ui="client"]) .profile-screen .profile-bind {
@@ -1897,20 +1885,31 @@ html:where([data-majlis-ui="client"]) {
 /* Telegram supplies its own header. Keep a small gap below native chrome. */
 :where(html[data-majlis-ui="client"]) .has-native-chrome {
   --miniapp-top-gap: 20px;
-  padding-top: calc(max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) + var(--miniapp-top-gap));
+  padding-top: calc(
+    max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) +
+      var(--miniapp-top-gap)
+  );
 }
 :where(html[data-majlis-ui="client"]) .has-native-chrome main {
-  min-height: calc(var(--viewport-height) - max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) - var(--miniapp-top-gap));
+  min-height: calc(
+    var(--viewport-height) -
+      max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) -
+      var(--miniapp-top-gap)
+  );
 }
 :where(html[data-majlis-ui="client"]) .has-native-chrome .profile-screen {
-  padding-top: max(0px, calc(var(--profile-native-top, 48px) - var(--safe-top, 0px) - var(--miniapp-top-gap)));
-}
-:where(html[data-majlis-ui="client"]) .has-native-chrome .chat-reader {
-  height: calc(var(--viewport-height) - max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) - var(--miniapp-top-gap) - 104px);
-  min-height: 0;
+  padding-top: max(
+    0px,
+    calc(
+      var(--profile-native-top, 48px) - var(--safe-top, 0px) -
+        var(--miniapp-top-gap)
+    )
+  );
 }
 
 /* Keep the native Mini App menu closer to the bottom without entering the safe area. */
 :where(html[data-majlis-ui="client"]) .has-native-chrome .bottom-nav {
-  bottom: calc(18px + max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)));
+  bottom: calc(
+    18px + max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px))
+  );
 }
