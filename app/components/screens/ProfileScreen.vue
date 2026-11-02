@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { supplyOnDay } from "~/services/order-dates.ts";
+import UserAvatar from "~/components/ui/UserAvatar.vue";
 import ProfileSettings from "~/components/profile/ProfileSettings.vue";
 import DeliveryCalendar from "~/components/profile/DeliveryCalendar.vue";
 import UiActionRow from "~/components/ui/UiActionRow.vue";
@@ -135,9 +136,8 @@ function openDeliveryDay(iso: string) { app.open('day', { date: iso, orders: del
       @retry="loadProfile"
     >
       <div v-if="profileData" class="identity profile-identity">
-        <span class="avatar">{{
-          profileData.user?.displayName?.[0] || "?"
-        }}</span>
+        <UserAvatar :name="profileData.user?.displayName"
+          :user-id="profileData.user?.providerUserId" :user-provider="profileData.user?.provider" />
         <span
           >{{ profileData.user?.displayName || "Имя не указано"
           }}<small

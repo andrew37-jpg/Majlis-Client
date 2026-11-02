@@ -36,7 +36,8 @@ export function homePresentation(order?: Order | null) {
       : progress.current >= 0 ? "Поставка" : orderStatusLabel(order?.statusCode),
     step,
     refunded: cancelled && paymentState(order).refunded,
-    stage: order?.statusCode === "confirmed"
+    stage: progress.awaitingSupply
+      ? "Подготовка к поставке" : order?.statusCode === "confirmed"
       ? `${progress.total} этапов поставки` : orderStageLabel(order),
     route: order?.route || "Поставка в Москву",
     next: progress.next,

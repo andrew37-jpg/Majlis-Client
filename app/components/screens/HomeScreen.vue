@@ -12,6 +12,7 @@ import { useApp } from "~/stores/app.ts";
 import { useService } from "~/composables/useService.ts";
 const { service } = useService();
 import { money } from "~/services/adapters/order.ts";
+import UserAvatar from "~/components/ui/UserAvatar.vue";
 import HomeOrderHero from "~/components/orders/HomeOrderHero.vue";
 import OrderRows from "~/components/orders/OrderRows.vue";
 import ResourceState from "~/components/ui/ResourceState.vue";
@@ -20,7 +21,7 @@ import { orderLocation } from "~/services/order-navigation.ts";
 const app = useApp(),
   router = useRouter();
 const { data, error, loading, load, order, verificationError, pending, verify,
-  presentation, nextStep, otherActive, completedOrders } = useHomeOrders(service);
+  presentation, nextStep, activeOrders, completedOrders } = useHomeOrders(service);
 async function copyTracking() {
   try {
     await copyText(order.value?.delivery?.trackingNumber);
@@ -48,10 +49,8 @@ function sheet(type: string) {
   <section class="home-screen" :class="'home-view-' + presentation.kind">
     <header v-if="!error" class="user-header">
       <button class="text-button identity" @click="router.push('/profile')">
-        <span class="avatar">{{
-          app.profile?.user?.displayName?.[0] || "?"
-        }}</span
-        >{{ app.profile?.user?.displayName || "Профиль" }}
+        <UserAvatar :name="app.profile?.user?.displayName"
+          :user-id="app.profile?.user?.providerUserId" :user-provider="app.profile?.user?.provider" />{{ app.profile?.user?.displayName || "Профиль" }}
         <span class="muted">›</span></button
       ><button
         class="avatar manager-avatar"
@@ -164,12 +163,16 @@ function sheet(type: string) {
             </div>
           </div>
         </button>
-        <template v-if="otherActive.length"
+        <template v-if="activeOrders.length"
           ><div class="section-label split">
-            <span>Активные</span><span>{{ otherActive.length }}</span>
+            <span>Активные</span><span>{{ activeOrders.length }}</span>
           </div>
-          <OrderRows home :orders="otherActive" @select="detail"
+          <OrderRows home :orders="activeOrders" @select="detail"
         /></template>
+        <UiInlineError v-if="data?.completedError" class="error">
+          Не удалось загрузить завершённые заказы. {{ data.completedError }}
+          <button class="text-button" @click="load()">Попробовать снова</button>
+        </UiInlineError>
         <template v-if="completedOrders.length"
           ><div class="section-label split">
             <span>Завершённые</span><span>{{ completedOrders.length }}</span>

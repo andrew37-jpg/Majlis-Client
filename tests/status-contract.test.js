@@ -80,3 +80,18 @@ test("unapproved terminal codes do not infer pickup or cancellation from legacy 
     assert.equal(homePresentation({id,statusCode:"fixture_unapproved",statusName,isCompleted:true}).kind,"unknown");
   }
 });
+
+ test("confirmed order has a start marker without fabricating supply progress", () => {
+  const order = { id, statusCode: "confirmed", statusHistory: [] };
+  const progress = orderProgress(order);
+  assert.equal(progress.awaitingSupply, true);
+  assert.equal(progress.current, -1);
+  assert.equal(progress.done, 0);
+  assert.equal(progress.total, 10);
+  assert.ok(progress.steps.every(step => step.state === "planned"));
+  assert.equal(progress.next.key, "purchased_us");
+  assert.equal(homePresentation(order).stage, "Подготовка к поставке");
+  assert.equal(orderProgress({ ...order, statusCode: "purchased_us" }).awaitingSupply, false);
+  assert.equal(orderProgress({ ...order, statusCode: "purchased_us" }).current, 0);
+  assert.equal(orderProgress({ ...order, statusCode: "unknown" }).awaitingSupply, false);
+});

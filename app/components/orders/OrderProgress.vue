@@ -11,8 +11,11 @@ const progress = computed(() => orderProgress(props.order));
   <template v-if="progress.total">
     <div
       class="client-progress"
+      :class="{ 'awaiting-supply': progress.awaitingSupply }"
       role="img"
-      :aria-label="progress.current >= 0
+      :aria-label="progress.awaitingSupply
+        ? `Заказ подтверждён. Ожидает начала поставки: ${progress.total} этапов.`
+        : progress.current >= 0
         ? `Текущий этап: ${progress.steps[progress.current]?.name}. ${progress.current + 1} из ${progress.total}.`
         : `График поставки: ${progress.total} этапов. Текущий статус: ${order.statusName}.`"
     >
@@ -28,7 +31,7 @@ const progress = computed(() => orderProgress(props.order));
     </div>
     <div class="client-progress-caption">
       <span>{{
-        routeLabel || order.route || "Поставка в Москву"
+        progress.awaitingSupply ? "Ожидает начала поставки" : routeLabel || order.route || "Поставка в Москву"
       }}</span
       ><button class="text-button" @click="$emit('history')">
         Все этапы ›
@@ -55,5 +58,25 @@ const progress = computed(() => orderProgress(props.order));
   margin-block: -8px;
   padding-block: 8px;
   font-size: 12px;
+}
+</style>
+
+<style scoped>
+/* Confirmation marks the start, without claiming the first supply step is done. */
+.client-progress.awaiting-supply {
+  position: relative;
+}
+.client-progress.awaiting-supply::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px #b5bfff55;
 }
 </style>

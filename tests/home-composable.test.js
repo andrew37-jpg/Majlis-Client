@@ -24,8 +24,8 @@ test("home keeps featured order and active/completed grouping", async () => {
     await settle();
     assert.equal(f.home.order.value.id, "a");
     assert.deepEqual(
-      f.home.otherActive.value.map((x) => x.id),
-      ["b"],
+      f.home.activeOrders.value.map((x) => x.id),
+      ["a", "b"],
     );
     assert.deepEqual(
       f.home.completedOrders.value.map((x) => x.id),
@@ -83,4 +83,33 @@ test("verification prevents concurrent calls and aborts on exit without replacin
     f.scope.stop();
     delete globalThis.document;
   }
+});
+
+for (const completed of [false, true]) {
+  test(`home lists its only order when completed=${completed}`, async () => {
+    const item = { id: "only", isCompleted: completed };
+    const f = setup({
+      orders: async ({ scope }) => ({ items: (scope === "completed") === completed ? [item] : [] }),
+      summary: async () => ({ total: 1, completed: Number(completed) }),
+      order: async () => item,
+    });
+    try {
+      await settle();
+      assert.equal(f.home.order.value.id, "only");
+      assert.deepEqual(f.home.activeOrders.value.map(x => x.id), completed ? [] : ["only"]);
+      assert.deepEqual(f.home.completedOrders.value.map(x => x.id), completed ? ["only"] : []);
+    } finally { f.scope.stop(); }
+  });
+}
+test("home list reflects verified server state of the featured order", async () => {
+  globalThis.document = { visibilityState: "visible" };
+  let completed = false;
+  const f = setup({ order: async id => ({ id, isCompleted: completed }) });
+  try {
+    await settle();
+    completed = true;
+    await f.home.verify();
+    assert.deepEqual(f.home.activeOrders.value.map(x => x.id), ["b"]);
+    assert.deepEqual(f.home.completedOrders.value.map(x => x.id), ["a", "c"]);
+  } finally { f.scope.stop(); delete globalThis.document; }
 });

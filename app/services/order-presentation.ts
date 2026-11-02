@@ -31,7 +31,7 @@ export function orderProgress(order?: Order | null) {
     };
   }) : [];
   return {
-    steps, current,
+    steps, current, awaitingSupply,
     done: steps.filter(step => step.state === "completed").length,
     total: steps.length,
     next: current >= 0 ? steps[current + 1] || null : awaitingSupply ? steps[0] || null : null,

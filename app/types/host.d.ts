@@ -7,6 +7,7 @@ export interface HostButton {
 }
 export interface MiniAppSdk {
   initData?: string; viewportHeight?: number;
+  initDataUnsafe?: unknown;
   safeAreaInset?: {top?: number; bottom?: number};
   contentSafeAreaInset?: {top?: number; bottom?: number};
   ready?(): void; expand?(): void; close?(): void;

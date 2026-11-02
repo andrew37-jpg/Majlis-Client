@@ -33,7 +33,7 @@ const {
 } = useResource(async (signal, append = false) => {
   const id = app.selection?.id;
   if (!id) return null;
-  const previous = append === true ? rows.value : [];
+  const previous = append ? rows.value : [];
   const page = await service.requests(
     id,
     { limit: 20, offset: previous.length },

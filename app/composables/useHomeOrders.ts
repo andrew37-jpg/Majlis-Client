@@ -44,18 +44,14 @@ export function useHomeOrders(service: OrdersReader) {
   });
   const presentation = computed(() => homePresentation(order.value));
   const nextStep = computed(() => orderProgress(order.value).next);
-  const otherActive = computed(
-    () =>
-      data.value?.orders.filter(
-        (o) => !o.isCompleted && o.id !== order.value?.id,
-      ) || [],
+  // Keep the summary card and its list row in sync after payment verification.
+  const orders = computed(() =>
+    (data.value?.orders || []).map((item) =>
+      item.id === order.value?.id ? order.value : item,
+    ),
   );
-  const completedOrders = computed(
-    () =>
-      data.value?.orders.filter(
-        (o) => o.isCompleted && o.id !== order.value?.id,
-      ) || [],
-  );
+  const activeOrders = computed(() => orders.value.filter((item) => !item.isCompleted));
+  const completedOrders = computed(() => orders.value.filter((item) => item.isCompleted));
   return {
     data,
     error,
@@ -67,7 +63,7 @@ export function useHomeOrders(service: OrdersReader) {
     verify,
     presentation,
     nextStep,
-    otherActive,
+    activeOrders,
     completedOrders,
   };
 }
