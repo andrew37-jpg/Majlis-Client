@@ -20,6 +20,8 @@ export async function mockApi(context) {
       },
     },
     reads: 0,
+    orderDelay: undefined,
+    products: [],
     orderError: 0,
     listError: 0,
     expired: false,
@@ -93,6 +95,7 @@ export async function mockApi(context) {
           );
     if (p === `/api/client/orders/${state.order.id}`) {
       state.reads++;
+      await state.orderDelay;
       return state.orderError
         ? respond({}, state.orderError)
         : respond(state.order);
@@ -123,8 +126,24 @@ export async function mockApi(context) {
       }
       return respond(state.records.get(key));
     }
-    if (p === "/api/client/categories" || p === "/api/client/products")
-      return respond([]);
+    if (p === "/api/client/categories" || p === "/api/client/products") {
+      const limit = Number(u.searchParams.get("limit") || 20);
+      const offset = Number(u.searchParams.get("offset") || 0);
+      const rows = p === "/api/client/products" ? state.products : [];
+      return respond({
+        items: rows.slice(offset, offset + limit),
+        totalCount: rows.length,
+        limit,
+        offset,
+        hasMore: offset + limit < rows.length,
+      });
+    }
+    if (p.startsWith("/api/client/products/")) {
+      const product = state.products.find(
+        (item) => p === `/api/client/products/${item.id}`,
+      );
+      return product ? respond(product) : respond({}, 404);
+    }
     state.unknown.push(method + " " + p);
     return respond({}, 404);
   });

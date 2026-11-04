@@ -112,3 +112,50 @@ test('explicit browser session clear still aborts all private requests', async (
  assert.ok(signals.every(signal => signal.aborted));
  assert.ok((await pending).every(result => result.status === 'rejected' && result.reason.name === 'AbortError'));
 });
+
+
+test('refresh timeout includes a stalled response body and permits a fresh retry', async (t) => {
+ t.mock.timers.enable({apis: ['setTimeout']});
+ let body, signal, calls = 0, settled = false;
+ const s = make(async (_url, options) => {
+  calls++;
+  if (calls > 1) return json(session());
+  signal = options.signal;
+  return new Response(new ReadableStream({
+   start(controller) {
+    body = controller;
+    controller.enqueue(new TextEncoder().encode('{"accessToken":'));
+    signal.addEventListener('abort', () => controller.error(signal.reason), {once: true});
+   },
+  }), {headers: {'Content-Type': 'application/json'}});
+ });
+ const first = s.refresh();
+ const shared = s.refresh();
+ assert.equal(first, shared);
+ const result = first.then(
+  value => { settled = true; return {value}; },
+  error => { settled = true; return {error}; },
+ );
+ try {
+  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(15001);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(settled, true, 'Headers must not end the response-body timeout');
+  assert.equal(signal.aborted, true);
+  const {error} = await result;
+  assert.equal(error.status, 0);
+  assert.match(error.message, /вовремя/);
+  assert.equal((await s.refresh()).user.id, 'one');
+  assert.equal(calls, 2);
+ } finally {
+  if (!signal.aborted) body.error(new Error('test cleanup'));
+  await result;
+  s.clearSession();
+ }
+});
+
+test('invalid JSON from refresh remains a response error, not a timeout', async () => {
+ const s = make(async () => new Response('{invalid', {headers: {'Content-Type': 'application/json'}}));
+ try { await assert.rejects(s.refresh(), error => error.status === 502); }
+ finally { s.clearSession(); }
+});

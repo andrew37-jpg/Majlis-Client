@@ -12,9 +12,9 @@ const dto = (id, name = "Product") => ({
 });
 const page = (items) => ({ items, hasMore: false, totalCount: items.length });
 const settle = () => new Promise((r) => setImmediate(r));
-function setup(remoteSource, initial = {}) {
+function setup(remoteSource, initial = {}, routeQuery = {}) {
   const scope = effectScope(),
-    route = reactive({ query: {} }),
+    route = reactive({ query: { ...routeQuery } }),
     query = ref(""),
     filter = ref("Все"),
     sort = ref("new");
@@ -242,5 +242,64 @@ test('pending shared models survive product switches without publishing the old 
     assert.equal(f.catalog.product.value.id, 'max');
     assert.equal(f.catalog.modelRows.value[0].id, 'max');
     assert.equal(f.catalog.modelsBusy.value, false);
+  } finally { f.scope.stop(); }
+});
+
+
+for (const items of [[], [dto("detail")]]) {
+  test(`direct product entry loads the list once on return and caches ${items.length} rows`, async () => {
+    const list = deferred();
+    let listCalls = 0;
+    const f = setup({
+      categories: async () => page([]),
+      products: () => { listCalls++; return list.promise; },
+      product: async id => dto(id),
+    }, {}, { product: "detail" });
+    try {
+      await settle();
+      assert.equal(f.catalog.product.value.id, "detail");
+      assert.equal(listCalls, 0);
+      f.route.query.product = undefined;
+      await nextTick();
+      assert.equal(listCalls, 1);
+      assert.equal(f.catalog.remoteBusy.value, true);
+      // Returning again while the list is pending must reuse that request.
+      f.route.query.product = "detail";
+      await settle();
+      f.route.query.product = undefined;
+      await nextTick();
+      assert.equal(listCalls, 1);
+      list.resolve(page(items));
+      await settle();
+      assert.equal(f.catalog.remoteBusy.value, false);
+      assert.deepEqual(f.catalog.rows.value.map(row => row.id), items.map(row => row.id));
+      f.route.query.product = "detail";
+      await settle();
+      f.route.query.product = undefined;
+      await settle();
+      assert.equal(listCalls, 1, "A successful empty list is loaded too");
+    } finally { f.scope.stop(); }
+  });
+}
+
+test("list loaded after direct product entry exposes failure and can be retried", async () => {
+  let fail = true;
+  const f = setup({
+    categories: async () => page([]),
+    product: async id => dto(id),
+    products: async () => {
+      if (fail) throw new Error("list offline");
+      return page([dto("detail")]);
+    },
+  }, {}, { product: "detail" });
+  try {
+    await settle();
+    f.route.query.product = undefined;
+    await settle();
+    assert.equal(f.catalog.remoteError.value, "list offline");
+    fail = false;
+    await f.catalog.loadRemote();
+    assert.equal(f.catalog.remoteError.value, "");
+    assert.equal(f.catalog.rows.value[0].id, "detail");
   } finally { f.scope.stop(); }
 });

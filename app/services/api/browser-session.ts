@@ -38,22 +38,27 @@ export function createBrowserSession({ origin, development = false, ngrokWarning
   function clearSession() {
     epoch++; cancel(timer); timer = undefined; session = null; pending = null; http.setSession(null);
   }
-  async function cookieRequest(path: string) {
+  async function cookieRequest<T>(path: string, consume: (response: Response) => Promise<T>): Promise<T> {
     const error = configurationError(origin);
     if (error) throw new ApiError('configuration', error);
     const headers = {'X-Majlis-Session':'1', 'ngrok-skip-browser-warning':'1'};
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
+    let timedOut = false;
+    const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 15000);
     try {
-      return await fetcher(new URL(path, origin).href, {method:'POST', credentials:'include', headers, cache:'no-store', signal:controller.signal});
-    } catch { throw new ApiError(0, 'Нет связи с сервером. Повторите попытку.'); }
-    finally { clearTimeout(timeout); }
+      const response = await fetcher(new URL(path, origin).href, {method:'POST', credentials:'include', headers, cache:'no-store', signal:controller.signal});
+      // Headers alone do not complete refresh: keep the deadline through body reading.
+      return await consume(response);
+    } catch (error) {
+      if (timedOut) throw new ApiError(0, 'Сервер не ответил вовремя. Повторите запрос.');
+      if (error instanceof ApiError || errorInfo(error).name === 'AbortError') throw error;
+      throw new ApiError(0, 'Нет связи с сервером. Повторите попытку.');
+    } finally { clearTimeout(timeout); }
   }
   function refresh(): Promise<LoginResponse> {
     if (pending) return pending;
     const current = epoch;
-    const work = (async () => {
-      const response = await cookieRequest('/api/auth/client/refresh');
+    const work = cookieRequest('/api/auth/client/refresh', async (response) => {
       if (current !== epoch) throw new DOMException('Aborted','AbortError');
       if (response.status !== 200) {
         if (response.status === 401) { const hadSession = !!session; clearSession(); if (hadSession) onUnauthorized(); }
@@ -76,7 +81,7 @@ export function createBrowserSession({ origin, development = false, ngrokWarning
       const delay = Math.max(1000, (Date.parse(next.expiresAt)-now()) * 0.8);
       timer = schedule(() => { refresh().catch(() => {}); }, Math.min(delay, 2147483647));
       return session;
-    })();
+    });
     pending = work;
     work.finally(() => { if (pending === work) pending = null; }).catch(() => {});
     return work;
@@ -110,8 +115,9 @@ export function createBrowserSession({ origin, development = false, ngrokWarning
       return result;
     },
     async logout() {
-      const response = await cookieRequest('/api/auth/client/logout');
-      if (response.status !== 204) throw new ApiError(response.status,'Выход не подтверждён сервером. Попробуйте снова.');
+      await cookieRequest('/api/auth/client/logout', async (response) => {
+        if (response.status !== 204) throw new ApiError(response.status,'Выход не подтверждён сервером. Попробуйте снова.');
+      });
       clearSession();
     },
   };

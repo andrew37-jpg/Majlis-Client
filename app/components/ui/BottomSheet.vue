@@ -209,11 +209,11 @@ onBeforeUnmount(() => {
 }
 .buyer-sheet-enter-active,
 .buyer-sheet-leave-active {
-  transition: opacity 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: opacity 380ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .buyer-sheet-enter-active .sheet,
 .buyer-sheet-leave-active .sheet {
-  transition: transform 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 380ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 .buyer-sheet-enter-from,
 .buyer-sheet-leave-to {

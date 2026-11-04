@@ -376,12 +376,14 @@ onMounted(async () => {
   mainBinding = bindMainButton(telegram(), primary);
   nativeMain.value = !!mainBinding;
   syncMain();
+  // Register before awaiting: disposal must always be able to remove this listener.
+  window.addEventListener("majlis:checkout-back", backEvent);
   try {
     await refresh();
   } catch (e) {
-    error.value = errorInfo(e).message;
+    if (!disposed && errorInfo(e).name !== "AbortError")
+      error.value = errorInfo(e).message;
   }
-  window.addEventListener("majlis:checkout-back", backEvent);
 });
 onScopeDispose(() => {
   disposed = true;

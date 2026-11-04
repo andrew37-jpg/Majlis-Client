@@ -20,12 +20,25 @@ watch(motionKey, async (next, previous) => {
   routeAnimation?.cancel();
   await nextTick();
   if (generation !== motionGeneration || !motionSurface.value || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (typeof motionSurface.value.animate !== "function") return;
   const nested = (key: string) => key.split("|").slice(1).some(Boolean) || /^\/(orders|result)\//.test(key);
-  const entering = nested(next), leaving = previous && nested(previous) && !entering;
-  const from = entering ? "translateX(22px)" : leaving ? "translateX(-16px)" : "translateY(8px)";
-  routeAnimation = motionSurface.value.animate([
-    { opacity: .45, transform: from }, { opacity: 1, transform: "none" }
-  ], { duration: entering || leaving ? 420 : 260, easing: "cubic-bezier(.22,.8,.2,1)" });
+  const entering = nested(next), leaving = !!previous && nested(previous) && !entering;
+  const tabs = ["/", "/catalog", "/chats", "/profile"];
+  const nextIndex = tabs.indexOf(next.split("|")[0] || "");
+  const previousIndex = tabs.indexOf(previous?.split("|")[0] || "");
+  const tabChange = !entering && !leaving && nextIndex >= 0 && previousIndex >= 0;
+  const direction = tabChange ? Math.sign(nextIndex - previousIndex) : leaving ? -1 : 1;
+  const distance = tabChange ? 14 : 28;
+  // Animate only the arriving surface; no duplicate live screens or API requests.
+  const animation = motionSurface.value.animate([
+    { opacity: 0.78, transform: `translateX(${direction * distance}px)` },
+    { opacity: 1, transform: "translateX(0)" }
+  ], { duration: tabChange ? 300 : 380, easing: "cubic-bezier(.16,1,.3,1)" });
+  routeAnimation = animation;
+  animation.onfinish = () => {
+    animation.cancel();
+    if (routeAnimation === animation) routeAnimation = undefined;
+  };
 });
 const hasNav = computed(
   () =>

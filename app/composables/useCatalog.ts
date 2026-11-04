@@ -36,6 +36,8 @@ export function useCatalog(props: Pick<CatalogProps,"remoteSource"|"items"|"acce
   // List completion must not change the visible product request state.
   const remoteBusy = computed(() => mode.value === "product" ? detailBusy.value : listBusy.value);
   const remoteError = computed(() => mode.value === "product" ? detailError.value : listError.value);
+  // Empty results and failed requests are distinct from a list never requested.
+  let listRequested = false;
   let detailGeneration = 0;
   let generation = 0,
     listController: AbortController | undefined,
@@ -83,6 +85,7 @@ export function useCatalog(props: Pick<CatalogProps,"remoteSource"|"items"|"acce
   });
   async function loadRemote(append = false) {
     if (!props.remoteSource) return;
+    listRequested = true;
     const current = ++generation;
     listController?.abort();
     listController = new AbortController();
@@ -225,10 +228,11 @@ export function useCatalog(props: Pick<CatalogProps,"remoteSource"|"items"|"acce
     },
     { immediate: true },
   );
-  if (props.remoteSource) {
-    loadCategories();
-    if (mode.value === "list") loadRemote();
-  }
+  if (props.remoteSource) loadCategories();
+  watch(mode, (value) => {
+    // A product deep link skips the list initially; returning must load it once.
+    if (props.remoteSource && value === "list" && !listRequested) void loadRemote();
+  }, { immediate: true });
   onScopeDispose(() => {
     generation++;
     detailGeneration++;

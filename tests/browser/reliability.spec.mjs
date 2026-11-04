@@ -306,3 +306,122 @@ test("compact order items retain the narrow-screen breakpoint", async ({
   await page.getByRole("button", { name: /Состав/ }).click();
   await expect(page.locator("#detail-items")).toHaveCSS("padding-left", "0px");
 });
+
+async function trackCheckoutListeners(page) {
+  await page.addInitScript(() => {
+    const listeners = new Set();
+    const add = window.addEventListener.bind(window);
+    const remove = window.removeEventListener.bind(window);
+    window.addEventListener = (type, listener, options) => {
+      if (type === "majlis:checkout-back") listeners.add(listener);
+      return add(type, listener, options);
+    };
+    window.removeEventListener = (type, listener, options) => {
+      if (type === "majlis:checkout-back") listeners.delete(listener);
+      return remove(type, listener, options);
+    };
+    window.checkoutListenerCount = () => listeners.size;
+  });
+}
+
+test("checkout leaves no back listener after leaving during initial loading", async ({
+  page,
+}) => {
+  await trackCheckoutListeners(page);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let release;
+    api.orderDelay = new Promise((resolve) => {
+      release = resolve;
+    });
+    const before = api.reads;
+    try {
+      if (attempt === 0) await page.goto(`/orders/${api.order.id}?checkout=1`);
+      else await page.goBack();
+      await expect.poll(() => api.reads).toBeGreaterThan(before);
+      await expect(
+        page.getByText("Загружаем заказ…", { exact: true }),
+      ).toBeVisible();
+      await page
+        .locator(".client-chrome")
+        .getByRole("button", { name: "Закрыть", exact: true })
+        .click();
+      await expect(page).toHaveURL("http://127.0.0.1:5395/");
+      api.orderDelay = undefined;
+      release();
+      await expect
+        .poll(() => page.evaluate(() => window.checkoutListenerCount()))
+        .toBe(0);
+      expect(
+        await page.evaluate(() =>
+          window.dispatchEvent(
+            new Event("majlis:checkout-back", { cancelable: true }),
+          ),
+        ),
+      ).toBe(true);
+    } finally {
+      api.orderDelay = undefined;
+      release();
+    }
+  }
+});
+
+test("checkout redirect to order details leaves no back listener", async ({
+  page,
+}) => {
+  await trackCheckoutListeners(page);
+  api.order.paymentStatus = "paid";
+  api.order.payment.status = "succeeded";
+  api.order.statusCode = "purchased_us";
+  await page.goto(`/orders/${api.order.id}`);
+  await expect(page).toHaveURL(/details=1/);
+  await expect(
+    page.locator(".detail-row").filter({ hasText: "Оплата" }),
+  ).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.checkoutListenerCount()))
+    .toBe(0);
+});
+
+test("direct product entry returns to a loaded catalog without duplicate list requests", async ({
+  page,
+}) => {
+  const product = {
+    id: "c1000000-0000-4000-8000-000000000001",
+    name: "Товар для проверки возврата",
+    unitPrice: "10000",
+    currency: "RUB",
+    priceOnRequest: false,
+    description: "Описание тестового товара",
+    images: [],
+    options: { memory: [], color: [] },
+  };
+  api.products = [product];
+  await page.goto(`/catalog?product=${product.id}`);
+  await expect(
+    page.getByRole("heading", { name: product.name, exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "‹ Назад", exact: true }).click();
+  await expect(page).toHaveURL("http://127.0.0.1:5395/catalog");
+  await expect(page.getByText(product.name, { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("В каталоге пока пусто", { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("Сервер вернул некорректную страницу каталога.", {
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  expect(
+    api.calls.filter(
+      (call) => call.path === "/api/client/products" && call.method === "GET",
+    ),
+  ).toHaveLength(1);
+  await page.getByText(product.name, { exact: true }).click();
+  await page.getByRole("button", { name: "‹ Назад", exact: true }).click();
+  await expect(page.getByText(product.name, { exact: true })).toBeVisible();
+  expect(
+    api.calls.filter(
+      (call) => call.path === "/api/client/products" && call.method === "GET",
+    ),
+  ).toHaveLength(1);
+});
