@@ -4,10 +4,7 @@ import { errorInfo } from "~/utils/errors";
 import OrderDetailTimeline from "~/components/orders/OrderDetailTimeline.vue";
 import OrderDetailHero from "~/components/orders/OrderDetailHero.vue";
 import { detailPresentation } from "~/services/order-detail-presentation.ts";
-import {
-  orderLocation,
-  orderBackLocation,
-} from "~/services/order-navigation.ts";
+import { orderBackLocation } from "~/services/order-navigation.ts";
 import ProductThumb from "~/components/orders/ProductThumb.vue";
 import { ref, computed, watch, onScopeDispose } from "vue";
 import { useRoute, useRouter } from "#imports";
@@ -134,20 +131,43 @@ function manager() {
             <small>{{
               presentation.progress.current >= 0
                 ? `Сейчас · ${presentation.progress.current + 1} из ${presentation.progress.total}`
-                : "Последнее событие"
+                : presentation.showProgress
+                  ? "Сейчас"
+                  : "Последнее событие"
             }}</small
-            ><small>{{ eventDate(presentation.lastEvent?.startedAt) }}</small>
+            ><small>{{
+              eventDate(
+                presentation.showProgress
+                  ? presentation.currentDate
+                  : presentation.lastEvent?.startedAt,
+              )
+            }}</small>
           </div>
-          <p>{{ presentation.lastEvent?.name || order.statusName }}</p>
+          <p>
+            {{
+              presentation.showProgress
+                ? presentation.currentLabel
+                : presentation.eventLabel
+            }}
+          </p>
           <div v-if="next" class="detail-next">
-            <small>Дальше</small>
+            <div class="split detail-next-caption">
+              <small>Дальше</small>
+              <small v-if="next.workingDayValue"
+                >{{ next.workingDayLabel }} поставки</small
+              >
+            </div>
             <div class="split">
-              <span>{{ next.name }}</span
-              ><strong>{{
-                /^\d+(?:[–-]\d+)?\s*дн$/u.test(next.description)
-                  ? next.description
-                  : next.description || "План уточняется"
-              }}</strong>
+              <span class="detail-next-name" :title="next.name">{{
+                next.label
+              }}</span>
+              <span
+                v-if="next.workingDayValue"
+                class="detail-next-plan"
+                :aria-label="next.description + ' от начала поставки'"
+              >
+                <strong>{{ next.workingDayValue }}</strong>
+              </span>
             </div>
           </div>
           <div
@@ -176,12 +196,12 @@ function manager() {
             aria-controls="detail-timeline"
             @click="history = !history"
           >
-            {{ history ? "Скрыть этапы" : "Все этапы и документы"
+            {{ history ? "Скрыть этапы" : "Все этапы"
             }}<Icon name="arrow" :class="{ rotated: history }" />
           </button>
         </section>
         <OrderDetailTimeline
-          v-if="history && order.statusHistory?.length"
+          v-show="history"
           id="detail-timeline"
           :order="order"
         />
@@ -209,10 +229,9 @@ function manager() {
             ><span class="detail-row-copy"
               ><strong>Состав</strong
               ><small>{{ order.previewName }}</small></span
-            ><b
-              v-if="Number(presentation.count) > 1"
-              class="detail-row-amount"
-              >{{ money(order.total, order.currency) }}</b
+            ><b v-if="order.total != null" class="detail-row-amount">{{
+              money(order.total, order.currency)
+            }}</b
             ><Icon name="arrow" :class="{ rotated: items }" />
           </button>
           <OrderDetailItems v-if="items" :order="order" @external="external" />
@@ -230,7 +249,11 @@ function manager() {
               ><small>{{
                 order.delivery
                   ? [
-                      order.delivery.pickupName || order.delivery.pickupCode,
+                      order.delivery.pickupName ||
+                        [order.delivery.carrier, order.delivery.city]
+                          .filter(Boolean)
+                          .join(" · ") ||
+                        order.delivery.pickupCode,
                       order.delivery.recipientName,
                     ]
                       .filter(Boolean)
@@ -316,7 +339,7 @@ function manager() {
   width: calc(100% + 12px);
 }
 .detail-event p {
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.4;
   margin: 6px 0 8px;
 }
@@ -327,18 +350,33 @@ function manager() {
   margin-top: 8px;
 }
 .detail-next .split {
-  gap: 12px;
-  align-items: baseline;
+  gap: 16px;
+  align-items: end;
   margin-top: 5px;
 }
-.detail-next span {
-  font-size: 16px;
+.detail-next-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
   line-height: 1.4;
 }
-.detail-next strong {
-  font: 500 16px/1.2 var(--heading);
-  letter-spacing: -0.04em;
+.detail-next-plan {
+  flex-shrink: 0;
   text-align: right;
+}
+.detail-next .detail-next-caption {
+  margin-top: 0;
+  align-items: baseline;
+}
+.detail-next-caption small + small {
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.detail-next-plan strong {
+  display: block;
+  font: 500 17px/1.2 var(--heading);
+  letter-spacing: -0.04em;
 }
 .detail-history-toggle {
   display: flex;
@@ -369,7 +407,12 @@ function manager() {
   margin: 8px -6px 0;
   width: calc(100% + 12px);
 }
+.detail-comment > div {
+  flex: 1;
+  min-width: 0;
+}
 .detail-comment .avatar {
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
   background: #e8e9f3;
@@ -380,6 +423,7 @@ function manager() {
   height: 18px;
 }
 .detail-comment p {
+  overflow-wrap: anywhere;
   margin: 4px 0 0;
   font-size: 14px;
   line-height: 1.4;
@@ -436,13 +480,13 @@ function manager() {
 }
 .detail-row-copy strong {
   display: block;
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.4;
   font-weight: 400;
 }
 .detail-row-copy small {
   display: block;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.4;
   margin-top: 2px;
   overflow: hidden;
@@ -450,9 +494,11 @@ function manager() {
   white-space: nowrap;
 }
 .detail-row-amount {
+  max-width: 44%;
   font: 500 15px/1.2 var(--heading);
   letter-spacing: -0.045em;
-  white-space: nowrap;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 .detail-row > svg {
   width: 16px;
@@ -464,7 +510,7 @@ function manager() {
   margin: 8px -6px 0;
   width: calc(100% + 12px);
   min-height: 50px;
-  font-size: 16px;
+  font-size: 14px;
   gap: 10px;
 }
 .detail-manager svg {
@@ -517,12 +563,6 @@ function manager() {
   }
   .detail-row {
     gap: 8px;
-  }
-  .detail-row-copy strong {
-    font-size: 15px;
-  }
-  .detail-row-copy small {
-    font-size: 12px;
   }
   .detail-row-amount {
     font-size: 13px;

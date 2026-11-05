@@ -22,10 +22,6 @@
       "supported": true,
       "missing": []
     },
-    "statuses": {
-      "supported": true,
-      "missing": []
-    },
     "payment": {
       "supported": true,
       "missing": []

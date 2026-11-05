@@ -29,39 +29,50 @@ export function usePaymentPanel(
     awaitingBank = ref(false);
   const state = computed(() => paymentState(order.value));
   let disposed = false;
+  const paymentSheet = app.sheet;
   const controller = new AbortController();
+  const isActive = () =>
+    !disposed && !controller.signal.aborted && app.sheet === paymentSheet;
   onScopeDispose(() => {
     disposed = true;
     controller.abort();
   });
-  async function perform(action: () => Promise<Order>) {
-    if (busy.value) return;
+  async function perform(
+    action: () => Promise<Order>,
+    { blockClose = true } = {},
+  ) {
+    if (!isActive() || busy.value) return false;
     busy.value = true;
-    emit("busy", true);
+    // Keep controls busy during reads, but only mutations must prevent dismissal.
+    // Closing a read-only refresh aborts it through the existing scope controller.
+    if (blockClose) emit("busy", true);
     error.value = "";
     try {
       const result = await action();
-      if (disposed) return;
+      if (!isActive()) return false;
       order.value = adaptOrder(result);
       checked.value = false;
       mustRefresh.value = false;
       emit("updated", result);
+      if (!isActive()) return false;
       if (awaitingBank.value && (state.value.paid || state.value.failed)) {
         app.sheet = null;
         await router.push({
           path: "/orders/" + orderId,
           query: { checkout: "1" },
         });
+        return false;
       }
+      return true;
     } catch (e) {
-      if (!disposed && errorInfo(e).name !== "AbortError") {
+      if (isActive() && errorInfo(e).name !== "AbortError") {
         error.value = errorInfo(e).message;
         // A timeout can happen after the server accepted confirmation. Read before retrying.
         mustRefresh.value = true;
         if (errorInfo(e).status === 409) {
           try {
             const current = await service.order(orderId, controller.signal);
-            if (disposed) return;
+            if (!isActive()) return false;
             order.value = adaptOrder(current);
             checked.value = false;
             mustRefresh.value = false;
@@ -73,10 +84,11 @@ export function usePaymentPanel(
           }
         }
       }
+      return false;
     } finally {
-      if (!disposed) {
+      if (isActive()) {
         busy.value = false;
-        emit("busy", false);
+        if (blockClose) emit("busy", false);
       }
     }
   }
@@ -88,10 +100,18 @@ export function usePaymentPanel(
   const bankReturn = observePaymentReturn(() => refresh());
   onScopeDispose(bankReturn.dispose);
   function refresh() {
-    return perform(() => service.order(orderId, controller.signal));
+    return perform(() => service.order(orderId, controller.signal), {
+      blockClose: false,
+    });
   }
   function confirm() {
-    if (!checked.value || !state.value.canConfirm || mustRefresh.value) return;
+    if (
+      !isActive() ||
+      !checked.value ||
+      !state.value.canConfirm ||
+      mustRefresh.value
+    )
+      return false;
     return perform(() =>
       runPaymentCommand(
         service,
@@ -103,7 +123,8 @@ export function usePaymentPanel(
     );
   }
   function prepare() {
-    if (!state.value.canPrepare || mustRefresh.value) return;
+    if (!isActive() || !state.value.canPrepare || mustRefresh.value)
+      return false;
     return perform(() =>
       runPaymentCommand(
         service,
@@ -115,6 +136,7 @@ export function usePaymentPanel(
     );
   }
   function checkout() {
+    if (!isActive()) return;
     // Re-evaluate expiry at click time, even if the user left the sheet open.
     const url = paymentState(order.value).checkoutUrl;
     if (!url) {
@@ -131,18 +153,18 @@ export function usePaymentPanel(
     }
   }
   async function proceed() {
-    if (busy.value || mustRefresh.value) return;
+    if (!isActive() || busy.value || mustRefresh.value) return;
     if (awaitingBank.value) {
-      await refresh();
-      if (disposed || mustRefresh.value || error.value) return;
+      if (!(await refresh()) || !isActive() || mustRefresh.value || error.value)
+        return;
     }
     if (state.value.canConfirm) {
-      await confirm();
-      if (mustRefresh.value || error.value) return;
+      if (!(await confirm()) || !isActive() || mustRefresh.value || error.value)
+        return;
     }
     if (state.value.canPrepare && !state.value.checkoutUrl) {
-      await prepare();
-      if (mustRefresh.value || error.value) return;
+      if (!(await prepare()) || !isActive() || mustRefresh.value || error.value)
+        return;
     }
     if (state.value.paid || state.value.failed) {
       app.sheet = null;

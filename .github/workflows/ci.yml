@@ -31,11 +31,16 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - name: Check Node.js runtime
+        run: |
+          node --version
+          npm --version
+          node -e 'const fs = require("node:fs"); if (process.versions.node !== fs.readFileSync(".nvmrc", "utf8").trim()) process.exit(1)'
       - name: Install archive tools for source export tests
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends zip unzip
-      - run: npm ci --include=dev --no-audit --no-fund
+      - run: npm ci --include=dev --engine-strict --no-audit --no-fund
       - name: Check deployment scripts
         run: |
           bash -n scripts/ci-deploy-staging.sh

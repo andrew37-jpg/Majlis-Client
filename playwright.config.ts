@@ -21,6 +21,7 @@ export default defineConfig({
       PORT: "5395",
       HOST: "127.0.0.1",
       NUXT_PUBLIC_API_BASE_URL: "https://api.audit.invalid",
+      NUXT_PUBLIC_TELEGRAM_CLIENT_BOT_USERNAME: "majlis_test_bot",
     },
   },
 });

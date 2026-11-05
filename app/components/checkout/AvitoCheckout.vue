@@ -41,6 +41,7 @@ import {
 const props = defineProps({
   manualCheck: Boolean,
   checkingBusy: Boolean,
+  requestError: { type: String, default: "" },
   order: { type: Object as PropType<Order>, required: true },
   experience: {
     type: Object as PropType<CheckoutExperience>,
@@ -85,6 +86,8 @@ const recipient = ref(props.order.delivery?.recipientName || ""),
   phone = ref(props.initialPhone ?? props.order.delivery?.phone ?? "");
 const originalRecipient = ref(recipient.value),
   originalPhone = ref(phone.value);
+const busy = computed(() => pending.value || props.checkingBusy);
+const displayError = computed(() => error.value || props.requestError);
 const total = computed(() => money(props.order.total, props.order.currency));
 const mainItem = computed(() => props.order.items?.[0] || {});
 const addons = computed(() => props.order.items?.slice(1) || []);
@@ -153,7 +156,7 @@ function close() {
   error.value = "";
 }
 async function run(fn: () => Promise<unknown>) {
-  if (pending.value) return;
+  if (busy.value) return;
   pending.value = true;
   error.value = "";
   try {
@@ -216,6 +219,14 @@ async function savePoint() {
   });
 }
 function startPay() {
+  if (busy.value) return;
+  if (
+    !props.order.delivery?.recipientName?.trim() ||
+    !props.order.delivery?.phone?.trim()
+  ) {
+    show("recipient");
+    return;
+  }
   if (requiresDeliveryChoice(props.order)) {
     point.value = "";
     go("pickup");
@@ -279,10 +290,26 @@ watch(query, () => {
 });
 watch(
   () => props.status,
-  () => {
-    close();
-    window.scrollTo(0, 0);
+  (status, previous) => {
+    if (status === "recipient") {
+      page.value = "checkout";
+      show("recipient");
+    } else {
+      if (previous !== undefined) close();
+      if (status === "pickup") {
+        point.value = props.order.delivery?.pickupCode || "";
+        page.value = "pickup";
+      } else if (
+        status === "checkout" &&
+        ["recipient", "pickup"].includes(previous || "")
+      ) {
+        page.value = "checkout";
+      }
+    }
+    if (previous !== undefined && typeof window !== "undefined")
+      window.scrollTo(0, 0);
   },
+  { immediate: true },
 );
 onMounted(() => {
   window.addEventListener("majlis:checkout-back", back);
@@ -347,7 +374,7 @@ onBeforeUnmount(() => {
             ><button
               v-if="i"
               class="av-remove"
-              :disabled="pending || !actions.accessory"
+              :disabled="busy || !actions.accessory"
               :aria-label="`Удалить ${item.name}`"
               @click="
                 toggle(experience.accessories?.find((a) => a.id === item.id))
@@ -381,7 +408,7 @@ onBeforeUnmount(() => {
               ><button
                 class="av-add"
                 :class="{ added: isAdded(a) }"
-                :disabled="pending"
+                :disabled="busy"
                 :aria-label="`${isAdded(a) ? 'Удалить' : 'Добавить'} ${a.name}`"
                 @click="toggle(a)"
               >
@@ -448,7 +475,7 @@ onBeforeUnmount(() => {
         <DeliverySelector
           v-if="actions.delivery"
           :order="order"
-          :disabled="pending"
+          :disabled="busy"
           @save="
             (body) =>
               run(async () => {
@@ -589,7 +616,7 @@ onBeforeUnmount(() => {
               'Есть гарантия?',
             ]"
             :key="q"
-            :disabled="pending"
+            :disabled="busy"
             @click="send(q)"
           >
             {{ q }}
@@ -690,13 +717,16 @@ onBeforeUnmount(() => {
           >
         </div></template
       >
-      <UiInlineError v-if="error && !sheet" class="av-error" role="alert">{{
-        error
-      }}</UiInlineError>
+      <UiInlineError
+        v-if="displayError && !sheet"
+        class="av-error"
+        role="alert"
+        >{{ displayError }}</UiInlineError
+      >
       <footer v-if="current !== 'checking'" class="av-footer">
         <template v-if="['checkout', 'product'].includes(current)"
           ><div class="av-pay-row">
-            <UiButton class="av-primary" :disabled="pending" @click="startPay">
+            <UiButton class="av-primary" :disabled="busy" @click="startPay">
               Оплатить {{ total }}</UiButton
             ><button
               class="av-share"
@@ -712,7 +742,7 @@ onBeforeUnmount(() => {
         ><UiButton
           v-else-if="current === 'pickup' && !actions.delivery"
           class="av-primary"
-          :disabled="!point || pending"
+          :disabled="!point || busy"
           @click="savePoint"
         >
           {{
@@ -721,7 +751,7 @@ onBeforeUnmount(() => {
         ><UiButton
           v-else-if="current === 'chat'"
           class="av-primary"
-          :disabled="pending || !draft.trim()"
+          :disabled="busy || !draft.trim()"
           @click="send()"
         >
           Отправить</UiButton
@@ -744,7 +774,7 @@ onBeforeUnmount(() => {
       variant="avito"
       swipe
       :dirty="dirty"
-      :busy="pending"
+      :busy="busy"
       @close="close"
     >
       <div class="av-sheet-body">
@@ -766,7 +796,7 @@ onBeforeUnmount(() => {
           </div>
           <UiButton
             class="av-primary"
-            :disabled="pending || !actions.accessory"
+            :disabled="busy || !actions.accessory"
             @click="toggle(accessory)"
           >
             {{
@@ -776,16 +806,28 @@ onBeforeUnmount(() => {
             }}
           </UiButton></template
         >
-        <AvitoRecipientForm
-          v-else-if="sheet === 'recipient'"
-          v-model:recipient="recipient"
-          v-model:phone="phone"
-          :editable="!!actions.recipient"
-          :pending="pending"
-          :phone-error="phoneError"
-          @clear-error="phoneError = ''"
-          @save="saveRecipient"
-        />
+        <template v-else-if="sheet === 'recipient'">
+          <AvitoRecipientForm
+            v-model:recipient="recipient"
+            v-model:phone="phone"
+            :editable="!!actions.recipient"
+            :pending="busy"
+            :phone-error="phoneError"
+            @clear-error="phoneError = ''"
+            @save="saveRecipient"
+          />
+          <button
+            v-if="!actions.recipient"
+            type="button"
+            class="av-text"
+            @click="
+              close();
+              manager();
+            "
+          >
+            Вопрос менеджеру
+          </button>
+        </template>
         <template v-else-if="sheet === 'after'"
           ><p>
             {{
@@ -878,7 +920,7 @@ onBeforeUnmount(() => {
               >
             </button>
           </div>
-          <UiButton class="av-primary" :disabled="pending" @click="pay">
+          <UiButton class="av-primary" :disabled="busy" @click="pay">
             Перейти к оплате
           </UiButton>
           <p class="av-center">
@@ -908,13 +950,13 @@ onBeforeUnmount(() => {
           </p>
           <UiButton
             class="av-primary"
-            :disabled="pending || !actions.share"
+            :disabled="busy || !actions.share"
             @click="share(false)"
           >
             Выбрать чат</UiButton
           ><UiButton
             class="av-secondary"
-            :disabled="pending || !actions.share"
+            :disabled="busy || !actions.share"
             @click="share(true)"
           >
             Скопировать ссылку
@@ -923,8 +965,8 @@ onBeforeUnmount(() => {
             Создание ссылки пока недоступно.
           </p></template
         >
-        <UiInlineError v-if="error" class="av-error" role="alert">{{
-          error
+        <UiInlineError v-if="displayError" class="av-error" role="alert">{{
+          displayError
         }}</UiInlineError>
       </div></BottomSheet
     >

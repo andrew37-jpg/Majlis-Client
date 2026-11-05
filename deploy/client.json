@@ -9,6 +9,7 @@
         "PORT": "8080",
         "NUXT_PUBLIC_API_BASE_URL": "${CLIENT_API_BASE_URL:-https://client.inside-test.ru}",
         "NUXT_PUBLIC_MESSENGER": "telegram",
+        "NUXT_PUBLIC_TELEGRAM_CLIENT_BOT_USERNAME": "${NUXT_PUBLIC_TELEGRAM_CLIENT_BOT_USERNAME:-}",
         "NUXT_PUBLIC_YANDEX_MAPS_KEY": "${CLIENT_YANDEX_MAPS_KEY:-}"
       },
       "networks": {

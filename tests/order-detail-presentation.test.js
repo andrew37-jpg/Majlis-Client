@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   detailPresentation,
   detailTimeline,
+  detailTrackingRows,
 } from "../app/services/order-detail-presentation.ts";
 import { orderReferenceFixture } from "./fixtures/order-reference.js";
 test("detail variants preserve payment, transit and receipt facts; unapproved pickup stays neutral", () => {
@@ -44,7 +45,9 @@ test("timeline consists only of actual statusHistory transitions", () => {
   assert.equal(rows.length, order.statusHistory.length);
   assert.equal(rows[0].date, "04.10");
   assert.equal(rows.at(-1).state, "active");
-  assert.ok(rows.every(row => row.state !== "planned" && !row.date.startsWith("≈")));
+  assert.ok(
+    rows.every((row) => row.state !== "planned" && !row.date.startsWith("≈")),
+  );
 });
 test("missing statusHistory never creates fictional events", () => {
   assert.deepEqual(detailTimeline({}), []);
@@ -62,5 +65,116 @@ test("count badge uses provided quantities without assuming two items for every 
   assert.equal(
     detailPresentation({ items: [{ quantity: 3 }, { quantity: 2 }] }).count,
     5,
+  );
+});
+
+const transition = (statusCode, changedAt = "2026-11-03T10:00:00Z") => ({
+  statusCode,
+  changedAt,
+});
+test("tracking separates actual transitions, current status and undated future stages", () => {
+  const order = {
+    statusCode: "purchased_us",
+    paymentStatus: "paid",
+    statusHistory: [transition("purchased_us")],
+  };
+  const rows = detailTrackingRows(order);
+  assert.equal(rows.length, 10);
+  assert.equal(rows[0].source, "history");
+  assert.equal(rows[0].state, "active");
+  assert.equal(rows[0].date, "03.11");
+  assert.ok(
+    rows
+      .slice(1)
+      .every(
+        (row) =>
+          row.source === "plan" &&
+          row.state === "planned" &&
+          row.date === "—" &&
+          row.startedAt === null,
+      ),
+  );
+  assert.equal(rows.at(-1).statusCode, "received_moscow");
+  assert.equal(detailPresentation(order).next.workingDayValue, "2–3");
+});
+test("missing history shows current DTO status without inventing its date or skipped events", () => {
+  const order = {
+    statusCode: "departed_us",
+    paymentStatus: "paid",
+    statusHistory: [],
+  };
+  const rows = detailTrackingRows(order);
+  assert.equal(rows[0].source, "current");
+  assert.equal(rows[0].state, "active");
+  assert.equal(rows[0].date, "—");
+  assert.equal(rows.length, 7);
+  assert.ok(rows.every((row) => row.state !== "completed"));
+  assert.equal(detailPresentation(order).currentDate, null);
+});
+test("tracking preserves repeated transitions and unknown events on a return to an earlier stage", () => {
+  const statusHistory = [
+    transition("purchased_us"),
+    transition("customs"),
+    transition("new_code"),
+    transition("received_us"),
+    transition("received_us"),
+  ];
+  const rows = detailTrackingRows({
+    statusCode: "received_us",
+    paymentStatus: "paid",
+    statusHistory,
+  });
+  assert.deepEqual(
+    rows.filter((row) => row.source === "history").map((row) => row.statusCode),
+    statusHistory.map((row) => row.statusCode),
+  );
+  assert.equal(new Set(rows.map((row) => row.key)).size, rows.length);
+  assert.equal(rows.filter((row) => row.state === "active").length, 1);
+  assert.equal(
+    rows.find((row) => row.source === "plan").statusCode,
+    "international_carrier",
+  );
+});
+test("confirmation, unknown, completed and delivered orders do not gain fabricated delivery stages", () => {
+  const pending = detailTrackingRows({
+    statusCode: "confirmed",
+    paymentStatus: "paid",
+  });
+  assert.equal(pending[0].statusCode, "confirmed");
+  assert.equal(pending[0].date, "—");
+  assert.equal(pending.filter((row) => row.source === "plan").length, 10);
+  for (const extra of [
+    { statusCode: "unapproved" },
+    { isCompleted: true },
+    { delivery: { deliveredAt: "2026-11-04T10:00:00Z" } },
+  ]) {
+    const order = {
+      statusCode: "received_us",
+      paymentStatus: "paid",
+      statusHistory: [transition("received_us")],
+      ...extra,
+    };
+    assert.ok(
+      detailTrackingRows(order).every((row) => row.source === "history"),
+    );
+    if (!extra.statusCode) assert.equal(detailPresentation(order).next, null);
+  }
+  assert.equal(
+    detailTrackingRows({ statusCode: "received_moscow", paymentStatus: "paid" })
+      .length,
+    1,
+  );
+});
+test("stale history cannot put a different transition date next to the current status", () => {
+  const order = {
+    statusCode: "received_us",
+    paymentStatus: "paid",
+    statusHistory: [transition("purchased_us")],
+  };
+  assert.equal(detailPresentation(order).currentLabel, "Склад США");
+  assert.equal(detailPresentation(order).currentDate, null);
+  assert.equal(
+    detailTrackingRows(order).find((row) => row.state === "active").source,
+    "current",
   );
 });

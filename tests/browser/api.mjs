@@ -25,6 +25,8 @@ export async function mockApi(context) {
     orderError: 0,
     listError: 0,
     expired: false,
+    loginOrderId: undefined,
+    loginBodies: [],
     user: "fixture-user",
     loseResponse: false,
     keys: [],
@@ -68,14 +70,17 @@ export async function mockApi(context) {
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
     if (p === "/api/auth/client/logout" || p === "/api/auth/logout")
       return route.fulfill({ status: 204, headers });
-    if (p === "/api/auth/client/refresh" || p === "/api/auth/client/telegram")
+    if (p === "/api/auth/client/refresh" || p === "/api/auth/client/telegram") {
+      if (p.endsWith("/telegram")) state.loginBodies.push(req.postDataJSON());
       return state.expired
         ? respond({}, 401)
         : respond({
             accessToken: "fixture-only-not-real",
             expiresAt: "2099-12-01T12:00:00Z",
             user: { id: state.user },
+            ...(state.loginOrderId ? { orderId: state.loginOrderId } : {}),
           });
+    }
     if (p === "/api/client/profile")
       return respond({
         user: {

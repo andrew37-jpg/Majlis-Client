@@ -2,7 +2,7 @@
 
 Текущий пакет клиентских референсов: [`design/majlis-client-2026-10-25`](design/majlis-client-2026-10-25). Сценарии: `05_CLIENT_FLOWS.md`. [Отчёт и границы реализации](docs/reference-implementation/REPORT.md), [матрица физических экранов](docs/reference-implementation/SCREEN_MATRIX.md), [API-пробелы](docs/reference-implementation/API_GAPS.md). Старые отчёты не заменяют этот статус.
 
-Nuxt 4.6.2, JavaScript, Pinia; `ssr: false`, файловые маршруты `app/pages`, общий layout `app/layouts/default.vue`. Повторная миграция и обновление зависимостей не выполнялись.
+Nuxt 4.6.4, TypeScript, Pinia; `ssr: false`, файловые маршруты `app/pages`, общий layout `app/layouts/default.vue`.
 
 ## Репозиторий и GitHub Actions
 
@@ -23,12 +23,15 @@ Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) проверяе
 ## Запуск
 
 ```sh
-npm ci
+nvm install
+nvm use
+node --version
+npm ci --engine-strict
 # При первом подключении: скопируйте .env.example в .env, не перезаписывая существующий .env.
 npm run dev
 ```
 
-http://localhost:3001. В WebStorm используйте **MAJLIS Nuxt**. Node 22.22.3 установлен локально в `node_modules/node/bin/node`; npm scripts используют его. При ошибке старого npm `edgesOut`: `npx npm@11 ci`.
+http://localhost:3001. В WebStorm используйте **MAJLIS Nuxt**. Node 22.22.3 указан в `.nvmrc` и используется CI. Команды `nvm` требуют установленного менеджера версий nvm; без него установите Node 22.22.3 подходящим для вашей системы способом. В WebStorm сохранён локальный интерпретатор `node_modules/node/bin/node`. Локальный пакет `node` не меняет версию Node.js в терминале: перед установкой проверяйте `node --version`. Если зависимости уже установлены, текущий терминал можно переключить без глобальной установки: `export PATH="$PWD/node_modules/node/bin:$PATH"`. Проектная `.npmrc` включает `engine-strict`; в CI и Docker эта проверка также явно включена флагом. Неподдерживаемая версия останавливает установку. Docker сохраняет отдельно закреплённый образ Node 24; его совместимость проверяется через engines при установке зависимостей.
 
 Деморежима нет. Без API приложение показывает отсутствие конфигурации; без подписанного initData — просьбу открыть соответствующего бота. Ошибки не подменяются фикстурами.
 

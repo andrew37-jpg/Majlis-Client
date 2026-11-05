@@ -1208,21 +1208,29 @@ html:where([data-majlis-ui="client"]) {
 }
 
 /* Manager cards share icon sizes, text alignment and inner spacing. */
-:where(html[data-majlis-ui="client"]) :is(.manager-order-picker, .manager-general-question) {
+:where(html[data-majlis-ui="client"])
+  :is(.manager-order-picker, .manager-general-question) {
   padding: 14px 16px;
   gap: 12px;
   border-bottom: 0;
   align-items: center;
 }
-:where(html[data-majlis-ui="client"]) :is(.manager-order-picker, .manager-general-question) .thumb {
+:where(html[data-majlis-ui="client"])
+  :is(.manager-order-picker, .manager-general-question)
+  .thumb {
   width: 40px;
   height: 40px;
 }
-:where(html[data-majlis-ui="client"]) :is(.manager-order-picker, .manager-general-question) .row-content {
+:where(html[data-majlis-ui="client"])
+  :is(.manager-order-picker, .manager-general-question)
+  .row-content {
   display: grid;
   gap: 3px;
 }
-:where(html[data-majlis-ui="client"]) :is(.manager-order-picker, .manager-general-question) .row-content small {
+:where(html[data-majlis-ui="client"])
+  :is(.manager-order-picker, .manager-general-question)
+  .row-content
+  small {
   margin: 0;
   line-height: 1.35;
 }

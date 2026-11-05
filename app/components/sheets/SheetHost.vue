@@ -28,6 +28,7 @@ import { copyText, openExternal } from "../../integrations/telegram/index.ts";
 import { calendarOrders, downloadCalendar } from "../../utils/calendar.ts";
 const app = useApp(),
   router = useRouter(),
+  paymentPanelKey = ref(0),
   busy = ref(false),
   error = ref(""),
   success = ref(""),
@@ -97,6 +98,13 @@ const title = computed(() =>
     ? `Оплата ${money(order.value?.total, order.value?.currency)}`
     : titles[s.value?.type || ""] || "Информация",
 );
+function paymentUpdated(updated: Order) {
+  const context = s.value;
+  if (context?.type !== "payment" || context.order?.id !== updated.id) return;
+  // Preserve the sheet identity so its watcher does not reset the active panel.
+  context.order = updated;
+  context.onUpdated?.(updated);
+}
 const dirty = computed(
   () =>
     !success.value &&
@@ -113,6 +121,7 @@ onScopeDispose(() => {
 });
 watch(s, async (value) => {
   const g = ++generation;
+  ++paymentPanelKey.value;
   controller?.abort();
   controller = new AbortController();
   orders.value = [];
@@ -351,10 +360,10 @@ function cancelLink() {
     </p>
     <PaymentPanel
       v-if="s.type === 'payment'"
-      :key="order!.id"
+      :key="paymentPanelKey"
       :order-id="order!.id"
       @busy="busy = $event"
-      @updated="s.onUpdated?.($event)"
+      @updated="paymentUpdated"
     />
     <template v-else-if="s.type === 'items'"
       ><div class="card sheet-items">

@@ -1,29 +1,48 @@
 <script setup lang="ts">
 import type { Order } from "~/types/domain";
-import type { PropType } from "vue";
 import { computed } from "vue";
-import { detailTimeline } from "~/services/order-detail-presentation.ts";
-import { eventDate } from "~/services/adapters/order.ts";
-const props = defineProps({ order: {type: Object as PropType<Order>, required: true} });
-const rows = computed(() => detailTimeline(props.order));
+import { detailTrackingRows } from "~/services/order-detail-presentation.ts";
+const props = defineProps<{ order: Order }>();
+const rows = computed(() => detailTrackingRows(props.order));
+const hasPlanned = computed(() =>
+  rows.value.some((row) => row.state === "planned"),
+);
 </script>
 <template>
   <section class="detail-timeline card" aria-label="Этапы и события заказа">
     <ol v-if="rows.length">
-      <li v-for="step in rows" :key="step.key" :class="'step-' + step.state">
+      <li
+        v-for="step in rows"
+        :key="step.key"
+        :class="'step-' + step.state"
+        :data-source="step.source"
+        :aria-current="step.state === 'active' ? 'step' : undefined"
+      >
         <i aria-hidden="true" />
         <div class="detail-step-copy">
-          <strong>{{ step.name }}</strong
-          ><small v-if="step.state === 'active'"
-            >сейчас здесь · {{ eventDate(step.startedAt) }}</small
-          ><small v-else-if="step.description"
-            >{{ step.description }}</small
+          <strong :title="step.fullName">{{ step.name }}</strong>
+          <small v-if="step.state === 'active'">
+            сейчас здесь<template v-if="step.startedAt">
+              · {{ step.date }}</template
+            >
+          </small>
+          <span v-else-if="step.state === 'planned'" class="sr-only"
+            >Предстоит</span
           >
         </div>
-        <time>{{ step.date }}</time>
+        <time v-if="step.startedAt" :datetime="step.startedAt">{{
+          step.date
+        }}</time>
+        <span v-else class="detail-step-date" aria-label="Дата пока не указана"
+          >—</span
+        >
       </li>
     </ol>
     <p v-else class="muted">Опубликованных этапов пока нет.</p>
+    <p v-if="hasPlanned" class="detail-plan-note">
+      Предстоящие этапы — по графику поставки. Даты появятся после
+      подтверждения.
+    </p>
   </section>
 </template>
 <style scoped>
@@ -40,9 +59,9 @@ ol {
 li {
   display: flex;
   position: relative;
-  gap: 16px;
+  gap: 18px;
   min-height: 44px;
-  padding-bottom: 20px;
+  padding-bottom: 18px;
   color: #92939f;
 }
 li:last-child {
@@ -101,9 +120,18 @@ small {
 .step-active small {
   color: #b5bfff;
 }
-time {
+time,
+.detail-step-date {
   font: 400 12px/1.4 var(--font);
   color: #90919c;
   white-space: nowrap;
+}
+.detail-plan-note {
+  border-top: 1px solid var(--line);
+  margin: 18px 0 0;
+  padding-top: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
 }
 </style>

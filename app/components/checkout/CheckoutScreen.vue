@@ -401,6 +401,7 @@ function product(i: OrderItem) {
     v-if="order?.source === 'avito' && !['failed', 'chat'].includes(view)"
     :order="order"
     :status="view"
+    :request-error="error"
     manual-check
     :checking-busy="busy"
     @check="checkPayment"

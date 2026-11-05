@@ -8,15 +8,27 @@ import { homePresentation } from "../services/home-presentation.ts";
 import { orderProgress } from "../services/order-presentation.ts";
 
 export function useHomeOrders(service: OrdersReader) {
-  const { data, error, loading, load } = useResource((signal) =>
+  const { data, error, loading, load: loadResource } = useResource((signal) =>
     loadHomeOrders(service, signal),
   );
-  load();
   const order = computed(() => data.value?.first);
   const verificationError = ref("");
   const pending = ref(false);
   let disposed = false;
-  const verification = new AbortController();
+  let version = 0;
+  let verification: AbortController | undefined;
+  function cancelVerification() {
+    ++version;
+    verification?.abort();
+    verification = undefined;
+    pending.value = false;
+  }
+  function load() {
+    if (disposed) return;
+    cancelVerification();
+    verificationError.value = "";
+    return loadResource();
+  }
   async function verify() {
     if (
       pending.value ||
@@ -26,22 +38,31 @@ export function useHomeOrders(service: OrdersReader) {
     )
       return;
     pending.value = true;
+    verificationError.value = "";
+    const current = ++version;
+    const controller = new AbortController();
+    verification = controller;
     const id = order.value.id;
     try {
-      const fresh = adaptOrder(await service.order(id, verification.signal));
-      if (!disposed && data.value?.first?.id === id) data.value.first = fresh;
+      const fresh = adaptOrder(await service.order(id, controller.signal));
+      if (disposed || current !== version) return;
+      if (data.value?.first?.id === id) data.value.first = fresh;
       verificationError.value = "";
     } catch (e) {
-      if (!disposed && errorInfo(e).name !== "AbortError")
+      if (!disposed && current === version && errorInfo(e).name !== "AbortError")
         verificationError.value = errorInfo(e).message;
     } finally {
-      pending.value = false;
+      if (!disposed && current === version) {
+        pending.value = false;
+        verification = undefined;
+      }
     }
   }
   onScopeDispose(() => {
     disposed = true;
-    verification.abort();
+    cancelVerification();
   });
+  load();
   const presentation = computed(() => homePresentation(order.value));
   const nextStep = computed(() => orderProgress(order.value).next);
   // Keep the summary card and its list row in sync after payment verification.

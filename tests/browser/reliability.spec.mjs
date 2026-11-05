@@ -109,6 +109,55 @@ test("unmounted payment sheet does not refresh on return", async ({ page }) => {
   await page.waitForTimeout(400);
   expect(api.reads).toBe(reads);
 });
+test("a payment mutation still blocks dismissal until its response", async ({
+  context,
+  page,
+}) => {
+  api.order.payment = null;
+  let release;
+  const response = new Promise((resolve) => {
+    release = resolve;
+  });
+  let commands = 0;
+  await context.route(
+    `https://api.audit.invalid/api/client/orders/${api.order.id}/payment`,
+    async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      commands++;
+      await response;
+      return route.fulfill({
+        status: 503,
+        json: { message: "Изолированная ошибка платёжной команды" },
+        headers: {
+          "access-control-allow-origin": "http://127.0.0.1:5395",
+          "access-control-allow-credentials": "true",
+        },
+      });
+    },
+  );
+  try {
+    await payment(page);
+    await page
+      .getByRole("button", { name: "Перейти к оплате", exact: true })
+      .click();
+    await expect.poll(() => commands).toBe(1);
+    const close = page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Закрыть", exact: true });
+    await expect(close).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    release();
+    await expect(page.locator('.payment-panel [role="alert"]')).toBeVisible();
+    await expect(close).toBeEnabled();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(commands).toBe(1);
+    expect(api.bankOpens).toBe(0);
+  } finally {
+    release();
+  }
+});
 async function manager(page) {
   await page.goto("/manager");
   await page.locator(".manager-order-picker").click();
