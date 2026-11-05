@@ -134,21 +134,25 @@ curl --fail https://client.inside-test.ru/health/ready
 В локальном `.env` и в **переменных существующего стека Portainer** задайте:
 
 ```dotenv
-NUXT_PUBLIC_TELEGRAM_CLIENT_BOT_USERNAME=mets_majlis_bot
+NUXT_PUBLIC_TELEGRAM_CLIENT_BOT_USERNAME=majlis_client_dev_bot
 ```
 
 Это публичный username без `@`, пробелов и полного URL, не секретный bot token.
-`deploy/client.json` передаёт эту переменную в окружение Node. При её отсутствии
-страница показывает недоступность перехода; никакого адреса по умолчанию в компоненте нет.
+`deploy/client.json` передаёт эту переменную в окружение Node. Для staging при пустом
+или отсутствующем значении используется `majlis_client_dev_bot`; явно заданный username
+имеет приоритет. Для другого окружения обязательно задайте его собственного бота.
+В компоненте адрес не задан: при отсутствии или неверном значении runtime-настройки
+страница показывает недоступность перехода.
 Для обычного запуска `.output/server/index.mjs` передайте переменную в окружении процесса.
 Изменение runtime-настройки требует перезапуска сервиса, но не пересборки образа.
 
-В BotFather у `mets_majlis_bot` должна быть настроена **Main Mini App** с URL входа
+В BotFather у `majlis_client_dev_bot` должна быть настроена **Main Mini App** с URL входа
 в пользовательское приложение (не `/open-order`). Тогда работает адрес
-`https://t.me/mets_majlis_bot?startapp=order_<токен>`.
+`https://t.me/majlis_client_dev_bot?startapp=order_<токен>`.
 Если настроено только именованное приложение, Telegram требует `/appname` в ссылке;
-этот другой формат здесь не включён. Для этого бота наличие Main Mini App подтверждено владельцем 2026-11-04;
-самостоятельная проверка настроек BotFather и перехода на устройстве не проводилась.
+этот другой формат здесь не включён. Username `majlis_client_dev_bot` указан владельцем
+2026-11-05. Наличие Main Mini App именно у этого бота и переход на устройстве
+требуют отдельной проверки; подтверждение для прежнего бота к нему не относится.
 Основание: [Main Mini App](https://core.telegram.org/bots/webapps#launching-the-main-mini-app),
 [именованные приложения](https://core.telegram.org/bots/webapps#direct-link-mini-apps),
 [синтаксис username](https://core.telegram.org/method/bots.checkUsername).

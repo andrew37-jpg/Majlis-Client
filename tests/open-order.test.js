@@ -6,7 +6,7 @@ import {
   isPublicOrderRoute,
 } from "../app/services/open-order.ts";
 
-const bot = "mets_majlis_bot";
+const bot = "majlis_client_dev_bot";
 test("order links preserve opaque tokens and encode query parameters exactly once", () => {
   for (const token of [
     "order_fixture-123_A",
@@ -43,8 +43,8 @@ test("missing or malformed bot configuration cannot produce a destination", () =
     undefined,
     null,
     "",
-    "@mets_majlis_bot",
-    "https://t.me/mets_majlis_bot",
+    "@majlis_client_dev_bot",
+    "https://t.me/majlis_client_dev_bot",
     "testbot/path",
     " bot ",
     "aaaa",
