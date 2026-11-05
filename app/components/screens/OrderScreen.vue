@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useOrderRefresh } from "~/composables/useOrderRefresh.ts";
+import UiInlineError from "~/components/ui/UiInlineError.vue";
+import { orderDestination } from "~/services/order-destination.ts";
 import OrderDetailItems from "~/components/orders/OrderDetailItems.vue";
 import { errorInfo } from "~/utils/errors";
 import OrderDetailTimeline from "~/components/orders/OrderDetailTimeline.vue";
@@ -26,9 +29,12 @@ const {
   error,
   loading,
   load,
+  refresh,
+  refreshError,
 } = useResource(async (signal) =>
   adaptOrder(await service.order(String(route.params.id), signal)),
 );
+useOrderRefresh(refresh, () => app.authorized && !app.sheet);
 watch(
   () => route.params.id,
   () => {
@@ -111,6 +117,10 @@ function manager() {
     >
       <Icon name="arrow" />Назад
     </button>
+    <UiInlineError v-if="refreshError" role="status"
+      >Не удалось обновить заказ.
+      <button class="text-button" @click="refresh">Повторить</button>
+    </UiInlineError>
     <ResourceState :loading="loading" :error="error" @retry="load"
       ><template v-if="order">
         <div class="detail-meta">
@@ -247,18 +257,16 @@ function manager() {
             ><span class="detail-row-copy"
               ><strong>Доставка</strong
               ><small>{{
-                order.delivery
-                  ? [
-                      order.delivery.pickupName ||
-                        [order.delivery.carrier, order.delivery.city]
-                          .filter(Boolean)
-                          .join(" · ") ||
-                        order.delivery.pickupCode,
-                      order.delivery.recipientName,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ") || "Данные уточняются"
-                  : "Данные уточняются"
+                [
+                  orderDestination(order).label,
+                  order.delivery?.city &&
+                  order.delivery?.pickupName !== order.delivery.city
+                    ? order.delivery?.pickupName
+                    : null,
+                  order.delivery?.recipientName,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
               }}</small></span
             ><Icon name="arrow" />
           </button>

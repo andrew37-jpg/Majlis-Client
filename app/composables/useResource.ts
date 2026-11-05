@@ -3,49 +3,71 @@ import { type Ref, ref, onScopeDispose } from "vue";
 export function useResource<T, Args extends unknown[]>(loader: (signal: AbortSignal, ...args: Args) => Promise<T>) {
   const data = ref<T | null>(null) as Ref<T | null>,
     error = ref(""),
+    refreshError = ref(""),
+    refreshing = ref(false),
     loading = ref(false),
     status = ref<string | number>("idle");
   let controller: AbortController | undefined,
-    seq = 0;
+    seq = 0,
+    disposed = false;
   function cancel() {
     ++seq;
     controller?.abort();
     controller = undefined;
     data.value = null;
     error.value = "";
+    refreshError.value = "";
     loading.value = false;
+    refreshing.value = false;
     status.value = "idle";
   }
-  async function load(...args: Args) {
+  async function request(background: boolean, ...args: Args) {
+    if (disposed || (background && (loading.value || refreshing.value))) return;
     controller?.abort();
     controller = new AbortController();
     const current = ++seq;
-    loading.value = true;
-    error.value = "";
-    data.value = null;
-    status.value = "loading";
+    refreshing.value = background;
+    loading.value = !background;
+    refreshError.value = "";
+    if (!background) {
+      error.value = "";
+      data.value = null;
+      status.value = "loading";
+    }
     try {
       const value = await loader(controller.signal, ...args);
       if (current === seq) {
         data.value = value;
+        error.value = "";
         status.value = "success";
       }
     } catch (e) {
       if (current === seq) {
-        if (errorInfo(e).name === "AbortError") status.value = "idle";
-        else {
-          error.value = errorInfo(e).message;
-          status.value = errorInfo(e).status ?? "error";
+        const info = errorInfo(e);
+        if (info.name === "AbortError") {
+          if (!background) status.value = "idle";
+        } else if (background && data.value !== null && info.status !== 401 && info.status !== 403 && info.status !== 404) {
+          // A transient read failure must not unmount the UI or erase drafts/scroll.
+          refreshError.value = info.message;
+        } else {
+          error.value = info.message;
+          status.value = info.status ?? "error";
           data.value = null;
         }
       }
     } finally {
-      if (current === seq) loading.value = false;
+      if (current === seq) {
+        loading.value = false;
+        refreshing.value = false;
+      }
     }
   }
+  const load = (...args: Args) => request(false, ...args);
+  const refresh = (...args: Args) => request(true, ...args);
   onScopeDispose(() => {
+    disposed = true;
     ++seq;
     controller?.abort();
   });
-  return { data, error, loading, status, load, cancel };
+  return { data, error, loading, status, load, cancel, refresh, refreshError, refreshing };
 }

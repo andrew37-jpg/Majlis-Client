@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { effectScope } from "vue";
+import { effectScope, ref } from "vue";
 import { useHomeOrders } from "../app/composables/useHomeOrders.ts";
 const settle = () => new Promise((r) => setImmediate(r));
-function setup(overrides = {}) {
+function setup(overrides = {}, selectedId) {
   const scope = effectScope();
   const service = {
     orders: async ({ scope }) => ({
@@ -16,7 +16,7 @@ function setup(overrides = {}) {
     order: async (id) => ({ id }),
     ...overrides,
   };
-  return { scope, home: scope.run(() => useHomeOrders(service)) };
+  return { scope, home: scope.run(() => useHomeOrders(service, selectedId)) };
 }
 test("home keeps featured order and active/completed grouping", async () => {
   const f = setup();
@@ -112,4 +112,39 @@ test("home list reflects verified server state of the featured order", async () 
     assert.deepEqual(f.home.activeOrders.value.map(x => x.id), ["b"]);
     assert.deepEqual(f.home.completedOrders.value.map(x => x.id), ["a", "c"]);
   } finally { f.scope.stop(); delete globalThis.document; }
+});
+
+test("background home refresh synchronizes hero and all list rows without clearing them", async () => {
+  let stage = "purchased_us";
+  const f = setup({
+    orders: async () => ({ items: [{ id: "a", statusCode: stage }, { id: "b", statusCode: stage }] }),
+    summary: async () => ({ total: 2, completed: 0 }),
+    order: async id => ({ id, statusCode: stage }),
+  });
+  try {
+    await settle(); stage = "received_moscow";
+    const work = f.home.refresh();
+    assert.equal(f.home.order.value.statusCode, "purchased_us");
+    assert.equal(f.home.loading.value, false);
+    await work;
+    assert.equal(f.home.order.value.statusCode, stage);
+    assert.ok(f.home.activeOrders.value.every(o => o.statusCode === stage));
+  } finally { f.scope.stop(); }
+});
+test("selected order keeps its own city/status on refresh and ignores late responses for another order", async () => {
+ const selected=ref('b'); let finish;
+ const a={id:'a',statusCode:'customs',delivery:{city:'Москва'}};
+ const b={id:'b',statusCode:'received_us',delivery:{city:'Иваново'}};
+ let slow=false;
+ const f=setup({summary:async()=>({total:2,completed:0}),orders:async()=>({items:[a,b]}),order:async id=>{
+   if(id==='b'&&slow)return new Promise(r=>finish=r);return id==='a'?a:b;
+ }},selected);
+ try {
+  await settle();assert.equal(f.home.order.value.id,'b');assert.equal(f.home.order.value.delivery.city,'Иваново');
+  await f.home.refresh();assert.equal(f.home.order.value.id,'b');
+  slow=true;const previous=f.home.refresh();await settle();selected.value='a';await settle();
+  assert.equal(f.home.order.value.id,'a');finish({...b,statusCode:'received_moscow'});await previous;
+  assert.equal(f.home.order.value.id,'a');assert.equal(f.home.order.value.statusCode,'customs');
+  selected.value='missing';await settle();assert.equal(f.home.order.value.id,'a');
+ }finally{f.scope.stop();}
 });

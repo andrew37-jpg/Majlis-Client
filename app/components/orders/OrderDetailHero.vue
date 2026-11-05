@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import OrderDestination from "./OrderDestination.vue";
 import type { Order } from "~/types/domain";
 import type { PropType } from "vue";
 import { computed } from "vue";
 import { detailPresentation } from "~/services/order-detail-presentation.ts";
-import { supplyDateParts } from "~/services/order-presentation.ts";
-import { supplyDateLabel } from "~/services/order-dates.ts";
+import { orderArrival, supplyDateLabel } from "~/services/order-dates.ts";
+import { dateParts } from "~/services/order-presentation.ts";
 import {
   money,
   splitMoneyLabel,
@@ -12,9 +13,8 @@ import {
 } from "~/services/adapters/order.ts";
 const props = defineProps({ order: {type: Object as PropType<Order>, required: true} });
 const view = computed(() => detailPresentation(props.order));
-const date = computed(() =>
-  supplyDateParts(props.order),
-);
+const arrival = computed(() => orderArrival(props.order));
+const date = computed(() => ({ ...dateParts(arrival.value.from, arrival.value.to), label: arrival.value.label }));
 const amount = computed(() =>
   splitMoneyLabel(money(props.order.total, props.order.currency)),
 );
@@ -48,8 +48,9 @@ const amount = computed(() =>
       ><template v-else>{{ date.label }}</template>
     </h1>
     <p v-if="view.kind === 'transit'" class="detail-date-note">
-      ожидаемое поступление в Москву
+      {{ arrival.caption }}
     </p>
+    <OrderDestination :order="order" />
     <div class="detail-status">
       <span
         class="detail-pill"

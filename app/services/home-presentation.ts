@@ -39,7 +39,7 @@ export function homePresentation(order?: Order | null) {
     stage: progress.awaitingSupply
       ? "Подготовка к поставке" : order?.statusCode === "confirmed"
       ? `${progress.total} этапов поставки` : orderStageLabel(order),
-    route: order?.route || "Поставка в Москву",
+    route: progress.current >= 0 ? orderStatusLabel(order?.statusCode) : "Поставка в Москву",
     next: progress.next,
   };
 }

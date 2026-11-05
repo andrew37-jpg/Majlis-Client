@@ -33,7 +33,10 @@ export const useApp = defineStore("app", () => {
     authLoading = ref(false),
     authStatus = ref<string | number | null>(null),
     views = ref<
-      Record<string, { month?: number; history?: boolean; items?: boolean }>
+      Record<
+        string,
+        { month?: number; history?: boolean; items?: boolean; orderId?: string }
+      >
     >({}),
     chatDrafts = ref<Record<string, string>>({}),
     chatStates = ref<Record<string, ChatSendState>>({}),

@@ -24,7 +24,7 @@ const progress = computed(() => orderProgress(props.order));
         :key="step.key"
         aria-hidden="true"
         :class="{
-          done: step.state === 'completed',
+          done: progress.current >= 0 && index < progress.current,
           current: index === progress.current,
         }"
       />

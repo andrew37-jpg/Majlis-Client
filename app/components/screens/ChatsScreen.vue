@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useOrderRefresh } from "~/composables/useOrderRefresh.ts";
 import ChatListItem from "~/components/orders/ChatListItem.vue";
 import UiInlineError from "~/components/ui/UiInlineError.vue";
 import type { Order } from "~/types/domain";
@@ -9,6 +10,7 @@ import { useService } from "~/composables/useService.ts";
 import { useResource } from "~/composables/useResource.ts";
 import { useApp } from "~/stores/app.ts";
 import { idPath } from "~/services/api/client.ts";
+import { orderStatusLabel } from "~/services/order-status.ts";
 import { supplyDateParts } from "~/services/order-presentation.ts";
 import { adaptOrder } from "~/services/adapters/order.ts";
 import ProductThumb from "~/components/orders/ProductThumb.vue";
@@ -98,6 +100,11 @@ watch(
   },
   { immediate: true },
 );
+useOrderRefresh(
+  () =>
+    selected.value ? detail.refresh(selected.value.id) : Promise.resolve(),
+  () => app.authorized && !app.sheet && !!selected.value,
+);
 // A cached list row is not evidence of current access to this order.
 const selectedOrder = computed(() =>
   !detail.error.value && detail.data.value?.id === selected.value?.id
@@ -129,7 +136,10 @@ function open(order: Order) {
         }}</strong
         ><small>{{ selectedOrder.number }}</small></span
       ><span class="chat-context-facts"
-        ><b>{{ selectedOrder.statusName }}</b
+        ><b
+          :title="selectedOrder.statusName"
+          :aria-label="selectedOrder.statusName"
+          >{{ orderStatusLabel(selectedOrder.statusCode) }}</b
         ><small>{{
           supplyDateParts(selectedOrder).days
             ? supplyDateParts(selectedOrder).days +

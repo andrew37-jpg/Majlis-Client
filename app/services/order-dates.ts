@@ -21,3 +21,22 @@ export function supplyOnDay(order: Order, date: string) {
 export function buyerDeliveryDateLabel(order?: Order | null) {
   return dateRange(order?.delivery?.expectedFrom, order?.delivery?.expectedTo);
 }
+
+// Prefer the customer's delivery window. A Moscow date is never relabelled as last-mile delivery.
+export function orderArrival(order?: Order | null) {
+  const delivery = order?.delivery;
+  const validWindow = (from?: string | null, to?: string | null) =>
+    !!calendarDate(from) && (!to || (!!calendarDate(to) && to >= from!));
+  if (validWindow(delivery?.expectedFrom, delivery?.expectedTo)) return {
+    from: delivery?.expectedFrom, to: delivery?.expectedTo, source: "delivery" as const,
+    label: buyerDeliveryDateLabel(order),
+    caption: delivery?.city?.trim() ? `ожидаемое поступление · ${delivery.city.trim()}` : "ожидаемый срок доставки",
+  };
+  if (order && hasSupplyDate(order)) return {
+    ...supplyDates(order), source: "supply" as const, label: supplyDateLabel(order), caption: "плановое поступление в Москву",
+  };
+  return { from: null, to: null, source: null,
+    label: order?.supplyPlanPending ? "Дата рассчитывается" : "Дата пока не назначена",
+    caption: "ожидаемая дата поступления",
+  };
+}

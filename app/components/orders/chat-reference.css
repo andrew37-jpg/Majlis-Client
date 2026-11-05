@@ -520,7 +520,9 @@
   box-sizing: border-box;
   white-space: normal;
   overflow-wrap: anywhere;
-  text-align: right;
+  text-align: center;
+  line-height: 1.35;
+  padding: 6px 10px;
 }
 /* Flex items must retain their height while the feed itself scrolls. */
 .reader-feed > * {

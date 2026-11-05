@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { supplyDateLabel } from "~/services/order-dates.ts";
+import { orderDestination } from "~/services/order-destination.ts";
+import { orderArrival } from "~/services/order-dates.ts";
 import { computed, type PropType } from "vue";
 import { orderStageLabel } from "~/services/order-presentation.ts";
 import type { Order } from "~/types/domain";
@@ -12,6 +13,7 @@ const rows = computed(() => (props.orders || []).map(order => {
   const count = Number(order.quantityCount);
   return {
     order,
+    arrival: orderArrival(order),
     status: props.home ? delivered ? "Получен" : orderStageLabel(order) : order.statusName,
     count: Number.isSafeInteger(count) && count > 1 ? count : null,
   };
@@ -20,7 +22,7 @@ const rows = computed(() => (props.orders || []).map(order => {
 <template>
   <div class="card rows" :class="{ 'home-order-rows': home }">
     <button
-      v-for="{ order: o, status, count } in rows"
+      v-for="{ order: o, status, count, arrival } in rows"
       :key="o.id"
       class="row"
       :class="{ 'home-completed-row': home && o.isCompleted }"
@@ -35,19 +37,21 @@ const rows = computed(() => (props.orders || []).map(order => {
           ><i v-if="home" class="home-order-dot" aria-hidden="true" />{{
             status
           }}<template v-if="!home"> · {{ o.number }}</template></small
-        ></span
+        ><span class="order-row-destination">{{ orderDestination(o).label }}</span></span
       ><b class="row-value">{{
         o.isCompleted
           ? home && o.delivery?.deliveredAt
             ? eventDate(o.delivery.deliveredAt)
             : o.statusName
-          : supplyDateLabel(o)
-      }}</b>
+          : arrival.label
+      }}<small v-if="!o.isCompleted && arrival.source === 'supply'" class="row-date-context">склад Москва</small></b>
     </button>
   </div>
 </template>
 
 <style scoped>
+.row-date-context { display: block; margin-top: 4px; font: 400 10px/1.35 var(--font); letter-spacing: normal; color: var(--muted); }
+.order-row-destination { display: block; margin-top: 4px; font-size: 12px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
 .home-order-rows {
   margin-inline: -6px;
   width: calc(100% + 12px);

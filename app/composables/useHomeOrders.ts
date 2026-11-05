@@ -1,15 +1,15 @@
 import type { OrdersReader } from "../types/domain";
 import { errorInfo } from "../utils/errors";
-import { computed, onScopeDispose, ref } from "vue";
+import { computed, onScopeDispose, ref, watch, type Ref } from "vue";
 import { useResource } from "./useResource.ts";
 import { loadHomeOrders } from "../services/home-orders.ts";
 import { adaptOrder } from "../services/adapters/order.ts";
 import { homePresentation } from "../services/home-presentation.ts";
 import { orderProgress } from "../services/order-presentation.ts";
 
-export function useHomeOrders(service: OrdersReader) {
-  const { data, error, loading, load: loadResource } = useResource((signal) =>
-    loadHomeOrders(service, signal),
+export function useHomeOrders(service: OrdersReader, selectedId: Ref<string> = ref("")) {
+  const { data, error, loading, load: loadResource, refresh: refreshResource, refreshError, refreshing } = useResource((signal) =>
+    loadHomeOrders(service, signal, selectedId.value),
   );
   const order = computed(() => data.value?.first);
   const verificationError = ref("");
@@ -29,9 +29,13 @@ export function useHomeOrders(service: OrdersReader) {
     verificationError.value = "";
     return loadResource();
   }
+  function refresh() {
+    if (disposed || pending.value) return Promise.resolve();
+    return refreshResource();
+  }
   async function verify() {
     if (
-      pending.value ||
+      pending.value || refreshing.value || loading.value ||
       disposed ||
       !order.value ||
       document.visibilityState !== "visible"
@@ -62,6 +66,7 @@ export function useHomeOrders(service: OrdersReader) {
     disposed = true;
     cancelVerification();
   });
+  watch(selectedId, load, { flush: "sync" });
   load();
   const presentation = computed(() => homePresentation(order.value));
   const nextStep = computed(() => orderProgress(order.value).next);
@@ -75,6 +80,7 @@ export function useHomeOrders(service: OrdersReader) {
   const completedOrders = computed(() => orders.value.filter((item) => item.isCompleted));
   return {
     data,
+    orders,
     error,
     loading,
     load,
@@ -86,5 +92,7 @@ export function useHomeOrders(service: OrdersReader) {
     nextStep,
     activeOrders,
     completedOrders,
+    refresh,
+    refreshError,
   };
 }

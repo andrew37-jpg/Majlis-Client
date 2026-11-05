@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OrderDestination from "./OrderDestination.vue";
 import type { Order } from "~/types/domain";
 import { computed } from "vue";
 import { detailTrackingRows } from "~/services/order-detail-presentation.ts";
@@ -10,6 +11,7 @@ const hasPlanned = computed(() =>
 </script>
 <template>
   <section class="detail-timeline card" aria-label="Этапы и события заказа">
+    <p class="detail-plan-heading">Поставка до склада в Москве</p>
     <ol v-if="rows.length">
       <li
         v-for="step in rows"
@@ -43,9 +45,20 @@ const hasPlanned = computed(() =>
       Предстоящие этапы — по графику поставки. Даты появятся после
       подтверждения.
     </p>
+    <div class="detail-destination"><OrderDestination :order="order" /></div>
   </section>
 </template>
 <style scoped>
+.detail-plan-heading {
+  margin: 0 0 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.detail-destination {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
 .detail-timeline {
   margin: 8px -6px 0;
   width: calc(100% + 12px);
