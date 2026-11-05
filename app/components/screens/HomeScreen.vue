@@ -2,7 +2,6 @@
 import { orderStatusLabel } from "~/services/order-status.ts";
 import { useOrderRefresh } from "~/composables/useOrderRefresh.ts";
 import { computed } from "vue";
-import OrderPicker from "~/components/orders/OrderPicker.vue";
 import { supplyDateLabel } from "~/services/order-dates.ts";
 import UiInlineError from "~/components/ui/UiInlineError.vue";
 import type { Order } from "~/types/domain";
@@ -28,7 +27,7 @@ const selectedId = computed({
   get: () => app.views.home?.orderId || "",
   set: (orderId: string) => { app.views.home = { ...app.views.home, orderId }; },
 });
-const { data, orders, error, loading, load, order, verificationError, pending, verify,
+const { data, error, loading, load, order, verificationError, pending, verify,
   presentation, nextStep, activeOrders, completedOrders, refresh, refreshError } = useHomeOrders(service, selectedId);
 useOrderRefresh(refresh, () => app.authorized && !app.sheet);
 async function copyTracking() {
@@ -48,6 +47,7 @@ function track() {
 }
 function detail(o: Order | null | undefined = order.value) {
   if (!o) return;
+  selectedId.value = o.id;
   router.push(orderLocation(o.id, "details", "home"));
 }
 function sheet(type: string) {
@@ -69,7 +69,6 @@ function sheet(type: string) {
         <span aria-hidden="true">A</span><i aria-hidden="true" />
       </button>
     </header>
-    <OrderPicker v-if="orders.length > 1" :orders="orders" :selected-id="order?.id" @select="selectedId = $event" />
     <UiInlineError v-if="refreshError" role="status">
       Не удалось обновить заказы. Показаны последние загруженные данные.
       <button class="text-button" @click="refresh">Повторить</button>

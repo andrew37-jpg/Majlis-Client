@@ -71,7 +71,14 @@ for (const [width, height] of [
     await page.clock.install();
     await page.goto("/");
     await expect(page.locator(".home-caption")).toContainText("Заказ Москва");
-    await page.getByRole("button", { name: /Заказ Иваново MJL-002/ }).click();
+    await expect(page.getByRole("region", { name: "Выбор заказа для отслеживания" })).toHaveCount(0);
+    await expect(page.getByText("Отслеживать заказ", { exact: true })).toHaveCount(0);
+    await expect(page.locator(".home-order-rows .row")).toHaveCount(2);
+    await page.screenshot({ path: testInfo.outputPath(`home-without-picker-${width}.png`), fullPage: true });
+    await page.locator(".home-order-rows .row").filter({ hasText: "Заказ Иваново" }).click();
+    await expect(page).toHaveURL(new RegExp(other.id));
+    await expect(page.locator(".order-detail-hero")).toContainText("Иваново");
+    await page.locator(".detail-back").click();
     await expect(page.locator(".home-caption")).toContainText("Заказ Иваново");
     await expect(page.locator(".home-date-caption")).toContainText("Иваново");
     await expect(page.locator(".home-dates")).toContainText("8–9");
@@ -103,7 +110,10 @@ for (const [width, height] of [
     });
     await page.locator(".detail-back").click();
     await expect(page.locator(".home-caption")).toContainText("Иваново");
-    await page.getByRole("button", { name: /Заказ Москва MJL-001/ }).click();
+    await page.locator(".home-order-rows .row").filter({ hasText: "Заказ Москва" }).click();
+    await expect(page).toHaveURL(new RegExp(api.order.id));
+    await expect(page.locator(".order-detail-hero")).toContainText("Москва");
+    await page.locator(".detail-back").click();
     await expect(page.locator(".home-caption")).toContainText("Москва");
     await expect(page.locator(".home-date-caption")).toContainText("Москва");
     await expect(page.locator(".client-progress .done")).toHaveCount(8);
@@ -116,7 +126,10 @@ for (const [width, height] of [
     delete other.delivery.expectedTo;
     other.expectedFrom = "2026-12-03";
     other.expectedTo = "2026-12-03";
-    await page.getByRole("button", { name: /Заказ Иваново MJL-002/ }).click();
+    await page.locator(".home-order-rows .row").filter({ hasText: "Заказ Иваново" }).click();
+    await expect(page).toHaveURL(new RegExp(other.id));
+    await expect(page.locator(".order-detail-hero")).toContainText("Иваново");
+    await page.locator(".detail-back").click();
     await expect(page.locator(".home-date-caption")).toContainText("Москву");
     await expect(
       page.locator(".order-row-destination").filter({ hasText: "Иваново" }),
