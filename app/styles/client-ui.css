@@ -397,7 +397,22 @@ html:where([data-majlis-ui="client"]),
   box-shadow: var(--shadow);
   padding: 5px;
   display: flex;
-  backdrop-filter: blur(18px);
+}
+@supports (
+  (-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))
+) {
+  :where(html[data-majlis-ui="client"]) .bottom-nav {
+    background: rgba(13, 15, 30, 0.76);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+    backdrop-filter: blur(18px) saturate(1.15);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :where(html[data-majlis-ui="client"]) .bottom-nav {
+    background: #0d0f1e;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 :where(html[data-majlis-ui="client"]) .bottom-nav a {
   flex: 1 1 0;
@@ -408,7 +423,7 @@ html:where([data-majlis-ui="client"]),
   flex-direction: column;
   gap: 5px;
   border-radius: 30px;
-  color: #888a98;
+  color: #b5b8c7;
   font-size: 10px;
   transition:
     background-color var(--duration) ease,

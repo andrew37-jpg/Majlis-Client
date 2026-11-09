@@ -1,14 +1,17 @@
 <script setup lang="ts">
+import { computed } from "vue";
+import { orderThumbnailItem } from "~/services/adapters/order";
 import type { Order } from "~/types/domain";
 import ProductThumb from "./ProductThumb.vue";
-defineProps<{ order: Order }>();
+const props = defineProps<{ order: Order }>();
+const thumbnail = computed(() => orderThumbnailItem(props.order));
 defineEmits<{ open: [] }>();
 </script>
 <template>
   <button class="chat-list-row" @click="$emit('open')">
     <ProductThumb
-      :name="order.previewName"
-      :image-url="order.items?.[0]?.imageUrl"
+      :name="thumbnail?.name || order.previewName"
+      :image-url="thumbnail?.imageUrl"
     /><span class="row-content"
       ><strong>{{ order.previewName || order.number || "Заказ" }}</strong
       ><small>{{ order.chatPreview?.text || order.number }}</small

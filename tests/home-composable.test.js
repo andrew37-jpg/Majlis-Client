@@ -62,6 +62,7 @@ test("verification prevents concurrent calls and aborts on exit without replacin
     signal;
   const f = setup({
     order: async (id, s) => {
+      if (id !== "a") return { id };
       calls++;
       if (calls === 1) return { id };
       signal = s;
@@ -133,8 +134,8 @@ test("background home refresh synchronizes hero and all list rows without cleari
 });
 test("selected order keeps its own city/status on refresh and ignores late responses for another order", async () => {
  const selected=ref('b'); let finish;
- const a={id:'a',statusCode:'customs',delivery:{city:'Москва'}};
- const b={id:'b',statusCode:'received_us',delivery:{city:'Иваново'}};
+ const a={id:'a',statusCode:'customs',delivery:{city:'Москва'},items:[{imageUrl:'https://images.test/a.png'}]};
+ const b={id:'b',statusCode:'received_us',delivery:{city:'Иваново'},items:[{imageUrl:'https://images.test/b.png'}]};
  let slow=false;
  const f=setup({summary:async()=>({total:2,completed:0}),orders:async()=>({items:[a,b]}),order:async id=>{
    if(id==='b'&&slow)return new Promise(r=>finish=r);return id==='a'?a:b;
@@ -147,4 +148,86 @@ test("selected order keeps its own city/status on refresh and ignores late respo
   assert.equal(f.home.order.value.id,'a');assert.equal(f.home.order.value.statusCode,'customs');
   selected.value='missing';await settle();assert.equal(f.home.order.value.id,'a');
  }finally{f.scope.stop();}
+});
+
+test("home hydrates summary thumbnails without blocking rows or overwriting refreshed order facts", async () => {
+  const calls = [], finish = new Map();
+  let statusCode = "purchased_us";
+  const f = setup({
+    orders: async ({ scope }) => ({ items: (scope === "active" ? ["a", "b"] : ["c"]).map(id => ({
+      id, statusCode, total: "200", isCompleted: id === "c",
+    })) }),
+    order: async id => {
+      calls.push(id);
+      if (id === "a") return { id, statusCode, items: [{ imageUrl: "https://images.test/a.png" }] };
+      return new Promise(resolve => finish.set(id, resolve));
+    },
+  });
+  try {
+    await settle();
+    assert.equal(f.home.loading.value, false);
+    assert.equal(f.home.orders.value.length, 3);
+    assert.deepEqual(calls, ["a", "b", "c"]);
+    statusCode = "received_moscow";
+    await f.home.refresh();
+    for (const id of ["b", "c"]) finish.get(id)({
+      id, statusCode: "purchased_us", total: "100", isCompleted: false,
+      items: [{ imageUrl: `https://images.test/${id}.png` }],
+    });
+    await settle();
+    for (const row of f.home.orders.value) {
+      assert.equal(row.items[0].imageUrl, `https://images.test/${row.id}.png`);
+      assert.equal(row.statusCode, "received_moscow");
+      if (row.id !== "a") assert.equal(row.total, "200");
+    }
+    assert.deepEqual(f.home.completedOrders.value.map(row => row.id), ["c"]);
+    await f.home.refresh();
+    assert.ok(f.home.orders.value.every(row => row.items?.[0]?.imageUrl));
+    assert.equal(calls.filter(id => id === "b").length, 1);
+    assert.equal(calls.filter(id => id === "c").length, 1);
+  } finally { f.scope.stop(); }
+});
+
+test("home retries failed thumbnail reads on background refresh and skips unchanged orders without photos", async () => {
+  let fail = true;
+  const calls = [];
+  const f = setup({ order: async id => {
+    calls.push(id);
+    if (id === "b" && fail) throw Error("image detail offline");
+    return { id, items: id === "c" ? [] : [{ imageUrl: `https://images.test/${id}.png` }] };
+  } });
+  try {
+    await settle();
+    assert.equal(f.home.error.value, "");
+    assert.equal(f.home.activeOrders.value.length, 2);
+    assert.equal(f.home.activeOrders.value[1].items, undefined);
+    fail = false;
+    await f.home.refresh(); await settle();
+    assert.equal(f.home.activeOrders.value[1].items[0].imageUrl, "https://images.test/b.png");
+    assert.equal(f.home.completedOrders.value[0].items, undefined);
+    assert.equal(calls.filter(id => id === "c").length, 1);
+  } finally { f.scope.stop(); }
+});
+
+test("home cancels thumbnail work on reload/disposal and ignores old responses", async () => {
+  const pending = [];
+  const f = setup({ order: async (id, signal) => {
+    if (id !== "b") return { id };
+    return new Promise(resolve => pending.push({ resolve, signal }));
+  } });
+  try {
+    await settle();
+    assert.equal(pending.length, 1);
+    await f.home.load(); await settle();
+    assert.equal(pending[0].signal.aborted, true);
+    assert.equal(pending.length, 2);
+    pending[0].resolve({ id: "b", items: [{ imageUrl: "https://images.test/stale.png" }] });
+    await settle();
+    assert.equal(f.home.activeOrders.value[1].items, undefined);
+    f.scope.stop();
+    assert.equal(pending[1].signal.aborted, true);
+    pending[1].resolve({ id: "b", items: [{ imageUrl: "https://images.test/late.png" }] });
+    await settle();
+    assert.equal(f.home.activeOrders.value[1].items, undefined);
+  } finally { f.scope.stop(); }
 });

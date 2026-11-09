@@ -8,6 +8,10 @@ export const numeric = (v: unknown) => {
     return null;
   return Number.isFinite(Number(v)) ? Number(v) : null;
 };
+export function orderThumbnailItem(order: Pick<Order, "items">) {
+  return order.items?.find((item) => item.imageUrl?.trim());
+}
+
 export function adaptOrder(dto: Order) {
   if (!dto || typeof dto !== "object" || Array.isArray(dto))
     throw new Error("Некорректные данные заказа.");

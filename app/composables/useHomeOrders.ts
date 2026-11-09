@@ -2,8 +2,9 @@ import type { OrdersReader } from "../types/domain";
 import { errorInfo } from "../utils/errors";
 import { computed, onScopeDispose, ref, watch, type Ref } from "vue";
 import { useResource } from "./useResource.ts";
+import { useOrderImages } from "./useOrderImages.ts";
 import { loadHomeOrders } from "../services/home-orders.ts";
-import { adaptOrder } from "../services/adapters/order.ts";
+import { adaptOrder, orderThumbnailItem } from "../services/adapters/order.ts";
 import { homePresentation } from "../services/home-presentation.ts";
 import { orderProgress } from "../services/order-presentation.ts";
 
@@ -12,6 +13,28 @@ export function useHomeOrders(service: OrdersReader, selectedId: Ref<string> = r
     loadHomeOrders(service, signal, selectedId.value),
   );
   const order = computed(() => data.value?.first);
+  const rows = ref<ReturnType<typeof adaptOrder>[]>([]);
+  const images = useOrderImages(service, rows);
+  watch(data, (value) => {
+    if (!value) {
+      images.clear();
+      rows.value = [];
+      return;
+    }
+    const previous = new Map(rows.value.map((item) => [item.id, item]));
+    rows.value = value.orders.map((item) => {
+      if (item.id === value.first?.id) return value.first;
+      const known = previous.get(item.id);
+      // Summary DTOs omit items. Keep resolved photos across background refreshes,
+      // but retain the latest list status, totals and completion flag.
+      return !item.items?.length && known && orderThumbnailItem(known) &&
+        item.previewPhotoKey === known.previewPhotoKey && item.updatedAt === known.updatedAt
+        ? adaptOrder({ ...item, items: known.items })
+        : item;
+    });
+    // The featured order has already been read in full by loadHomeOrders.
+    images.load(rows.value.filter((item) => item.id !== value.first?.id));
+  }, { flush: "sync" });
   const verificationError = ref("");
   const pending = ref(false);
   let disposed = false;
@@ -72,7 +95,7 @@ export function useHomeOrders(service: OrdersReader, selectedId: Ref<string> = r
   const nextStep = computed(() => orderProgress(order.value).next);
   // Keep the summary card and its list row in sync after payment verification.
   const orders = computed(() =>
-    (data.value?.orders || []).map((item) =>
+    rows.value.map((item) =>
       item.id === order.value?.id ? order.value : item,
     ),
   );

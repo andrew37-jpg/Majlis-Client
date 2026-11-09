@@ -1,5 +1,7 @@
 import type { Order, OrdersReader } from "../types/domain";
 
+import { orderThumbnailItem } from "./adapters/order.ts";
+
 // Summary photo keys are opaque. Resolve documented detail images in the background.
 // The queue is local to one list and never outlives its session/screen.
 export function createOrderImageLoader(
@@ -11,7 +13,8 @@ export function createOrderImageLoader(
   let active = 0;
   const queue: Order[] = [];
   let next = 0;
-  const seen = new Set<string>();
+  const pending = new Set<string>();
+  const withoutPhoto = new Map<string, Pick<Order, "updatedAt" | "previewPhotoKey">>();
 
   function clear() {
     ++generation;
@@ -19,7 +22,8 @@ export function createOrderImageLoader(
     controller = new AbortController();
     queue.length = 0;
     next = 0;
-    seen.clear();
+    pending.clear();
+    withoutPhoto.clear();
     active = 0;
   }
 
@@ -39,13 +43,17 @@ export function createOrderImageLoader(
     try {
       const detail = await service.order(order.id, signal);
       if (current !== generation || signal.aborted) return;
-      if (detail.id === order.id && detail.items?.[0]?.imageUrl) {
+      if (detail.id !== order.id) return;
+      if (orderThumbnailItem(detail)) {
         onImage(order.id, detail.items);
+      } else {
+        withoutPhoto.set(order.id, { updatedAt: order.updatedAt, previewPhotoKey: order.previewPhotoKey });
       }
     } catch {
-      // Optional imagery must not fail the list. A list retry starts a fresh queue.
+      // The next list load can retry a failed detail request.
     } finally {
       if (current === generation) {
+        pending.delete(order.id);
         --active;
         pump();
       }
@@ -54,8 +62,14 @@ export function createOrderImageLoader(
 
   function load(items: Order[]) {
     for (const order of items) {
-      if (order.items?.[0]?.imageUrl || seen.has(order.id)) continue;
-      seen.add(order.id);
+      if (pending.has(order.id)) continue;
+      if (orderThumbnailItem(order)) {
+        withoutPhoto.delete(order.id);
+        continue;
+      }
+      const missing = withoutPhoto.get(order.id);
+      if (missing && missing.updatedAt === order.updatedAt && missing.previewPhotoKey === order.previewPhotoKey) continue;
+      pending.add(order.id);
       queue.push(order);
     }
     pump();

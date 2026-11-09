@@ -5,7 +5,7 @@ import { computed, type PropType } from "vue";
 import { orderStageLabel } from "~/services/order-presentation.ts";
 import type { Order } from "~/types/domain";
 import ProductThumb from "./ProductThumb.vue";
-import { eventDate } from "../../services/adapters/order.ts";
+import { eventDate, orderThumbnailItem } from "../../services/adapters/order.ts";
 const props = defineProps({ orders: Array as PropType<Order[]>, home: Boolean });
 defineEmits<{ "select": [order: Order] }>();
 const rows = computed(() => (props.orders || []).map(order => {
@@ -13,6 +13,7 @@ const rows = computed(() => (props.orders || []).map(order => {
   const count = Number(order.quantityCount);
   return {
     order,
+    thumbnail: orderThumbnailItem(order),
     arrival: orderArrival(order),
     status: props.home ? delivered ? "Получен" : orderStageLabel(order) : order.statusName,
     count: Number.isSafeInteger(count) && count > 1 ? count : null,
@@ -22,16 +23,16 @@ const rows = computed(() => (props.orders || []).map(order => {
 <template>
   <div class="card rows" :class="{ 'home-order-rows': home }">
     <button
-      v-for="{ order: o, status, count, arrival } in rows"
+      v-for="{ order: o, thumbnail, status, count, arrival } in rows"
       :key="o.id"
       class="row"
       :class="{ 'home-completed-row': home && o.isCompleted }"
       @click="$emit('select', o)"
     >
       <span v-if="home" class="home-thumb-wrap">
-        <ProductThumb :name="o.previewName" :image-url="o.items?.[0]?.imageUrl" />
+        <ProductThumb :name="thumbnail?.name || o.previewName" :image-url="thumbnail?.imageUrl" />
         <small v-if="home && count" class="home-quantity" :aria-label="`Товаров: ${count}`">{{ count }}</small>
-      </span><ProductThumb v-else :name="o.previewName" :image-url="o.items?.[0]?.imageUrl" /><span class="row-content"
+      </span><ProductThumb v-else :name="thumbnail?.name || o.previewName" :image-url="thumbnail?.imageUrl" /><span class="row-content"
         ><strong>{{ o.previewName || o.number }}</strong
         ><small
           ><i v-if="home" class="home-order-dot" aria-hidden="true" />{{
