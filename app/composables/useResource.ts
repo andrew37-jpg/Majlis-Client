@@ -1,7 +1,8 @@
 import { errorInfo } from "../utils/errors";
 import { type Ref, ref, onScopeDispose } from "vue";
-export function useResource<T, Args extends unknown[]>(loader: (signal: AbortSignal, ...args: Args) => Promise<T>) {
-  const data = ref<T | null>(null) as Ref<T | null>,
+import type { Snapshot } from "../services/tab-views";
+export function useResource<T, Args extends unknown[]>(loader: (signal: AbortSignal, ...args: Args) => Promise<T>, snapshot?: Snapshot<T>) {
+  const data = ref<T | null>(snapshot?.value ?? null) as Ref<T | null>,
     error = ref(""),
     refreshError = ref(""),
     refreshing = ref(false),
@@ -37,6 +38,7 @@ export function useResource<T, Args extends unknown[]>(loader: (signal: AbortSig
     try {
       const value = await loader(controller.signal, ...args);
       if (current === seq) {
+        if (snapshot) snapshot.value = value;
         data.value = value;
         error.value = "";
         status.value = "success";
@@ -52,6 +54,7 @@ export function useResource<T, Args extends unknown[]>(loader: (signal: AbortSig
         } else {
           error.value = info.message;
           status.value = info.status ?? "error";
+          if (snapshot) snapshot.value = null;
           data.value = null;
         }
       }
@@ -64,10 +67,11 @@ export function useResource<T, Args extends unknown[]>(loader: (signal: AbortSig
   }
   const load = (...args: Args) => request(false, ...args);
   const refresh = (...args: Args) => request(true, ...args);
+  const revalidate = (...args: Args) => request(data.value !== null, ...args);
   onScopeDispose(() => {
     disposed = true;
     ++seq;
     controller?.abort();
   });
-  return { data, error, loading, status, load, cancel, refresh, refreshError, refreshing };
+  return { data, error, loading, status, load, cancel, refresh, revalidate, refreshError, refreshing };
 }

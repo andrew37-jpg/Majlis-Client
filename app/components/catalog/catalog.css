@@ -761,3 +761,34 @@
 .accessory-strip article { scroll-snap-align: start; }
 .accessory-picture .product-image { width: 100%; height: 100%; overflow: hidden; border-radius: inherit; }
 .accessory-picture .product-image img { width: 100%; height: 100%; object-fit: contain; }
+
+/* Keep unloaded results in the same two-column layout as the final cards. */
+.catalog-placeholder {
+  padding: 6px;
+  border-radius: 22px;
+  background: #0b0d1b;
+}
+.catalog-placeholder i,
+.commerce-gallery.catalog-loading-cover {
+  display: block;
+  background: #181c30;
+}
+.catalog-placeholder i { aspect-ratio: 1; border-radius: 16px; }
+.catalog-placeholder span,
+.catalog-detail-placeholder i {
+  display: block;
+  height: 14px;
+  width: 75%;
+  margin: 10px 7px;
+  border-radius: 5px;
+  background: #25293a;
+}
+.catalog-placeholder span:last-child,
+.catalog-detail-placeholder i:last-child { width: 45%; }
+
+.catalog-results { display: flow-root; }
+.commerce-gallery > .catalog-full-cover { position: absolute; inset: 0; padding: 0; background: white; opacity: 0; }
+.commerce-gallery > .catalog-full-cover.ready { opacity: 1; }
+
+/* Touch feedback precedes click/selection and does not commit a horizontal swipe. */
+.commerce-filters button:not(.active):active { background: #333c62; }

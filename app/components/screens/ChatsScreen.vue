@@ -26,9 +26,10 @@ const { service, generalChat } = useService(),
   app = useApp(),
   route = useRoute(),
   router = useRouter();
-const rows = ref<ReturnType<typeof adaptOrder>[]>([]),
-  offset = ref(0),
-  hasMore = ref(false),
+const savedList = app.tabViews.chats;
+const rows = ref<ReturnType<typeof adaptOrder>[]>(savedList.value?.rows ?? []),
+  offset = ref(savedList.value?.offset ?? 0),
+  hasMore = ref(savedList.value?.hasMore ?? false),
   selected = ref<{ id: string } | null>(null),
   selectionError = ref("");
 const images = useOrderImages(service, rows);
@@ -37,31 +38,55 @@ const {
   loading,
   error,
   load: loadResource,
+  status,
   cancel,
 } = useResource(async (signal, append = false) => {
-  const page = await service.orders(
-    { scope: "all", limit: 20, offset: append ? offset.value : 0 },
-    signal,
-  );
-  const items = page.items.map(adaptOrder);
-  return { page: { ...page, items }, append };
+  const target = append ? 0 : offset.value;
+  let cursor = append ? offset.value : 0;
+  const items: ReturnType<typeof adaptOrder>[] = [];
+  let more;
+  do {
+    const page = await service.orders(
+      { scope: "all", limit: 20, offset: cursor },
+      signal,
+    );
+    signal.throwIfAborted();
+    items.push(...page.items.map(adaptOrder));
+    cursor += page.items.length;
+    more =
+      page.items.length > 0 &&
+      (page.hasMore === true || cursor < (page.total ?? 0));
+  } while (more && cursor < target);
+  return { items, cursor, more, append };
 });
+let retryAppend = false;
 function load(append = false) {
+  retryAppend = append;
   if (!append) images.clear();
   return loadResource(append);
 }
 watch(data, (result) => {
   if (!result) return;
-  const batch = result.page.items;
+  const batch = result.items;
   rows.value = result.append
     ? [...new Map([...rows.value, ...batch].map((o) => [o.id, o])).values()]
     : batch;
-  offset.value += result.append ? batch.length : 0;
-  if (!result.append) offset.value = batch.length;
-  hasMore.value =
-    result.page.hasMore === true ||
-    (result.page.total !== null && offset.value < (result.page.total ?? 0));
+  offset.value = result.cursor;
+  hasMore.value = result.more;
+  savedList.value = {
+    rows: rows.value,
+    offset: offset.value,
+    hasMore: hasMore.value,
+  };
   images.load(batch);
+});
+watch(status, (code) => {
+  if (code === 401 || code === 403 || code === 404) {
+    savedList.value = null;
+    rows.value = [];
+    hasMore.value = false;
+    offset.value = 0;
+  }
 });
 watch(
   () => [route.query.order, route.query.general] as const,
@@ -208,9 +233,12 @@ function open(order: Order) {
     <UiInlineError v-if="selectionError" class="error" role="alert">{{
       selectionError
     }}</UiInlineError>
+    <UiInlineError v-if="error && savedList.value" class="error" role="alert">
+      {{ error }} <button @click="load(retryAppend)">Повторить</button>
+    </UiInlineError>
     <ResourceState
-      :loading="loading && !rows.length"
-      :error="error"
+      :loading="loading && !rows.length && !savedList.value"
+      :error="savedList.value ? '' : error"
       @retry="load(false)"
     >
       <template

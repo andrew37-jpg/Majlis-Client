@@ -28,7 +28,7 @@ const selectedId = computed({
   set: (orderId: string) => { app.views.home = { ...app.views.home, orderId }; },
 });
 const { data, error, loading, load, order, verificationError, pending, verify,
-  presentation, nextStep, activeOrders, completedOrders, refresh, refreshError } = useHomeOrders(service, selectedId);
+  presentation, nextStep, activeOrders, completedOrders, refresh, refreshError } = useHomeOrders(service, selectedId, app.tabViews.home);
 useOrderRefresh(refresh, () => app.authorized && !app.sheet);
 async function copyTracking() {
   try {

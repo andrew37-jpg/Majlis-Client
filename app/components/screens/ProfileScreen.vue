@@ -54,26 +54,29 @@ onScopeDispose(() => {
   if (app.authorized && app.sessionVersion === profileSession)
     app.views.profile = { month: month.value };
 });
-const completed = useReceivedOrders(service);
+const completed = useReceivedOrders(service, app.tabViews.received);
 const {
   data: profileData,
   error: profileError,
   loading: profileLoading,
-  load: loadProfile,
-} = useResource((signal) => service.profile(signal));
+  revalidate: loadProfile,
+  refreshError: staleProfile,
+} = useResource((signal) => service.profile(signal), app.tabViews.profile);
 const {
   data: summary,
   error: summaryError,
   loading: summaryLoading,
-  load: loadSummary,
-} = useResource((signal) => service.summary(signal));
+  revalidate: loadSummary,
+  refreshError: staleSummary,
+} = useResource((signal) => service.summary(signal), app.tabViews.summary);
 const {
   data: deliveries,
   error: deliveryError,
   loading: deliveryLoading,
-  load: loadDeliveries,
+  revalidate: loadDeliveries,
+  refreshError: staleCalendar,
 } = useResource((signal) =>
-  activeOrders(service, signal),
+  activeOrders(service, signal), app.tabViews.calendar,
 );
 onMounted(() => {
   completed.load();
@@ -81,6 +84,13 @@ onMounted(() => {
   loadSummary();
   loadDeliveries();
 });
+const staleProfileTab = computed(() => staleProfile.value || staleSummary.value || staleCalendar.value || completed.refreshError.value);
+function retrySnapshot() {
+  if (staleProfile.value) void loadProfile();
+  if (staleSummary.value) void loadSummary();
+  if (staleCalendar.value) void loadDeliveries();
+  if (completed.refreshError.value) void completed.retry();
+}
 const orderCountLabel = computed(() => {
   const value = summary.value?.total,
     n = Number(value);
@@ -130,6 +140,7 @@ function openDeliveryDay(iso: string) { app.open('day', { date: iso, orders: del
 <template>
   <section class="profile-screen">
     <h1 class="page-title">Профиль</h1>
+    <p v-if="staleProfileTab" class="muted" role="status">Не удалось обновить данные профиля. <button class="text-button" @click="retrySnapshot">Повторить</button></p>
     <ResourceState
       :loading="profileLoading"
       :error="profileError"

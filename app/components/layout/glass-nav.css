@@ -44,3 +44,8 @@
 @media(prefers-reduced-motion:reduce){.bottom-nav.liquid-nav .glass-lens:after{display:none}}
 
 .bottom-nav.liquid-nav > a, .bottom-nav.liquid-nav svg { -webkit-user-drag: none; }
+
+/* One highlight follows the spring. The real links keep their focus and labels. */
+.bottom-nav.liquid-nav.glass-glide > a,
+.bottom-nav.liquid-nav.glass-moving > a { transition-property: color; background-color: transparent; }
+.bottom-nav.liquid-nav.glass-glide .glass-lens { background: #ffffff1a; }

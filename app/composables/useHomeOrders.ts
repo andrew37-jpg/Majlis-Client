@@ -8,13 +8,16 @@ import { adaptOrder, orderThumbnailItem } from "../services/adapters/order.ts";
 import { homePresentation } from "../services/home-presentation.ts";
 import { orderProgress } from "../services/order-presentation.ts";
 
-export function useHomeOrders(service: OrdersReader, selectedId: Ref<string> = ref("")) {
-  const { data, error, loading, load: loadResource, refresh: refreshResource, refreshError, refreshing } = useResource((signal) =>
+import type { Snapshot } from "../services/tab-views";
+export function useHomeOrders(service: OrdersReader, selectedId: Ref<string> = ref(""), snapshot?: Snapshot<Awaited<ReturnType<typeof loadHomeOrders>>>) {
+  if (snapshot?.value && selectedId.value && snapshot.value.first?.id !== selectedId.value) snapshot.value = null;
+  const { data, error, loading, load: loadResource, refresh: refreshResource, revalidate, refreshError, refreshing } = useResource((signal) =>
     loadHomeOrders(service, signal, selectedId.value),
-  );
+  snapshot);
   const order = computed(() => data.value?.first);
   const rows = ref<ReturnType<typeof adaptOrder>[]>([]);
   const images = useOrderImages(service, rows);
+  const initialSnapshot = data.value;
   watch(data, (value) => {
     if (!value) {
       images.clear();
@@ -33,8 +36,8 @@ export function useHomeOrders(service: OrdersReader, selectedId: Ref<string> = r
         : item;
     });
     // The featured order has already been read in full by loadHomeOrders.
-    images.load(rows.value.filter((item) => item.id !== value.first?.id));
-  }, { flush: "sync" });
+    if (value !== initialSnapshot) images.load(rows.value.filter((item) => item.id !== value.first?.id));
+  }, { flush: "sync", immediate: true });
   const verificationError = ref("");
   const pending = ref(false);
   let disposed = false;
@@ -86,11 +89,12 @@ export function useHomeOrders(service: OrdersReader, selectedId: Ref<string> = r
     }
   }
   onScopeDispose(() => {
+    if (snapshot?.value && data.value) snapshot.value = { ...data.value, orders: rows.value.slice() };
     disposed = true;
     cancelVerification();
   });
   watch(selectedId, load, { flush: "sync" });
-  load();
+  void revalidate();
   const presentation = computed(() => homePresentation(order.value));
   const nextStep = computed(() => orderProgress(order.value).next);
   // Keep the summary card and its list row in sync after payment verification.

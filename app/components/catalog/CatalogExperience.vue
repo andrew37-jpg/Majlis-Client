@@ -7,10 +7,11 @@ import ProductModelSelector from "~/components/catalog/ProductModelSelector.vue"
 import ProductMemorySelector from "~/components/catalog/ProductMemorySelector.vue";
 import ProductColorSelector from "~/components/catalog/ProductColorSelector.vue";
 import UiInlineError from "~/components/ui/UiInlineError.vue";
+import type { createCatalogView } from "~/services/tab-views";
 import type { PropType } from "vue";
 import type { CatalogProduct, CatalogProps, CartItem } from "~/types/catalog";
 import { errorInfo } from "~/utils/errors";
-import { ref, computed, watch, nextTick } from "vue";
+import { ref, computed, watch } from "vue";
 import { useRoute, useRouter } from "#imports";
 import { useCatalog } from "~/composables/useCatalog.ts";
 import ProductImage from "~/components/orders/ProductImage.vue";
@@ -27,6 +28,7 @@ const props = defineProps({
   cartState: { type: Object as PropType<{ items: CartItem[] }> },
   contact: Function as PropType<CatalogProps["contact"]>,
   initialSortOpen: Boolean,
+  sessionView: Object as PropType<ReturnType<typeof createCatalogView>>,
   checkout: Function as PropType<CatalogProps["checkout"]>,
 });
 const emit = defineEmits<{
@@ -34,9 +36,9 @@ const emit = defineEmits<{
 }>();
 const route = useRoute(),
   router = useRouter();
-const query = ref(String(route.query.q || "")),
-  filter = ref("Все"),
-  sort = ref("new"),
+const query = ref(String(route.query.q ?? props.sessionView?.query ?? "")),
+  filter = ref(props.sessionView?.filter ?? "Все"),
+  sort = ref(props.sessionView?.sort ?? "new"),
   sheet = ref(props.initialSortOpen ? "sort" : ""),
   chosenAccessory = ref<CatalogProduct | null>(null),
   memory = ref(0),
@@ -71,6 +73,9 @@ const {
   remoteMore,
   remoteBusy,
   remoteError,
+  retryList,
+  placeholders,
+  hasListResult,
   categoryError,
   product,
   filters,
@@ -83,8 +88,43 @@ const {
   loadDetail,
   retryModels,
   retryAccessories,
-} = useCatalog(props, route, { query, filter, sort, mode });
-let lastSubmittedSearch = query.value.trim();
+} = useCatalog(props, route, { query, filter, sort, mode }, props.sessionView);
+const clickedProduct = ref<CatalogProduct | null>(null);
+const preview = computed(() => {
+  if (!remoteBusy.value || mode.value !== "product") return null;
+  const id = route.query.product;
+  return clickedProduct.value?.id === id
+    ? clickedProduct.value
+    : rows.value.find((p) => p.id === id);
+});
+const cover = computed(() => product.value || preview.value);
+const fullCover = computed(() => product.value?.photos?.[photo.value]);
+const loadedCover = ref("");
+watch(
+  () => route.query.product,
+  () => {
+    loadedCover.value = "";
+  },
+);
+function showFullCover(event: Event) {
+  const image = event.currentTarget;
+  if (
+    image instanceof HTMLImageElement &&
+    image.getAttribute("src") === fullCover.value
+  )
+    loadedCover.value = fullCover.value || "";
+}
+const resultsRegion = ref<HTMLElement | null>(null);
+const reservedHeight = ref(0);
+const showPlaceholders = computed(
+  () => mode.value === "list" && remoteBusy.value && !hasListResult.value,
+);
+watch(showPlaceholders, (pending) => {
+  if (pending)
+    reservedHeight.value =
+      resultsRegion.value?.getBoundingClientRect().height ?? 0;
+});
+let lastSubmittedSearch = props.sessionView?.submitted ?? query.value.trim();
 function submitSearch() {
   if (!props.remoteSource) return;
   lastSubmittedSearch = query.value.trim();
@@ -103,8 +143,8 @@ function onSearchKeydown(event: KeyboardEvent) {
 function resetSearch() {
   query.value = "";
   lastSubmittedSearch = "";
-  filter.value = "Все";
-  if (props.remoteSource) loadRemote();
+  if (filter.value !== "Все") filter.value = "Все";
+  else if (props.remoteSource) loadRemote();
 }
 const price = computed(
   () =>
@@ -138,7 +178,7 @@ const sorts: [string, string][] = [
   ["low", "Сначала дешевле"],
   ["high", "Сначала дороже"],
 ];
-let listScroll = 0;
+
 watch(
   () => route.query.product,
   () => {
@@ -155,19 +195,17 @@ watch(
     notice.value = "";
   },
 );
+let listPath = "/catalog";
 async function openProduct(p: CatalogProduct) {
-  listScroll = window.scrollY;
+  if (mode.value === "list") listPath = route.fullPath;
+  clickedProduct.value = p;
   await router.push({ path: "/catalog", query: { product: p.id } });
-  window.scrollTo(0, 0);
 }
 async function back() {
-  await router.push("/catalog");
-  await nextTick();
-  window.scrollTo(0, listScroll);
+  await router.push(listPath);
 }
 async function openCart() {
   await router.push({ path: "/catalog", query: { view: "cart" } });
-  window.scrollTo(0, 0);
 }
 function addRow(row: Omit<CartItem, "quantity">) {
   const existing = cart.value.find((x) => x.key === row.key);
@@ -318,55 +356,82 @@ async function submitCheckout() {
           {{ categoryError }}
           <button @click="loadCategories">Повторить категории</button>
         </UiInlineError>
-        <p v-if="remoteBusy && !rows.length" role="status">
-          Загружаем каталог…
-        </p>
-        <UiInlineError
-          v-if="remoteError && mode === 'list'"
-          class="error"
-          role="alert"
+        <div
+          ref="resultsRegion"
+          class="catalog-results"
+          :style="
+            showPlaceholders && reservedHeight
+              ? { height: reservedHeight + 'px', overflow: 'hidden' }
+              : undefined
+          "
         >
-          {{ remoteError }} <button @click="loadRemote()">Повторить</button>
-        </UiInlineError>
-        <div v-if="rows.length" class="commerce-grid">
-          <CatalogProductCard
-            v-for="p in rows"
-            :key="p.id"
-            :p="p"
-            :remote-source="!!remoteSource"
-            :card-price="cardPrice"
-            :catalog-swatch="catalogSwatch"
-            @open="openProduct"
-          />
-        </div>
-        <div v-else-if="!remoteBusy && !remoteError" class="commerce-empty">
-          <div class="empty-symbol"><Icon name="search" /></div>
-          <h2>
-            {{
-              query || filter !== "Все"
-                ? "Ничего не нашли"
-                : "В каталоге пока пусто"
-            }}
-          </h2>
-          <p>
-            {{
-              remoteSource
-                ? "Измените запрос или выберите другую категорию."
-                : "Попробуйте «Pro», «Air» или «17e»"
-            }}
+          <p v-if="showPlaceholders" class="sr-only" role="status">
+            Загружаем каталог…
           </p>
-          <UiButton class="commerce-button secondary" @click="resetSearch">
-            Сбросить поиск
+          <UiInlineError
+            v-if="remoteError && mode === 'list'"
+            class="error"
+            role="alert"
+          >
+            {{ remoteError }} <button @click="retryList()">Повторить</button>
+          </UiInlineError>
+          <div
+            v-if="rows.length || showPlaceholders"
+            class="commerce-grid"
+            :aria-busy="remoteBusy"
+          >
+            <template v-if="showPlaceholders">
+              <div
+                v-for="i in placeholders"
+                :key="i"
+                class="catalog-placeholder"
+                aria-hidden="true"
+              >
+                <i /><span /><span />
+              </div>
+            </template>
+            <CatalogProductCard
+              v-for="p in rows"
+              :key="p.id"
+              :p="p"
+              :remote-source="!!remoteSource"
+              :card-price="cardPrice"
+              :catalog-swatch="catalogSwatch"
+              @open="openProduct"
+            />
+          </div>
+          <div
+            v-else-if="(!remoteBusy || hasListResult) && !remoteError"
+            class="commerce-empty"
+          >
+            <div class="empty-symbol"><Icon name="search" /></div>
+            <h2>
+              {{
+                query || filter !== "Все"
+                  ? "Ничего не нашли"
+                  : "В каталоге пока пусто"
+              }}
+            </h2>
+            <p>
+              {{
+                remoteSource
+                  ? "Измените запрос или выберите другую категорию."
+                  : "Попробуйте «Pro», «Air» или «17e»"
+              }}
+            </p>
+            <UiButton class="commerce-button secondary" @click="resetSearch">
+              Сбросить поиск
+            </UiButton>
+          </div>
+          <UiButton
+            v-if="remoteMore"
+            :disabled="remoteBusy"
+            class="commerce-button secondary"
+            @click="loadRemote(true)"
+          >
+            Показать ещё
           </UiButton>
         </div>
-        <UiButton
-          v-if="remoteMore"
-          :disabled="remoteBusy"
-          class="commerce-button secondary"
-          @click="loadRemote(true)"
-        >
-          Показать ещё
-        </UiButton>
         <button class="commerce-other" @click="contactProduct">
           <span class="icon-tile"><Icon name="link" /></span
           ><span
@@ -379,19 +444,38 @@ async function submitCheckout() {
       </template>
       <template v-else-if="mode === 'product'">
         <button class="commerce-back" @click="back">‹ Назад</button>
-        <template v-if="product">
-          <div class="commerce-gallery">
+        <template v-if="cover || remoteBusy">
+          <div
+            class="commerce-gallery"
+            :class="{ 'catalog-loading-cover': !cover }"
+          >
             <ProductImage
-              v-if="remoteSource"
-              :image-url="product.photos?.[photo] || product.image"
-              :name="product.name"
+              v-if="remoteSource && cover"
+              :image-url="cover.image || cover.photos?.[0]"
+              :name="cover.name"
             />
             <img
-              v-else
-              :src="product.photos?.[photo] || product.image"
-              :alt="product.name"
+              v-else-if="cover"
+              :src="cover.photos?.[photo] || cover.image"
+              :alt="cover.name"
             />
-            <div v-if="product.photos?.length > 1" class="gallery-dots">
+            <img
+              v-if="
+                remoteSource &&
+                fullCover &&
+                fullCover !== (cover?.image || cover?.photos?.[0])
+              "
+              :key="fullCover"
+              class="catalog-full-cover"
+              :class="{ ready: loadedCover === fullCover }"
+              :src="fullCover"
+              alt=""
+              @load="showFullCover"
+            />
+            <div
+              v-if="product && product.photos.length > 1"
+              class="gallery-dots"
+            >
               <button
                 v-for="photoNumber in product.photos.length"
                 :key="photoNumber"
@@ -402,7 +486,13 @@ async function submitCheckout() {
               />
             </div>
           </div>
-          <h1 class="product-heading">{{ product.name }}</h1>
+          <h1 v-if="cover" class="product-heading">{{ cover.name }}</h1>
+          <div v-if="!product" class="catalog-detail-placeholder" role="status">
+            <span class="sr-only">Загружаем товар…</span
+            ><i aria-hidden="true" /><i aria-hidden="true" />
+          </div>
+        </template>
+        <template v-if="product">
           <p class="product-description">{{ product.description }}</p>
           <div class="product-price">
             {{ product.priceOnRequest ? product.priceLabel : fmt(price) }}
@@ -449,8 +539,7 @@ async function submitCheckout() {
             @select="memory = $event"
           />
         </template>
-        <div v-else class="commerce-empty">
-          <p v-if="remoteBusy" role="status">Загружаем товар…</p>
+        <div v-else-if="!remoteBusy" class="commerce-empty">
           <UiInlineError v-if="remoteError" class="error" role="alert">
             {{ remoteError }}
             <button @click="loadDetail(String(route.query.product))">

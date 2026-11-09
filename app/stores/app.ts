@@ -20,7 +20,8 @@ interface QuestionState {
 import { clearPositions } from "../services/navigation-context.ts";
 import { useHaptics } from "./haptics.ts";
 import { defineStore } from "pinia";
-import { ref } from "vue";
+import { ref, shallowRef } from "vue";
+import { createTabViews } from "../services/tab-views";
 import { useService } from "../composables/useService.ts";
 import { useRouter } from "#imports";
 import { readInitData, provider } from "../integrations/messenger.ts";
@@ -28,6 +29,7 @@ export const useApp = defineStore("app", () => {
   const { service, configError, browserSession, authNotice } = useService();
   const router = useRouter();
   const haptics = useHaptics();
+  const tabViews = shallowRef(createTabViews());
   const authorized = ref(false),
     authError = ref(""),
     authLoading = ref(false),
@@ -58,6 +60,7 @@ export const useApp = defineStore("app", () => {
     ++generation;
     service.clearSession();
     clearPositions();
+    tabViews.value = createTabViews();
     views.value = {};
     chatDrafts.value = {};
     chatStates.value = {};
@@ -92,6 +95,7 @@ export const useApp = defineStore("app", () => {
       const result = await service.profile();
       if (current !== generation) return;
       profile.value = result;
+      tabViews.value.profile.value = result;
       if (session.orderId)
         await router.replace({
           path: "/orders/" + session.orderId,
@@ -176,6 +180,7 @@ export const useApp = defineStore("app", () => {
     browserAuthNotice: authNotice,
     startBrowserLogin: () => browserSession?.startLogin?.(),
     views,
+    tabViews,
     chatDrafts,
     chatStates,
     questionStates,

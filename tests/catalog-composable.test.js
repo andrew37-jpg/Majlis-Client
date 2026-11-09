@@ -97,7 +97,7 @@ test("superseded list request and disposed request cannot replace current rows",
   assert.equal(pending[2].signal.aborted, true);
   pending[2].resolve(page([dto("late")]));
   await last;
-  assert.equal(f.catalog.rows.value.length, 0);
+  assert.deepEqual(f.catalog.rows.value.map(row => row.id), ["new"], "A late refresh cannot replace the last successful result");
 });
 test("product detail loads sibling models and accessories, retries detail errors", async () => {
   let fail = true;

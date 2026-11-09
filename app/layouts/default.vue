@@ -28,12 +28,12 @@ watch(motionKey, async (next, previous) => {
   const previousIndex = tabs.indexOf(previous?.split("|")[0] || "");
   const tabChange = !entering && !leaving && nextIndex >= 0 && previousIndex >= 0;
   const direction = tabChange ? Math.sign(nextIndex - previousIndex) : leaving ? -1 : 1;
-  const distance = tabChange ? 14 : 28;
+  const distance = tabChange ? 7 : 16;
   // Animate only the arriving surface; no duplicate live screens or API requests.
   const animation = motionSurface.value.animate([
-    { opacity: 0.78, transform: `translateX(${direction * distance}px)` },
+    { opacity: tabChange ? 0.96 : 0.92, transform: `translateX(${direction * distance}px)` },
     { opacity: 1, transform: "translateX(0)" }
-  ], { duration: tabChange ? 300 : 380, easing: "cubic-bezier(.16,1,.3,1)" });
+  ], { duration: tabChange ? 190 : 250, easing: "cubic-bezier(.28,.12,.24,1)" });
   routeAnimation = animation;
   animation.onfinish = () => {
     animation.cancel();

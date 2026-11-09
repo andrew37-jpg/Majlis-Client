@@ -7,7 +7,25 @@ export function mountGlassNav(dock: HTMLElement, lens: HTMLElement, navigate: (i
  const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
  let selected=0,x=0,v=0,target=0,energy=0,held=false,frame=0,last=0,width=0,step=0,release=0,inset=5,baseHeight=50,startX=0,dragged=false,suppressClick=false,pointerId: number | null=null,offsets: number[]=[];
  const bands=Array.from({length:24},()=>{const band=document.createElement('div');band.className='glass-band';const content=document.createElement('div');content.className='glass-samples';for(const b of buttons){const c=document.createElement('div');c.className='glass-sample';c.innerHTML=b.innerHTML;content.append(c)}band.append(content);optics.append(band);return {band,content,icons:[...content.children] as HTMLElement[]}});
-function paint(){
+// Taps and keyboard navigation slide a single pill underneath stationary labels.
+ // Refraction is only needed while lifting/dragging the glass and as it settles.
+ let optical=false, paintedOptics=false;
+ function paint(){
+ if (!optical || reduced.matches) {
+   if (paintedOptics) {
+     for (const b of buttons) { b.style.removeProperty('mask-image'); b.style.removeProperty('-webkit-mask-image'); }
+     paintedOptics=false;
+   }
+   dock.classList.remove('glass-moving');
+   dock.classList.toggle('glass-glide', !reduced.matches);
+   lens.classList.remove('moving');
+   lens.style.visibility=reduced.matches?'hidden':'visible';
+   lens.style.width=step+'px';lens.style.height=baseHeight+'px';lens.style.top=inset+'px';lens.style.borderRadius='999px';
+   lens.style.transform='translate3d('+x+'px,0,0)';
+   return;
+ }
+ paintedOptics=true;
+ dock.classList.remove('glass-glide');
  const e=reduced.matches||energy<.005?0:energy,speed=clamp(v/1000,-1,1),stretch=Math.abs(speed)*.28*e,w=step*(1+stretch),left=clamp(x-(w-step)/2,0,Math.max(0,width-2*inset-w)),h=baseHeight+cfg.lift*e-8*stretch;
  lens.style.setProperty("--rim-opacity",String(e*(.45+Math.abs(speed)*.5)));
  lens.style.setProperty("--rim-angle",(18+speed*35)+"deg");
@@ -46,13 +64,13 @@ function paint(){
 }
  // A settled, held lens stays visible without scheduling more frames. Pointer movement
  // and release wake the spring through animate(); geometry is measured only on resize.
- function tick(t: number){const dt=Math.min((t-(last||t))/1000,.032);last=t;const steps=Math.max(1,Math.ceil(dt/.008)),delta=dt/steps;for(let i=0;i<steps;i++){v+=(cfg.stiffness*(target-x)-cfg.damping*v)*delta;x+=v*delta;}const desired=held||t<release||Math.abs(v)>75?1:0;energy+=(desired-energy)*(1-Math.exp(-dt*(desired?20:12)));paint();if(Math.abs(target-x)>.04||Math.abs(v)>.1||Math.abs(desired-energy)>.005||(!held&&t<release))frame=requestAnimationFrame(tick);else{frame=0;last=0;x=target;v=0;energy=desired;paint()}}
+ function tick(t: number){const dt=Math.min((t-(last||t))/1000,.032);last=t;const steps=Math.max(1,Math.ceil(dt/.008)),delta=dt/steps;for(let i=0;i<steps;i++){v+=(cfg.stiffness*(target-x)-cfg.damping*v)*delta;x+=v*delta;}const desired=optical&&(held||t<release||Math.abs(v)>75)?1:0;energy+=(desired-energy)*(1-Math.exp(-dt*(desired?20:12)));paint();if(Math.abs(target-x)>.04||Math.abs(v)>.1||Math.abs(desired-energy)>.005||(optical&&!held&&t<release))frame=requestAnimationFrame(tick);else{frame=0;last=0;x=target;v=0;energy=desired;if(!held)optical=false;paint()}}
  function animate(){if(reduced.matches){cancelAnimationFrame(frame);frame=0;last=0;x=target;v=0;energy=0;paint();return}if(!frame)frame=requestAnimationFrame(tick)}
- function select(i: number,immediate=false){selected=clamp(i,0,3);target=selected*step;if(immediate){cancelAnimationFrame(frame);frame=0;last=0;held=false;release=0;x=target;v=0;energy=0;paint()}else{release=performance.now()+170;animate()}}
+ function select(i: number,immediate=false){selected=clamp(i,0,3);target=selected*step;if(immediate){optical=false;cancelAnimationFrame(frame);frame=0;last=0;held=false;release=0;x=target;v=0;energy=0;paint()}else{release=performance.now()+170;animate()}}
  function size(){const nextWidth=dock.clientWidth,nextInset=parseFloat(getComputedStyle(dock).paddingLeft)||5,nextHeight=dock.clientHeight-2*nextInset;if(nextWidth===width&&nextInset===inset&&nextHeight===baseHeight)return;width=nextWidth;inset=nextInset;step=(width-2*inset)/4;baseHeight=nextHeight;offsets=buttons.map(button=>button.offsetLeft);lens.style.left=inset+'px';const sampleHeight=baseHeight+2*inset;for(const {content} of bands){content.style.width=width+'px';content.style.height=sampleHeight+'px';content.style.padding=inset+'px';content.style.transformOrigin=`0 ${sampleHeight/2}px`}select(selected,true)}
  function position(e: PointerEvent){return clamp(e.clientX-dock.getBoundingClientRect().left-inset-step/2,0,3*step)}
- function down(e: PointerEvent){if(pointerId!==null||e.isPrimary===false||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;suppressClick=false;pointerId=e.pointerId;held=true;dragged=false;startX=e.clientX;dock.setPointerCapture(e.pointerId);target=position(e);release=performance.now()+180;animate()}
- function move(e: PointerEvent){if(!held||e.pointerId!==pointerId)return;if(Math.abs(e.clientX-startX)>6)dragged=true;if(dragged){e.preventDefault();target=position(e);animate()}}
+ function down(e: PointerEvent){if(pointerId!==null||e.isPrimary===false||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;suppressClick=false;pointerId=e.pointerId;held=true;dragged=false;optical=Math.round(position(e)/step)===selected;startX=e.clientX;dock.setPointerCapture(e.pointerId);target=position(e);release=performance.now()+180;animate()}
+ function move(e: PointerEvent){if(!held||e.pointerId!==pointerId)return;if(Math.abs(e.clientX-startX)>6)dragged=true;if(dragged){optical=true;e.preventDefault();target=position(e);animate()}}
  function up(e: PointerEvent){if(!held||e.pointerId!==pointerId)return;held=false;pointerId=null;const index=Math.round(position(e)/step);suppressClick=true;select(index);navigate(index);if(dock.hasPointerCapture(e.pointerId))dock.releasePointerCapture(e.pointerId)}
  function cancel(e?: PointerEvent){if(!held||(e&&e.pointerId!==pointerId))return;held=false;pointerId=null;select(selected)}
  function nativeDrag(e: DragEvent){e.preventDefault()}
@@ -60,5 +78,5 @@ function paint(){
  dock.addEventListener('dragstart',nativeDrag);dock.addEventListener('pointerdown',down);dock.addEventListener('pointermove',move);window.addEventListener('pointerup',up);dock.addEventListener('pointercancel',cancel);dock.addEventListener('lostpointercapture',cancel);dock.addEventListener('click',click,true);
  const observer=new ResizeObserver(size);observer.observe(dock);size();
  const motion=()=>select(selected,true);reduced.addEventListener('change',motion);
- return {select,destroy(){dock.removeEventListener('dragstart',nativeDrag);cancelAnimationFrame(frame);observer.disconnect();reduced.removeEventListener('change',motion);for(const [name,fn] of [['pointerdown',down],['pointermove',move],['pointercancel',cancel],['lostpointercapture',cancel]] as const)dock.removeEventListener(name,fn);window.removeEventListener('pointerup',up);dock.removeEventListener('click',click,true);optics.replaceChildren()}};
+ return {select,sync(i:number){if(i!==selected)select(i)},destroy(){dock.removeEventListener('dragstart',nativeDrag);cancelAnimationFrame(frame);observer.disconnect();reduced.removeEventListener('change',motion);for(const [name,fn] of [['pointerdown',down],['pointermove',move],['pointercancel',cancel],['lostpointercapture',cancel]] as const)dock.removeEventListener(name,fn);window.removeEventListener('pointerup',up);dock.removeEventListener('click',click,true);optics.replaceChildren()}};
 }
