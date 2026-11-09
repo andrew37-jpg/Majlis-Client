@@ -46,6 +46,6 @@ const paths: Record<string,string> = {
     stroke-linejoin="round"
     aria-hidden="true"
   >
-    <path :d="paths[name] || paths.box" />
+    <slot :path="paths[name] || paths.box || ''"><path :d="paths[name] || paths.box" /></slot>
   </svg>
 </template>

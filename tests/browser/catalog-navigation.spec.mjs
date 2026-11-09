@@ -171,6 +171,283 @@ test("list preview and direct detail reserve the gallery; only confirmed details
     direct();
   }
 });
+test.describe("liquid glass when switching tabs", () => {
+  test.use({ hasTouch: true, reducedMotion: "no-preference" });
+
+  test("only the confirmed tab animates its glyph when the lens arrives", async ({
+    page,
+    context,
+  }) => {
+    await catalogFixture(context);
+    await page.goto("/");
+    const nav = page.locator("nav.bottom-nav.glass-glide");
+    await expect(nav).toBeVisible();
+    const plays = [];
+    await page.exposeFunction("recordGlyph", (entry) => plays.push(entry));
+    await nav.evaluate((dock) => {
+      for (const link of dock.querySelectorAll(":scope > a")) {
+        const glyph = link.querySelector("svg");
+        const first = glyph.querySelector("animate, animateTransform");
+        first.addEventListener("beginEvent", () => {
+          const lens = dock
+            .querySelector(".glass-lens")
+            .getBoundingClientRect();
+          const icon = glyph.getBoundingClientRect();
+          const centre = icon.left + icon.width / 2;
+          window.recordGlyph([
+            link.pathname,
+            location.pathname,
+            centre >= lens.left && centre <= lens.right,
+          ]);
+        });
+      }
+    });
+    await tab(page, "/profile").tap();
+    const expected = [["/profile", "/profile", true]];
+    await expect.poll(() => plays).toEqual(expected);
+    await tab(page, "/profile").tap();
+    await expect(nav.locator(".glass-lens")).not.toHaveClass(/moving/);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await tab(page, "/catalog").press("Enter");
+    await expect(tab(page, "/catalog")).toHaveAttribute("aria-current", "page");
+    expect(plays).toEqual(expected);
+  });
+
+  test("switching sections compresses the whole dock while all four hit areas stay in place", async ({
+    page,
+    context,
+  }) => {
+    await catalogFixture(context);
+    await page.goto("/");
+    const nav = page.locator("nav.bottom-nav");
+    await expect(nav).toHaveClass(/glass-glide/);
+    const geometry = () =>
+      nav.evaluate((el) =>
+        [el, ...el.querySelectorAll(":scope > a")].map((node) => {
+          const { x, y, width, height } = node.getBoundingClientRect();
+          return { x, y, width, height };
+        }),
+      );
+    const [rest, ...hitAreas] = await geometry();
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 1000));
+    const tap = async (index) => {
+      const a = hitAreas[index];
+      await page.touchscreen.tap(a.x + a.width / 2, a.y + a.height / 2);
+    };
+    const waitForRoute = async (path) => {
+      const link = tab(page, path);
+      // Nuxt can yield to a new frame while resolving a lazy page.
+      for (
+        let i = 0;
+        i < 100 && (await link.getAttribute("aria-current")) !== "page";
+        i++
+      )
+        await page.clock.runFor(16);
+      await expect(link).toHaveAttribute("aria-current", "page");
+    };
+    await tap(1);
+    await waitForRoute("/catalog");
+    await page.clock.runFor(96);
+    const [pressed, ...during] = await geometry();
+    expect(pressed.width).toBeLessThan(rest.width * 0.98);
+    expect(pressed.height).toBeLessThan(rest.height * 0.98);
+    expect(pressed.x + pressed.width / 2).toBeCloseTo(
+      rest.x + rest.width / 2,
+      0,
+    );
+    for (const [i, box] of during.entries()) {
+      for (const field of ["x", "y", "width", "height"])
+        expect(box[field]).toBeCloseTo(hitAreas[i][field], 0);
+    }
+    // The far edge of Profile lies outside the compressed paint but still accepts a tap.
+    const last = hitAreas[3];
+    await page.touchscreen.tap(
+      last.x + last.width - 1,
+      last.y + last.height / 2,
+    );
+    await waitForRoute("/profile");
+    await page.clock.runFor(700);
+    expect((await geometry())[0]).toEqual(rest);
+    await tap(3);
+    await page.clock.runFor(96);
+    expect((await geometry())[0]).toEqual(rest);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await tap(2);
+    await waitForRoute("/chats");
+    await page.clock.runFor(96);
+    expect((await geometry())[0]).toEqual(rest);
+  });
+
+  test("the moving lens overhangs symmetrically by 15% in total and leaves only the active icon blue", async ({
+    page,
+    context,
+  }) => {
+    await catalogFixture(context);
+    await page.goto("/");
+    const nav = page.locator("nav.bottom-nav");
+    await expect(nav).toHaveClass(/glass-glide/);
+    const links = nav.locator(":scope > a");
+    const chip = nav.locator(".glass-lens");
+    await expect(chip).toHaveCount(1);
+    await expect(chip).toBeVisible();
+    await expect(links.first()).toHaveCSS(
+      "background-color",
+      "rgba(0, 0, 0, 0)",
+    );
+    const bounds = await links.evaluateAll((items) =>
+      items.map((item) => {
+        const box = item.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      }),
+    );
+    const tap = async (i) => page.touchscreen.tap(bounds[i].x, bounds[i].y);
+    const colors = (link) =>
+      link.evaluate((el) => [
+        getComputedStyle(el.querySelector("svg")).color,
+        getComputedStyle(el.querySelector(".glass-ink > span")).color,
+      ]);
+    const blue = "rgb(146, 213, 255)";
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 1000));
+    await tap(3);
+    await page.clock.runFor(80);
+    const [bar, lens] = await Promise.all([
+      nav.boundingBox(),
+      chip.boundingBox(),
+    ]);
+    expect(lens.height / bar.height).toBeCloseTo(1.15, 3);
+    expect((bar.y - lens.y) / bar.height).toBeCloseTo(0.075, 3);
+    expect(
+      await nav
+        .locator(".glass-optics .glass-ink > svg")
+        .first()
+        .evaluate((el) => getComputedStyle(el).color),
+    ).toBe(blue);
+    expect((await colors(links.nth(1)))[0]).not.toBe(blue);
+    await tap(0);
+    await page.clock.runFor(16);
+    await tap(0);
+    await page.clock.runFor(800);
+    await expect(links.first()).toHaveAttribute("aria-current", "page");
+    await expect(chip).not.toHaveClass(/moving/);
+    for (const [i, link] of (await links.all()).entries()) {
+      const [icon, label] = await colors(link);
+      expect(icon === blue).toBe(i === 0);
+      expect(label).not.toBe(blue);
+    }
+    await page.clock.resume();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await links.nth(2).press("Enter");
+    await expect(links.nth(2)).toHaveAttribute("aria-current", "page");
+    await expect(chip).toBeHidden();
+    await expect(links.nth(2)).toHaveCSS(
+      "background-color",
+      "rgba(255, 255, 255, 0.1)",
+    );
+    expect((await colors(links.nth(2)))[0]).toBe(blue);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await expect(chip).toBeVisible();
+    await expect(links.nth(2)).toHaveCSS(
+      "background-color",
+      "rgba(0, 0, 0, 0)",
+    );
+  });
+
+  test("the bevel softens a crossing grid stroke and leaves the centre sharp", async ({
+    page,
+    context,
+  }) => {
+    await catalogFixture(context);
+    await page.setViewportSize({ width: 390, height: 750 });
+    await page.goto("/");
+    const dock = page.locator("nav.glass-glide");
+    await expect(dock).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const home = await tab(page, "/").boundingBox();
+    const grid = await tab(page, "/catalog").locator("svg").boundingBox();
+    const start = home.x + home.width / 2;
+    const centre = grid.x + grid.width / 2;
+    const y = home.y + home.height / 2;
+    const blur = dock.locator("feGaussianBlur");
+    const opticalGrid = dock.locator(".glass-samples .glass-ink > svg").nth(1);
+
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 1000));
+    await page.mouse.move(start, y);
+    await page.mouse.down();
+    for (const [x, crossing] of [
+      [(start + centre) / 2 + 4, true],
+      [centre, false],
+    ]) {
+      await page.mouse.move(x, y, { steps: 4 });
+      await page.clock.runFor(900);
+      expect((await opticalGrid.boundingBox()).width).toBeGreaterThan(
+        grid.width * 1.15,
+      );
+      const focused = await page.screenshot({ clip: grid });
+      const sigma = await blur.evaluate((el) => {
+        const value = el.stdDeviationX.baseVal;
+        el.setStdDeviation(0, 0);
+        return value;
+      });
+      const sharp = await page.screenshot({ clip: grid });
+      expect(sigma).toBeGreaterThan(0);
+      expect(focused.equals(sharp)).toBe(!crossing);
+      await blur.evaluate(
+        (el, value) => el.setStdDeviation(value, value),
+        sigma,
+      );
+    }
+    await page.mouse.up();
+  });
+
+  test("a single tap and Enter lift the lens between tabs, then it settles", async ({
+    page,
+    context,
+  }) => {
+    await catalogFixture(context);
+    await page.goto("/");
+    const nav = page.locator("nav.bottom-nav.glass-glide");
+    await expect(nav).toBeVisible();
+    const lens = nav.locator(".glass-lens");
+    for (const [path, input] of [
+      ["/catalog", "tap"],
+      ["/profile", "keyboard"],
+    ]) {
+      const link = tab(page, path);
+      const from = await lens.boundingBox();
+      const to = await link.boundingBox();
+      const start = from.x + from.width / 2;
+      const end = to.x + to.width / 2;
+      const inFlight = page.waitForFunction(
+        ([start, end]) => {
+          const lens = document.querySelector(".glass-lens.moving");
+          const optics = lens?.querySelector(".glass-optics");
+          if (!optics || getComputedStyle(optics).opacity === "0") return false;
+          const box = lens.getBoundingClientRect();
+          const center = box.x + box.width / 2;
+          return center > start + 2 && center < end - 2;
+        },
+        [start, end],
+        { timeout: 4000 },
+      );
+      await Promise.all([
+        inFlight,
+        input === "tap" ? link.tap() : link.press("Enter"),
+      ]);
+      await expect(link).toHaveAttribute("aria-current", "page");
+      await expect(lens).not.toHaveClass(/moving/);
+      await expect
+        .poll(async () => {
+          const box = await lens.boundingBox();
+          return Math.abs(box.x + box.width / 2 - end);
+        })
+        .toBeLessThan(2);
+    }
+  });
+});
+
 for (const motion of ["reduce", "no-preference"]) {
   test(
     "rapid taps, drag and keyboard select the last tab with motion " + motion,

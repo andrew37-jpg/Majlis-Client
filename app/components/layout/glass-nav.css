@@ -1,57 +1,192 @@
-.bottom-nav.liquid-nav .glass-lens{position:absolute;left:4px;top:4px;width:calc((100% - 8px)/4);height:56px;border-radius:32px;z-index:2;pointer-events:none;background:linear-gradient(145deg,#ffffff24,#abb9ff0c 47%,#ffffff13);border:1px solid #ffffff35;box-shadow:inset 0 1px 1px #ffffff60,inset 0 -1px 2px #b1c6ff40,0 3px 10px #0003;backdrop-filter:blur(12px) saturate(1.3);-webkit-backdrop-filter:blur(12px) saturate(1.3);will-change:transform,width,height,top;overflow:hidden}
-.bottom-nav.liquid-nav .glass-lens:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 2px 0 2px #b8d5ff65,inset -2px 0 2px #e7d8ff50;pointer-events:none}
-.bottom-nav.liquid-nav .glass-optics{position:absolute;top:0;left:0;height:64px;display:grid;grid-template-columns:repeat(4,1fr);padding:4px;transform-origin:0 50%;color:#fff;will-change:transform}
-.bottom-nav.liquid-nav .glass-optics .glass-sample{color:#fff}
-.bottom-nav.liquid-nav .glass-lens{background:linear-gradient(150deg,#ffffff0c,transparent 38%,#a5baff06 75%,#ffffff10);backdrop-filter:blur(1px) saturate(1.12);-webkit-backdrop-filter:blur(1px) saturate(1.12);border-color:#e1eaff40;box-shadow:inset 0 1px 1px #ffffff80,inset 0 -1px 1px #bccbff40,0 4px 12px #0003}
-.bottom-nav.liquid-nav .glass-lens.moving{z-index:4;background:linear-gradient(135deg,#ffffff09,transparent 35%,transparent 70%,#d5e1ff0a);border-color:#e4eaff85;box-shadow:inset 1px 1px 1px #ffffffb0,inset -1px -1px 1px #91b5ff90,0 8px 18px #0005}
-.bottom-nav.liquid-nav .glass-lens:before{content:"";position:absolute;inset:1px;border-radius:inherit;z-index:2;pointer-events:none;background:linear-gradient(135deg,#ffffff50,transparent 14%,transparent 81%,#cbdcff38);mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;padding:1px}
-.bottom-nav.liquid-nav .glass-lens:after{z-index:3;box-shadow:inset 1px 0 1px #e9f5ffcc,inset -1px 0 1px #fff9,inset 4px 0 4px -2px #8fc8ffa0,inset -4px 0 4px -2px #cec0ff80,inset 0 5px 4px -4px #fff,inset 0 -5px 5px -4px #b3d9ff; background:linear-gradient(90deg,#c1eaff20,transparent 10%,transparent 90%,#ddd2ff22)}
-.bottom-nav.liquid-nav .glass-band{position:absolute;left:0;width:100%;overflow:hidden}
-.bottom-nav.liquid-nav .glass-optics{inset:0;height:100%;display:block;padding:0;transform:none!important}
-.bottom-nav.liquid-nav .glass-samples{position:absolute;left:0;height:64px;display:grid;grid-template-columns:repeat(4,1fr);padding:4px;transform-origin:0 32px}
-.bottom-nav.liquid-nav .glass-samples .glass-sample{color:#fff}
-.bottom-nav.liquid-nav .glass-lens:not(.moving) .glass-optics{opacity:0}
-.bottom-nav.liquid-nav .glass-lens:not(.moving){background:#2b2c38;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
-.bottom-nav.liquid-nav .glass-lens:not(.moving):before,.bottom-nav.liquid-nav .glass-lens:not(.moving):after{opacity:0}
-.bottom-nav.liquid-nav .glass-lens.moving:before{inset:0;padding:0;mask:none;border-radius:inherit;background:radial-gradient(ellipse 42% 17% at 50% 0%,#000e 35%,#05101b99 60%,transparent 94%),radial-gradient(ellipse 45% 15% at 50% 100%,#000b 20%,#13202c66 58%,transparent 94%);box-shadow:inset 0 0 2px 1px #0009}
-
-@supports not (backdrop-filter:blur(1px)){.bottom-nav.liquid-nav .glass-lens{background:#363b50}}
-@media(prefers-reduced-motion:reduce){.bottom-nav.liquid-nav .glass-lens{will-change:auto}}
-.bottom-nav.liquid-nav{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;isolation:isolate;overflow:visible}
-.bottom-nav.liquid-nav > a{position:relative;z-index:3}
-.bottom-nav.liquid-nav.glass-moving > a.active{background:transparent}
-.bottom-nav.liquid-nav .glass-lens{visibility:hidden;pointer-events:none}
-.bottom-nav.liquid-nav .glass-sample{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:white;font-size:10px;line-height:1.2;padding:6px 8px;white-space:nowrap}
-.bottom-nav.liquid-nav .glass-sample svg{width:18px;height:18px;flex-shrink:0}
-.bottom-nav.liquid-nav .glass-samples{transform-origin:0 32px}
-@media(prefers-reduced-motion:reduce){.bottom-nav.liquid-nav .glass-lens{display:none}}
-
-/* Chromatic rim: moving only, transparent centre and unchanged resting silhouette. */
-.bottom-nav.liquid-nav .glass-lens.moving:after{
- padding:2px;
- opacity:var(--rim-opacity,.6);
- background:conic-gradient(from var(--rim-angle,18deg),
- transparent 0deg,#9bf4ff 18deg,#829cff 28deg,#dc9eff 36deg,transparent 49deg,
- transparent 112deg,#ffe4ab 132deg,#ffb4c5 140deg,#b9adff 149deg,transparent 163deg,
- transparent 198deg,#96f4e2 218deg,#a2d7ff 228deg,#cea0ff 239deg,transparent 254deg,
- transparent 301deg,#ffd8a0 321deg,#efa1d9 332deg,#9dc9ff 340deg,transparent 355deg);
- -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
- -webkit-mask-composite:xor;
- mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
- mask-composite:exclude;
- box-shadow:none;
+/* Links own focus, navigation and hit testing. All optical ink is decorative. */
+.bottom-nav.liquid-nav {
+  --glass-icon-accent: #92d5ff;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  isolation: isolate;
+  overflow: visible;
 }
-@media(prefers-reduced-motion:reduce){.bottom-nav.liquid-nav .glass-lens:after{display:none}}
-
-.bottom-nav.liquid-nav > a, .bottom-nav.liquid-nav svg { -webkit-user-drag: none; }
-
-/* One highlight follows the spring. The real links keep their focus and labels. */
-.bottom-nav.liquid-nav.glass-glide > a,
-.bottom-nav.liquid-nav.glass-moving > a { transition-property: color; background-color: transparent; }
-/* Give the active pill a solid surface when the backdrop filter is unavailable. */
-.bottom-nav.liquid-nav.glass-glide .glass-lens:not(.moving) { background: #30333f; }
-
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+/* Scale the entire visible dock about its centre. The links counter-scale to
+   preserve their hit boxes; their ink follows the dock again inside each link. */
+@media (prefers-reduced-motion: no-preference) {
+  .bottom-nav.liquid-nav.dock-compressing {
+    --dock-x: calc(1 - 0.055 * var(--dock-press));
+    --dock-y: calc(1 - 0.09 * var(--dock-press));
+    transform: translateX(-50%) scale(var(--dock-x), var(--dock-y));
+  }
+  .bottom-nav.liquid-nav.dock-compressing > a {
+    transform-origin: var(--dock-pivot) center;
+    transform: scale(calc(1 / var(--dock-x)), calc(1 / var(--dock-y)));
+  }
+  .bottom-nav.liquid-nav.dock-compressing > a > .glass-ink {
+    transform-origin: inherit;
+    transform: scale(var(--dock-x), var(--dock-y));
+  }
+}
+.bottom-nav.liquid-nav > a {
+  position: relative;
+  z-index: 3;
+}
+.bottom-nav.liquid-nav > a,
+.bottom-nav.liquid-nav svg {
+  -webkit-user-drag: none;
+}
+.bottom-nav.liquid-nav .glass-ink {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.bottom-nav.liquid-nav > a.active {
+  color: white;
+}
+.bottom-nav.liquid-nav:not(.glass-glide) > a.active {
+  background-color: #ffffff1a;
+}
+.bottom-nav.liquid-nav.glass-moving > a {
+  color: #b5b8c7;
+  transition: none;
+}
+.bottom-nav.liquid-nav .glass-lens {
+  display: none;
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 2;
+  border-radius: 999px;
+  pointer-events: none;
+  overflow: hidden;
+}
+.bottom-nav.liquid-nav.glass-glide .glass-lens {
+  display: block;
+  background: #30333f;
+}
+.bottom-nav.liquid-nav .glass-lens.moving {
+  z-index: 4;
+  background:
+    linear-gradient(
+      145deg,
+      rgb(216 231 255 / 7%),
+      transparent 38%,
+      rgb(144 167 224 / 5%)
+    ),
+    rgb(54 59 77 / calc(0.48 * (1 - var(--glass-lift))));
+  box-shadow:
+    inset 0 1px 0 rgb(237 246 255 / 28%),
+    inset 0 -1px 0 rgb(158 179 220 / 22%),
+    0 2px 5px rgb(0 0 0 / 16%);
+}
+.bottom-nav.liquid-nav .glass-lens.moving::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: var(--glass-lift);
+  box-shadow:
+    inset 1px 0 1px rgb(207 228 255 / 19%),
+    inset -1px 0 1px rgb(190 195 244 / 20%);
+  background:
+    radial-gradient(ellipse 34% 13% at 50% 0%, rgb(0 4 16 / 22%), transparent),
+    radial-gradient(ellipse 34% 12% at 50% 100%, rgb(3 7 21 / 18%), transparent);
+}
+.bottom-nav.liquid-nav .glass-filter-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.glass-lens.refracting .glass-optics {
+  filter: var(--glass-prism);
+}
+/* Sparse grazing reflections remain visible in the gaps between glyphs. */
+@supports ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
+  .bottom-nav.liquid-nav .glass-lens.refracting::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: var(--prism-strength);
+    background: conic-gradient(
+      from var(--prism-angle),
+      transparent 0deg 30deg,
+      #8398ff80 45deg,
+      #85e4d87a 58deg,
+      transparent 80deg 134deg,
+      #ffbc7978 146deg,
+      #c6a4f684 155deg,
+      transparent 175deg 211deg,
+      #8ecbef80 228deg,
+      #b4dabd88 242deg,
+      transparent 262deg 305deg,
+      #b7a3f078 324deg,
+      #f3bb9482 337deg,
+      transparent 355deg
+    );
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .bottom-nav.liquid-nav .glass-lens.refracting .glass-optics {
+    filter: none;
+  }
+  .bottom-nav.liquid-nav .glass-lens.refracting::before {
+    display: none;
+  }
+}
+.glass-optics,
+.glass-samples {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.glass-optics {
+  inset: 0;
+  visibility: hidden;
+}
+.glass-lens.moving .glass-optics {
+  visibility: visible;
+}
+.bottom-nav.liquid-nav:not(.glass-moving) > a.active .glass-ink > svg,
+.bottom-nav.liquid-nav .glass-samples .glass-ink > svg {
+  color: var(--glass-icon-accent);
+}
+.glass-samples {
+  color: #fff;
+  display: flex;
+  transform-origin: 0 0;
+}
+.bottom-nav.liquid-nav .glass-samples .glass-ink {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  transform: scale(var(--ink-zoom, 1));
+}
+@media (prefers-reduced-motion: reduce) {
+  .bottom-nav.liquid-nav .glass-lens {
+    display: none;
+  }
+}
+@supports (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
   /* Let more of the diffused page colour through in the centre of the pill. */
   .bottom-nav.liquid-nav.glass-glide:not(.glass-moving)::before {
     background: radial-gradient(
@@ -61,14 +196,20 @@
     );
   }
   .bottom-nav.liquid-nav.glass-glide .glass-lens:not(.moving) {
-    --pill-filter: blur(3px) saturate(2.2) brightness(.65);
+    --pill-filter: blur(3px) saturate(2.2) brightness(0.65);
     -webkit-backdrop-filter: var(--pill-filter);
     backdrop-filter: var(--pill-filter);
     background:
-      radial-gradient(ellipse at 18% -55%, rgb(245 249 255 / 18%), transparent 67%),
+      radial-gradient(
+        ellipse at 18% -55%,
+        rgb(245 249 255 / 18%),
+        transparent 67%
+      ),
       linear-gradient(150deg, rgb(76 82 95 / 46%), rgb(45 51 65 / 55%));
-    border-color: rgb(224 235 250 / 12%);
-    box-shadow: inset 0 1px 0 rgb(249 252 255 / 24%), inset 0 -1px 0 rgb(14 22 38 / 30%);
+    border: 1px solid rgb(224 235 250 / 12%);
+    box-shadow:
+      inset 0 1px 0 rgb(249 252 255 / 24%),
+      inset 0 -1px 0 rgb(14 22 38 / 30%);
   }
 }
 

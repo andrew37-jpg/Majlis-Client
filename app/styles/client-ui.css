@@ -453,13 +453,7 @@ html:where([data-majlis-ui="client"]),
   border-radius: 30px;
   color: #b5b8c7;
   font-size: 10px;
-  transition:
-    background-color var(--duration) ease,
-    color var(--duration);
-}
-:where(html[data-majlis-ui="client"]) .bottom-nav a.active {
-  background: #ffffff1a;
-  color: white;
+  transition: color var(--duration);
 }
 :where(html[data-majlis-ui="client"]) .bottom-nav svg {
   height: 18px;
