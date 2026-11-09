@@ -48,4 +48,37 @@
 /* One highlight follows the spring. The real links keep their focus and labels. */
 .bottom-nav.liquid-nav.glass-glide > a,
 .bottom-nav.liquid-nav.glass-moving > a { transition-property: color; background-color: transparent; }
-.bottom-nav.liquid-nav.glass-glide .glass-lens:not(.moving) { background: #ffffff1a; }
+/* Give the active pill a solid surface when the backdrop filter is unavailable. */
+.bottom-nav.liquid-nav.glass-glide .glass-lens:not(.moving) { background: #30333f; }
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  /* Let more of the diffused page colour through in the centre of the pill. */
+  .bottom-nav.liquid-nav.glass-glide:not(.glass-moving)::before {
+    background: radial-gradient(
+      ellipse var(--glass-window, 0px 0px at center),
+      rgb(var(--dock-tint) / 8%) 42%,
+      var(--dock-surface) 100%
+    );
+  }
+  .bottom-nav.liquid-nav.glass-glide .glass-lens:not(.moving) {
+    --pill-filter: blur(3px) saturate(2.2) brightness(.65);
+    -webkit-backdrop-filter: var(--pill-filter);
+    backdrop-filter: var(--pill-filter);
+    background:
+      radial-gradient(ellipse at 18% -55%, rgb(245 249 255 / 18%), transparent 67%),
+      linear-gradient(150deg, rgb(76 82 95 / 46%), rgb(45 51 65 / 55%));
+    border-color: rgb(224 235 250 / 12%);
+    box-shadow: inset 0 1px 0 rgb(249 252 255 / 24%), inset 0 -1px 0 rgb(14 22 38 / 30%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .bottom-nav.liquid-nav.glass-glide:not(.glass-moving)::before {
+    background: #0d0f1e;
+  }
+  .bottom-nav.liquid-nav.glass-glide .glass-lens:not(.moving) {
+    background: #30333f;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

@@ -10,6 +10,12 @@ export function mountGlassNav(dock: HTMLElement, lens: HTMLElement, navigate: (i
 // Taps and keyboard navigation slide a single pill underneath stationary labels.
  // Refraction is only needed while lifting/dragging the glass and as it settles.
  let optical=false, paintedOptics=false;
+ // The dock tint thins behind the real lens. Only the existing spring moves this window.
+ function positionGlassWindow(centerX: number, lensWidth: number, lensHeight: number) {
+   const fromDockCenter = centerX + inset - width / 2;
+   const ellipse = `${lensWidth * .48}px ${lensHeight * .46}px`;
+   dock.style.setProperty('--glass-window', `${ellipse} at calc(50% + ${fromDockCenter}px) 50%`);
+ }
  function paint(){
  dock.classList.toggle('glass-glide', !reduced.matches);
  if (!optical || energy <= .08 || reduced.matches) {
@@ -24,6 +30,8 @@ export function mountGlassNav(dock: HTMLElement, lens: HTMLElement, navigate: (i
    // Stretch only the pill, tapering to zero at either edge of the dock.
    const sideRoom = Math.max(0, Math.min(x, 3 * step - x));
    const stretch = reduced.matches || !step ? 0 : Math.min(.075, Math.abs(v) / step * .012, 2 * sideRoom / step);
+   const w = step * (1 + stretch), h = baseHeight * (1 - stretch * .45);
+   positionGlassWindow(x + step / 2, w, h);
    lens.style.transform = `translate3d(${x}px,0,0) scale(${1 + stretch},${1 - stretch * .45})`;
    return;
  }

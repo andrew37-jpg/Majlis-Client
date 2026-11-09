@@ -402,13 +402,41 @@ html:where([data-majlis-ui="client"]),
   (-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))
 ) {
   :where(html[data-majlis-ui="client"]) .bottom-nav {
-    background: rgba(13, 15, 30, 0.76);
+    --dock-tint: 13 15 30;
+    --dock-surface: rgb(var(--dock-tint) / 76%);
+    background: var(--dock-surface);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+    backdrop-filter: blur(18px) saturate(1.15);
+  }
+  /* Only the resting pill needs a separate backdrop. The lifted lens uses the dock above. */
+  :where(html[data-majlis-ui="client"])
+    .bottom-nav.glass-glide:not(.glass-moving) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  :where(html[data-majlis-ui="client"])
+    .bottom-nav.glass-glide:not(.glass-moving)::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    pointer-events: none;
+    box-sizing: border-box;
+    border-radius: inherit;
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    background: var(--dock-surface);
     -webkit-backdrop-filter: blur(18px) saturate(1.15);
     backdrop-filter: blur(18px) saturate(1.15);
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  :where(html[data-majlis-ui="client"]) .bottom-nav {
+  :where(html[data-majlis-ui="client"]) .bottom-nav,
+  :where(html[data-majlis-ui="client"])
+    .bottom-nav.glass-glide:not(.glass-moving)::before {
     background: #0d0f1e;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
