@@ -16,7 +16,10 @@ const haptics=useHaptics();
 const prismId = "nav-prism-" + useId();
 let glass: ReturnType<typeof mountGlassNav> | undefined;
 const index=()=>Math.max(0,items.findIndex(([path])=>path === '/' ? route.path === '/' : route.path.startsWith(path)));
-onMounted(()=>{glass=mountGlassNav(nav.value!,lens.value!,index(),(i)=>router.push(items[i]![0]))});
+onMounted(()=>{glass=mountGlassNav(nav.value!,lens.value!,index(),(i) => {
+  const path = items[i]![0];
+  if (route.fullPath !== path) return router.push(path);
+})});
 watch(()=>route.path,(path, previous)=>{glass?.sync(index());if(items.some(([to])=>to===path)&&path!==previous)haptics.play();});
 onBeforeUnmount(()=>glass?.destroy());
 </script>

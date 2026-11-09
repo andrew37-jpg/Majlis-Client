@@ -388,11 +388,11 @@ export function mountGlassNav(
     const index = Math.round(position(event) / step);
     if (index !== selected) {
       select(index);
-      navigate(index);
     } else {
       target = selected * step;
       animate();
     }
+    navigate(index);
     if (dock.hasPointerCapture(event.pointerId))
       dock.releasePointerCapture(event.pointerId);
   }

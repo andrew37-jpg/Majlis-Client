@@ -24,7 +24,22 @@ def run(arguments, variables=None, check=True):
     result = subprocess.run(arguments, env=dict(os.environ, **(variables or {})),
                             capture_output=True, text=True, timeout=300)
     if result.returncode and check:
-        raise RuntimeError("Команда не выполнена: " + " ".join(arguments[:3]))
+        message = "Команда не выполнена: " + " ".join(arguments[:3])
+        if arguments[:2] == ["docker", "pull"]:
+            # Registry responses may contain signed URLs. Report only known causes.
+            error = result.stderr.lower()
+            for pattern, reason in (
+                ("unauthorized|denied|authentication required", "registry отказал в доступе"),
+                ("manifest unknown|manifest not found", "манифест образа отсутствует"),
+                ("no matching manifest", "нет образа для платформы сервера"),
+                ("no space left", "недостаточно места на сервере"),
+                ("timeout|timed out|no such host|connection refused", "ошибка соединения"),
+                ("certificate|x509", "ошибка проверки сертификата"),
+            ):
+                if re.search(pattern, error):
+                    message += " — " + reason
+                    break
+        raise RuntimeError(message)
     return result.stdout if result.returncode == 0 else ""
 
 
