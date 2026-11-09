@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, nextTick, onMounted, onBeforeUnmount, watch, computed } from "vue";
+import { ref, onMounted, onBeforeUnmount, watch, computed } from "vue";
 import { useRoute, useRouter } from "#imports";
 import { useApp } from "~/stores/app.ts";
 import { setupTelegram, telegram } from "~/integrations/telegram/index.ts";
@@ -13,33 +13,47 @@ const app = useApp(),
   route = useRoute(),
   router = useRouter();
 const motionSurface = ref<HTMLElement | null>(null);
-let routeAnimation: Animation | undefined, motionGeneration = 0;
+let routeAnimation: Animation | undefined;
+let motionPreference: MediaQueryList | undefined;
+const tabPaths = ["/", "/catalog", "/chats", "/profile"];
 const motionKey = () => [route.path, route.query.product || "", route.query.view || "", route.query.order || "", route.query.general || ""].join("|");
-watch(motionKey, async (next, previous) => {
-  const generation = ++motionGeneration;
+function tabIndex(key: string) {
+  const [path, ...detail] = key.split("|");
+  return detail.some(Boolean) ? -1 : tabPaths.indexOf(path ?? "");
+}
+function stopRouteMotion() {
   routeAnimation?.cancel();
-  await nextTick();
-  if (generation !== motionGeneration || !motionSurface.value || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  if (typeof motionSurface.value.animate !== "function") return;
-  const nested = (key: string) => key.split("|").slice(1).some(Boolean) || /^\/(orders|result)\//.test(key);
-  const entering = nested(next), leaving = !!previous && nested(previous) && !entering;
-  const tabs = ["/", "/catalog", "/chats", "/profile"];
-  const nextIndex = tabs.indexOf(next.split("|")[0] || "");
-  const previousIndex = tabs.indexOf(previous?.split("|")[0] || "");
-  const tabChange = !entering && !leaving && nextIndex >= 0 && previousIndex >= 0;
-  const direction = tabChange ? Math.sign(nextIndex - previousIndex) : leaving ? -1 : 1;
-  const distance = tabChange ? 7 : 16;
-  // Animate only the arriving surface; no duplicate live screens or API requests.
-  const animation = motionSurface.value.animate([
-    { opacity: tabChange ? 0.96 : 0.92, transform: `translateX(${direction * distance}px)` },
-    { opacity: 1, transform: "translateX(0)" }
-  ], { duration: tabChange ? 190 : 250, easing: "cubic-bezier(.28,.12,.24,1)" });
+  routeAnimation = undefined;
+}
+function onMotionPreferenceChange() {
+  if (motionPreference?.matches) stopRouteMotion();
+}
+watch(motionKey, (next, previous) => {
+  const surface = motionSurface.value;
+  if (!surface?.animate || motionPreference?.matches) return;
+
+  const from = tabIndex(previous), to = tabIndex(next);
+  const betweenTabs = from >= 0 && to >= 0;
+  const direction = betweenTabs ? Math.sign(to - from) : to >= 0 ? -1 : 1;
+  let transform = `translateX(${direction * (betweenTabs ? 18 : 26)}px)`;
+  let opacity = betweenTabs ? "0.93" : "0.91";
+
+  if (routeAnimation?.playState === "running") {
+    // A second tap keeps the current visual position instead of replaying the entrance.
+    const current = getComputedStyle(surface);
+    transform = current.transform;
+    opacity = current.opacity;
+  }
+  stopRouteMotion();
+  const animation = surface.animate(
+    [{ transform, opacity }, { transform: "translateX(0)", opacity: 1 }],
+    { duration: betweenTabs ? 290 : 320, easing: "cubic-bezier(.28,.12,.20,1)" },
+  );
   routeAnimation = animation;
   animation.onfinish = () => {
-    animation.cancel();
-    if (routeAnimation === animation) routeAnimation = undefined;
+    if (routeAnimation === animation) stopRouteMotion();
   };
-});
+}, { flush: "post" });
 const hasNav = computed(
   () =>
     app.authorized &&
@@ -77,6 +91,8 @@ function unauthorized() {
   app.unauthorized();
 }
 onMounted(() => {
+  motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+  motionPreference.addEventListener("change", onMotionPreferenceChange);
   cleanup = setupTelegram(back);
   removeGuard = router.beforeEach((_to, from) => {
     rememberPosition(from.fullPath, { top: window.scrollY });
@@ -85,8 +101,8 @@ onMounted(() => {
   app.login();
 });
 onBeforeUnmount(() => {
-  ++motionGeneration;
-  routeAnimation?.cancel();
+  motionPreference?.removeEventListener("change", onMotionPreferenceChange);
+  stopRouteMotion();
   stopTheme();
   if (typeof document !== "undefined")
     delete document.documentElement.dataset.majlisUi;
@@ -142,6 +158,7 @@ main.checkout-main {
   );
 }
 main {
+  overflow-x: clip;
   transition:
     transform 250ms cubic-bezier(0.2, 0.8, 0.2, 1),
     filter 250ms cubic-bezier(0.2, 0.8, 0.2, 1);

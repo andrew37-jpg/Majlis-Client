@@ -11,21 +11,23 @@ export function mountGlassNav(dock: HTMLElement, lens: HTMLElement, navigate: (i
  // Refraction is only needed while lifting/dragging the glass and as it settles.
  let optical=false, paintedOptics=false;
  function paint(){
- if (!optical || reduced.matches) {
+ dock.classList.toggle('glass-glide', !reduced.matches);
+ if (!optical || energy <= .08 || reduced.matches) {
    if (paintedOptics) {
      for (const b of buttons) { b.style.removeProperty('mask-image'); b.style.removeProperty('-webkit-mask-image'); }
      paintedOptics=false;
    }
    dock.classList.remove('glass-moving');
-   dock.classList.toggle('glass-glide', !reduced.matches);
    lens.classList.remove('moving');
    lens.style.visibility=reduced.matches?'hidden':'visible';
    lens.style.width=step+'px';lens.style.height=baseHeight+'px';lens.style.top=inset+'px';lens.style.borderRadius='999px';
-   lens.style.transform='translate3d('+x+'px,0,0)';
+   // Stretch only the pill, tapering to zero at either edge of the dock.
+   const sideRoom = Math.max(0, Math.min(x, 3 * step - x));
+   const stretch = reduced.matches || !step ? 0 : Math.min(.075, Math.abs(v) / step * .012, 2 * sideRoom / step);
+   lens.style.transform = `translate3d(${x}px,0,0) scale(${1 + stretch},${1 - stretch * .45})`;
    return;
  }
  paintedOptics=true;
- dock.classList.remove('glass-glide');
  const e=reduced.matches||energy<.005?0:energy,speed=clamp(v/1000,-1,1),stretch=Math.abs(speed)*.28*e,w=step*(1+stretch),left=clamp(x-(w-step)/2,0,Math.max(0,width-2*inset-w)),h=baseHeight+cfg.lift*e-8*stretch;
  lens.style.setProperty("--rim-opacity",String(e*(.45+Math.abs(speed)*.5)));
  lens.style.setProperty("--rim-angle",(18+speed*35)+"deg");
@@ -64,12 +66,26 @@ export function mountGlassNav(dock: HTMLElement, lens: HTMLElement, navigate: (i
 }
  // A settled, held lens stays visible without scheduling more frames. Pointer movement
  // and release wake the spring through animate(); geometry is measured only on resize.
- function tick(t: number){const dt=Math.min((t-(last||t))/1000,.032);last=t;const steps=Math.max(1,Math.ceil(dt/.008)),delta=dt/steps;for(let i=0;i<steps;i++){v+=(cfg.stiffness*(target-x)-cfg.damping*v)*delta;x+=v*delta;}const desired=optical&&(held||t<release||Math.abs(v)>75)?1:0;energy+=(desired-energy)*(1-Math.exp(-dt*(desired?20:12)));paint();if(Math.abs(target-x)>.04||Math.abs(v)>.1||Math.abs(desired-energy)>.005||(optical&&!held&&t<release))frame=requestAnimationFrame(tick);else{frame=0;last=0;x=target;v=0;energy=desired;if(!held)optical=false;paint()}}
- function animate(){if(reduced.matches){cancelAnimationFrame(frame);frame=0;last=0;x=target;v=0;energy=0;paint();return}if(!frame)frame=requestAnimationFrame(tick)}
+ function tick(t: number){const dt=clamp((t-last)/1000,0,.032);last=t;const steps=Math.max(1,Math.ceil(dt/.008)),delta=dt/steps;for(let i=0;i<steps;i++){v+=(cfg.stiffness*(target-x)-cfg.damping*v)*delta;x+=v*delta;}const desired=optical&&(held||t<release||Math.abs(v)>75)?1:0;energy+=(desired-energy)*(1-Math.exp(-dt*(desired?20:12)));paint();if(Math.abs(target-x)>.04||Math.abs(v)>.1||Math.abs(desired-energy)>.005||(optical&&!held&&t<release))frame=requestAnimationFrame(tick);else{frame=0;last=0;x=target;v=0;energy=desired;if(!held)optical=false;paint()}}
+ function animate(){if(reduced.matches){cancelAnimationFrame(frame);frame=0;last=0;x=target;v=0;energy=0;paint();return}if(!frame){last=performance.now();frame=requestAnimationFrame(tick)}}
  function select(i: number,immediate=false){selected=clamp(i,0,3);target=selected*step;if(immediate){optical=false;cancelAnimationFrame(frame);frame=0;last=0;held=false;release=0;x=target;v=0;energy=0;paint()}else{release=performance.now()+170;animate()}}
  function size(){const nextWidth=dock.clientWidth,nextInset=parseFloat(getComputedStyle(dock).paddingLeft)||5,nextHeight=dock.clientHeight-2*nextInset;if(nextWidth===width&&nextInset===inset&&nextHeight===baseHeight)return;width=nextWidth;inset=nextInset;step=(width-2*inset)/4;baseHeight=nextHeight;offsets=buttons.map(button=>button.offsetLeft);lens.style.left=inset+'px';const sampleHeight=baseHeight+2*inset;for(const {content} of bands){content.style.width=width+'px';content.style.height=sampleHeight+'px';content.style.padding=inset+'px';content.style.transformOrigin=`0 ${sampleHeight/2}px`}select(selected,true)}
  function position(e: PointerEvent){return clamp(e.clientX-dock.getBoundingClientRect().left-inset-step/2,0,3*step)}
- function down(e: PointerEvent){if(pointerId!==null||e.isPrimary===false||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;suppressClick=false;pointerId=e.pointerId;held=true;dragged=false;optical=Math.round(position(e)/step)===selected;startX=e.clientX;dock.setPointerCapture(e.pointerId);target=position(e);release=performance.now()+180;animate()}
+ function down(e: PointerEvent) {
+   if (pointerId !== null || !e.isPrimary || e.button !== 0 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+   suppressClick = false;
+   pointerId = e.pointerId;
+   held = true;
+   dragged = false;
+   startX = e.clientX;
+   const index = Math.round(position(e) / step);
+   optical = index === selected;
+   dock.setPointerCapture(e.pointerId);
+   // A tap heads straight to the tab centre. Dragging follows the finger in move().
+   target = index * step;
+   release = performance.now() + 180;
+   animate();
+ }
  function move(e: PointerEvent){if(!held||e.pointerId!==pointerId)return;if(Math.abs(e.clientX-startX)>6)dragged=true;if(dragged){optical=true;e.preventDefault();target=position(e);animate()}}
  function up(e: PointerEvent){if(!held||e.pointerId!==pointerId)return;held=false;pointerId=null;const index=Math.round(position(e)/step);suppressClick=true;select(index);navigate(index);if(dock.hasPointerCapture(e.pointerId))dock.releasePointerCapture(e.pointerId)}
  function cancel(e?: PointerEvent){if(!held||(e&&e.pointerId!==pointerId))return;held=false;pointerId=null;select(selected)}
