@@ -110,7 +110,8 @@ html:where([data-majlis-ui="client"]),
 }
 :where(html[data-majlis-ui="client"]) .app-frame {
   position: relative;
-  max-width: 430px;
+  --app-frame-width: 768px;
+  max-width: var(--app-frame-width);
   margin: 0 auto;
   min-height: var(--viewport-height);
   background:
@@ -382,7 +383,7 @@ html:where([data-majlis-ui="client"]),
   left: 50%;
   transform: translateX(-50%);
   width: calc(100% - 24px);
-  max-width: 406px;
+  max-width: calc(var(--app-frame-width, 430px) - 24px);
   height: 62px;
   background: rgba(13, 15, 30, 0.94);
   border-radius: 36px;
