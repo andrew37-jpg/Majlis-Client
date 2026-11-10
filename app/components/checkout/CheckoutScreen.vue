@@ -105,8 +105,7 @@ async function applyOrder(dto: Order) {
     if (state.value.failed) {
       outcome.value = order.value?.payment?.status || "";
       view.value = "failed";
-    }
-    if (
+    } else if (
       state.value.creating ||
       state.value.checking ||
       route.query.verify === "1"

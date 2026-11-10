@@ -5,10 +5,21 @@ export async function catalogFixture(context, delay = 0) {
   const id = (n) => "fa000000-0000-4000-8000-" + String(n).padStart(12, "0");
   const categories = ["PlayStation", "Apple", "Пусто"].map((name, i) => ({
     id: id(i + 1),
+    description: null,
+    slug: null,
+    sortOrder: i,
     name,
   }));
   const products = Array.from({ length: 44 }, (_, i) => ({
     id: id(100 + i),
+    sku: "fixture-" + i,
+    description: null,
+    categoryName: categories[i % 2].name,
+    slug: null,
+    priceLabel: null,
+    sortOrder: i,
+    selectableVariants: [],
+    attributes: {},
     name: i === 0 ? "Steam Machine" : (i % 2 ? "Apple " : "PlayStation ") + i,
     categoryId: categories[i % 2].id,
     unitPrice: String(2000 - i),
@@ -17,6 +28,11 @@ export async function catalogFixture(context, delay = 0) {
     options: { color: [], memory: [] },
     images: [
       {
+        id: id(1000 + i),
+        width: 160,
+        height: 160,
+        byteSize: 160,
+        contentType: "image/svg+xml",
         position: 0,
         contentUrl: "/media/fixture.svg",
         thumbnailUrl: "/media/fixture.svg",

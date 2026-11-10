@@ -1,3 +1,4 @@
+import { clientSession } from "./fixtures/session.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readInitData } from "../app/integrations/messenger.ts";
@@ -19,10 +20,11 @@ for (const provider of ["telegram", "max"]) {
           JSON.stringify(
             url.includes("/auth/")
               ? {
+                  ...clientSession(provider),
                   accessToken: "synthetic-token",
                   expiresAt: "2099-01-01T00:00:00Z",
                 }
-              : { user: { id: "123" }, accounts: [] },
+              : { user: { ...clientSession(provider).user, audience: "client", botKey: null }, accounts: [] },
           ),
         );
       },
@@ -57,6 +59,8 @@ test("no SDK or unsafe-only data cannot authenticate; provider cannot be injecte
 });
 test("malformed login sessions are rejected and cleared", async () => {
   for (const s of [
+    { ...clientSession(), user: null },
+    { ...clientSession(), audience: "manager" },
     { accessToken: "x" },
     { expiresAt: "2099-01-01" },
     { accessToken: "x", expiresAt: "2000-01-01" },

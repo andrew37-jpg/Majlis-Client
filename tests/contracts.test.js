@@ -1,3 +1,4 @@
+import { clientSession } from "./fixtures/session.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHttp, ApiError } from "../app/services/api/http.ts";
@@ -10,7 +11,7 @@ import {
 } from "../app/services/adapters/order.ts";
 import { createRequestSender } from "../app/services/requests.ts";
 import { makeCalendar } from "../app/utils/calendar.ts";
-const session = { accessToken: "test-only", expiresAt: "2099-01-01T00:00:00Z" };
+const session = clientSession();
 const id = "a1000000-0000-4000-8000-000000000001";
 test("authorization forwards original initData; token only goes in header; logout 204", async () => {
   const calls = [];
@@ -74,7 +75,8 @@ test("array and pagination headers, UUID and exact bodyless linking", async () =
                 id,
                 status: "pending",
                 expiresAt: "2099-01-01",
-                request: { id, status: "pending", expiresAt: "2099-01-01" },
+                source: {}, candidate: null,
+          request: { id, status: "pending", expiresAt: "2099-01-01", source: {}, candidate: null },
                 linkToken: "test-only",
               },
         ),
@@ -267,12 +269,13 @@ test("every API service operation resolves to a method and path present in suppl
       return new Response(
         JSON.stringify({
           id,
-          user: {},
+          user: { id, displayName: null },
           accounts: [],
           available: false,
           status: "pending",
           expiresAt: "2099-01-01",
-          request: { id, status: "pending", expiresAt: "2099-01-01" },
+          source: {}, candidate: null,
+          request: { id, status: "pending", expiresAt: "2099-01-01", source: {}, candidate: null },
           linkToken: "test-only",
         }),
       );
@@ -335,4 +338,43 @@ test("demo order totals, counts and net paid are internally consistent", async (
     );
     assert.equal(o.netPaid, o.paid - o.refunded);
   }
+});
+
+test("account-link operations reject a response for a different link", async () => {
+  const other = "a1000000-0000-4000-8000-000000000002";
+  const api = createApi({ request: async () => ({ data: { id: other, status: "pending",
+    expiresAt: "2099-01-01", source: {}, candidate: null }, status: 200 }) });
+  for (const read of [() => api.link(id), () => api.confirmLink(id, id), () => api.cancelLink(id)])
+    await assert.rejects(read, { status: 502 });
+});
+
+test("native logout requires the documented 204", async () => {
+ const http = createHttp({baseUrl: "https://example.test", fetcher: async () => new Response("{}")});
+ http.setSession(session);
+ await assert.rejects(createApi(http).logout(), {status: 502});
+});
+
+test("orders use the total if only X-Total-Count is exposed", async () => {
+ const api = createApi({request: async () => ({data: [{id}], headers: new Headers({"X-Total-Count":"3"})})});
+ assert.equal((await api.orders({offset:1,limit:1})).hasMore,true);
+ assert.equal((await api.orders({offset:2,limit:1})).hasMore,false);
+});
+
+test("malformed profile cannot unlock the session gate, and a request list cannot mix orders", async () => {
+ const api = createApi({request: async path => ({
+   data: path.endsWith("/profile") ? {user: "not-a-user", accounts: []}
+     : [{id, orderId: "a1000000-0000-4000-8000-000000000002", message:"wrong order"}]
+ })});
+ await assert.rejects(api.profile(), {status:502});
+ await assert.rejects(api.requests(id,{}), {status:502});
+});
+
+test("optional order counts accept int64 strings and reject malformed counts", async () => {
+  let data = { completed: "9007199254740993" };
+  const api = createApi({ request: async () => ({ data }) });
+  assert.deepEqual(await api.summary(), data);
+  data = { completed: "unavailable" };
+  await assert.rejects(api.summary(), (error) => error.status === 502);
+  data = {};
+  assert.deepEqual(await api.summary(), data);
 });

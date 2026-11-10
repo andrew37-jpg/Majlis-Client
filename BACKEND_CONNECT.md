@@ -34,7 +34,7 @@ Telegram `window.Telegram.WebApp.initData` → `POST /api/auth/client/telegram`;
 
 На backend: `FRONTEND_ALLOWED_ORIGINS` — точные origins через запятую, включая `http://localhost:3001` только если локальная проверка согласована. Без путей и `*`.
 Methods GET, POST, PUT, OPTIONS; allow headers Authorization, Content-Type, Idempotency-Key; при использовании туннеля также ngrok-skip-browser-warning.
-Expose headers X-Total-Count, X-Has-More; OPTIONS до Bearer-проверки. Клиент явно использует credentials: omit и cache: no-store. Cookie-сессия не используется, CORS не обходится, дополнительного API-прокси нет.
+Expose headers X-Total-Count, X-Has-More; OPTIONS до Bearer-проверки. Bearer-запросы транспорта используют credentials: omit и cache: no-store. Для браузерной сессии нужны HttpOnly-cookie и credentials: include при refresh/logout (см. BROWSER_AUTH.md). При работе через один origin маршрут Nitro /api/[...path] передаёт запрос на настроенный API upstream.
 
 ## Совместная сквозная приёмка
 

@@ -8,7 +8,8 @@ export function useSessionRequestSender() {
   const { service } = useService();
   return async (id: string, type: string, message: string) => {
     const signature = JSON.stringify({ id, type, message: message.trim() });
-    const state = (app.requestStates[signature] ??= {});
+    app.requestStates[signature] ??= {};
+    const state = app.requestStates[signature]!;
     const result = await createRequestSender(
       service.createRequest,
       undefined,

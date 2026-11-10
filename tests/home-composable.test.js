@@ -231,3 +231,26 @@ test("home cancels thumbnail work on reload/disposal and ignores old responses",
     assert.equal(f.home.activeOrders.value[1].items, undefined);
   } finally { f.scope.stop(); }
 });
+
+test("missing optional completed count still loads completed orders and exposes failed reads", async () => {
+  let offline = true;
+  const item = { id: "archived", isCompleted: true };
+  const f = setup({
+    summary: async () => ({}),
+    orders: async ({ scope }) => {
+      if (scope === "active") return { items: [] };
+      if (offline) throw new Error("archive offline");
+      return { items: [item] };
+    },
+    order: async () => item,
+  });
+  try {
+    await settle();
+    assert.equal(f.home.error.value, "archive offline");
+    offline = false;
+    await f.home.load();
+    assert.deepEqual(f.home.completedOrders.value.map(row => row.id), ["archived"]);
+  } finally {
+    f.scope.stop();
+  }
+});

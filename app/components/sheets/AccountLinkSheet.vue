@@ -59,7 +59,11 @@ defineEmits<{
       <small>{{ link.candidate.identityId }}</small
       ><button
         class="button primary"
-        :disabled="busy || Date.now() >= Date.parse(link.expiresAt)"
+        :disabled="
+          busy ||
+          !link.candidate.identityId ||
+          Date.now() >= Date.parse(link.expiresAt)
+        "
         @click="$emit('confirmLink')"
       >
         Подтвердить этот аккаунт

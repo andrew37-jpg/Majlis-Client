@@ -102,3 +102,68 @@ test("failed send keeps draft and retry uses same idempotency key", async () => 
     fixture.unmount();
   }
 });
+
+test("revoked chat hides cached messages, blocks late sends and restarts its cursor on retry", async () => {
+  const cursors = [];
+  let denied = false, finishSend;
+  const fixture = mount({
+    chatMessages: async (_, cursor) => {
+      cursors.push(cursor);
+      if (denied) throw Object.assign(Error("access denied"), { status: 403 });
+      return { ...page, items: [{ id: "one", sequence: "1" }], nextAfter: "1" };
+    },
+    sendMessage: () => new Promise(resolve => { finishSend = resolve; }),
+  });
+  try {
+    await settle();
+    fixture.chat.text.value = "draft";
+    const send = fixture.chat.submit();
+    denied = true;
+    await fixture.chat.refresh();
+    finishSend({ id: "two", sequence: "2", text: "draft" });
+    await send;
+    assert.deepEqual(fixture.chat.rows.value, []);
+    assert.equal(fixture.chat.canSend.value, false);
+    denied = false;
+    await fixture.chat.refresh();
+    assert.equal(cursors.at(-1), "0");
+    assert.equal(fixture.chat.rows.value.length, 1);
+  } finally { fixture.unmount(); }
+});
+
+test("mounted chat drains pages and follows new visible markers during a pending read", async () => {
+  const reads = [], cursors = [];
+  let observed, finishRead;
+  const oldObserver = globalThis.IntersectionObserver;
+  globalThis.IntersectionObserver = class {
+    constructor(callback) { observed = callback; }
+    observe() {}
+    disconnect() {}
+  };
+  const fixture = mount({
+    chatMessages: async (_, after) => {
+      cursors.push(after);
+      const n = cursors.length;
+      return { ...page, nextAfter: String(n), hasMore: n < 3 };
+    },
+    markChatRead: async (_, target) => {
+      reads.push(target);
+      if (reads.length === 1) await new Promise(resolve => { finishRead = resolve; });
+      return {lastReadSequence:target,unreadCount:0};
+    },
+  });
+  try {
+    fixture.chat.feed.value = {querySelectorAll: () => []};
+    await settle();
+    assert.deepEqual(cursors, ["0","1","2"]);
+    const mark = sequence => observed([{target:{dataset:{sequence}},isIntersecting:true,intersectionRatio:1}]);
+    mark("1"); mark("3"); finishRead();
+    await settle();
+    assert.deepEqual(reads, ["1","3"]);
+    assert.equal(fixture.chat.readError.value, "");
+  } finally {
+    fixture.unmount();
+    if (oldObserver) globalThis.IntersectionObserver = oldObserver;
+    else delete globalThis.IntersectionObserver;
+  }
+});

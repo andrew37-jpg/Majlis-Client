@@ -1,5 +1,7 @@
 /* Each link paints its icon and caption once. The lens surface sits beneath them. */
 .bottom-nav.liquid-nav {
+  --dock-press: 0;
+  --glass-window: 0px 0px at center;
   --glass-accent: #92d5ff;
   touch-action: none;
   user-select: none;
@@ -26,6 +28,7 @@
   }
 }
 .glass-links {
+  --glass-prism: none;
   position: relative;
   z-index: 3;
   display: flex;
@@ -33,6 +36,7 @@
   min-width: 0;
 }
 .bottom-nav.liquid-nav .glass-links > a {
+  --dock-pivot: center;
   position: relative;
 }
 .bottom-nav.liquid-nav .glass-links > a,
@@ -40,6 +44,7 @@
   -webkit-user-drag: none;
 }
 .bottom-nav.liquid-nav .glass-ink {
+  --ink-scale: 1;
   position: absolute;
   inset: 0;
   display: flex;
@@ -62,6 +67,9 @@
   transition: none;
 }
 .bottom-nav.liquid-nav .glass-lens {
+  --glass-lift: 0;
+  --prism-strength: 0;
+  --prism-angle: 22deg;
   display: none;
   position: absolute;
   inset: 0 auto auto 0;
@@ -110,7 +118,7 @@
 }
 @media not (prefers-reduced-transparency: reduce) {
   .glass-lens.refracting + .glass-links .glass-ink > * {
-    transform: scale(var(--ink-scale, 1));
+    transform: scale(var(--ink-scale));
   }
   .glass-lens.refracting + .glass-links {
     filter: var(--glass-prism);
@@ -172,7 +180,7 @@
   /* Let more of the diffused page colour through in the centre of the pill. */
   .bottom-nav.liquid-nav.glass-glide:not(.glass-moving)::before {
     background: radial-gradient(
-      ellipse var(--glass-window, 0px 0px at center),
+      ellipse var(--glass-window),
       rgb(var(--dock-tint) / 8%) 42%,
       var(--dock-surface) 100%
     );

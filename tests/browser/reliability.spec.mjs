@@ -225,7 +225,7 @@ test("logout clears pending request and drafts before another user enters", asyn
   await expect(
     page.getByText("Вы вышли из аккаунта.", { exact: false }),
   ).toBeVisible();
-  api.user = "another-fixture-user";
+  api.user = "fa000000-0000-4000-8000-000000000002";
   // Login through the same app/store; no page reload or test-only store mutation.
   await page
     .getByRole("button", { name: /Попробовать снова|Обновить сессию/ })
@@ -473,4 +473,75 @@ test("direct product entry returns to a loaded catalog without duplicate list re
       (call) => call.path === "/api/client/products" && call.method === "GET",
     ),
   ).toHaveLength(1);
+});
+
+test("direct payment return shows a failed server payment immediately", async ({
+  page,
+}) => {
+  api.order.payment.status = "failed";
+  await page.goto(`/orders/${api.order.id}?checkout=1&verify=1`);
+  await expect(page.locator(".outcome-failed")).toBeVisible({ timeout: 2500 });
+  expect(
+    api.calls.filter(
+      (c) => c.method === "POST" && /\/(confirm|payment)$/.test(c.path),
+    ),
+  ).toEqual([]);
+});
+
+test("order chat sends once and reloads the server message after returning", async ({
+  page,
+}) => {
+  const path = `/orders/${api.order.id}/chat/messages`;
+  await page.goto(`/chats?order=${api.order.id}`);
+  const draft = page.getByPlaceholder("Сообщение", { exact: true });
+  await draft.fill("Тестовое сообщение на изолированных данных");
+  await draft.press("Enter");
+  await expect(
+    page
+      .locator(".reader-message")
+      .filter({ hasText: "Тестовое сообщение на изолированных данных" }),
+  ).toHaveCount(1);
+  await page.reload();
+  await expect(
+    page
+      .locator(".reader-message")
+      .filter({ hasText: "Тестовое сообщение на изолированных данных" }),
+  ).toHaveCount(1);
+  expect(
+    api.calls.filter(
+      (call) => call.path.endsWith(path) && call.method === "POST",
+    ),
+  ).toHaveLength(1);
+});
+
+test("correction retries after closing the sheet reuse only the matching pending operation", async ({
+  page,
+}) => {
+  await page.goto(`/orders/${api.order.id}?details=1`);
+  async function submit(text) {
+    await page.locator(".detail-correction").click();
+    const sheet = page.getByRole("dialog");
+    await sheet.getByRole("textbox").fill(text);
+    await sheet.getByRole("button", { name: "Отправить менеджеру" }).click();
+    return sheet;
+  }
+  api.loseResponse = true;
+  let sheet = await submit("Проверьте адрес");
+  await expect(
+    sheet.getByRole("button", { name: "Отправить менеджеру" }),
+  ).toBeEnabled();
+  await expect.poll(() => api.keys.length).toBe(1);
+  await page.keyboard.press("Escape");
+  await sheet.getByRole("button", { name: "Закрыть без сохранения" }).click();
+  sheet = await submit("Проверьте получателя");
+  await expect(
+    sheet.getByText("Обращение сохранено.", { exact: false }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  sheet = await submit("Проверьте адрес");
+  await expect(
+    sheet.getByText("Обращение сохранено.", { exact: false }),
+  ).toBeVisible();
+  expect(api.keys).toEqual([api.keys[0], api.keys[1], api.keys[0]]);
+  expect(api.records.size).toBe(2);
 });

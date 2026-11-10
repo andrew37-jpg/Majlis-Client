@@ -1,3 +1,4 @@
+import { clientSession } from "./fixtures/session.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createApi } from "../app/services/api/client.ts";
@@ -18,7 +19,7 @@ test("signed login forwards original data and returns only server-validated orde
     request: async (p, o) => {
       body = o.body;
       return {
-        data: { accessToken: "test", expiresAt: "2099-01-01", orderId: id },
+        data: { ...clientSession(), orderId: id },
       };
     },
     setSession: (v) => (session = v),
@@ -34,8 +35,7 @@ test("signed login forwards original data and returns only server-validated orde
   const invalid = createApi({
     request: async () => ({
       data: {
-        accessToken: "test",
-        expiresAt: "2099-01-01",
+        ...clientSession(),
         orderId: "../../outside",
       },
     }),

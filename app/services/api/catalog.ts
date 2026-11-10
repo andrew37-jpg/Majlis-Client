@@ -1,9 +1,9 @@
 import type { HttpTransport } from './http';
-import type { Query } from './client';
+import type { Query } from './params';
 import type { ClientProductDetails, ClientProductPage, ClientCategoryPage } from '../../types/api';
 import { decimal } from "../decimal";
 import { isRecord } from '../../utils/errors';
-import { idPath, query } from "./client.ts";
+import { idPath, query } from "./params.ts";
 const sorts = ["catalog", "created_desc", "price_asc", "price_desc"];
 function integer(value: unknown) {
   return (
@@ -59,6 +59,7 @@ export function createCatalogApi(http: HttpTransport) {
       !Array.isArray(value.items) ||
       typeof value.hasMore !== "boolean" ||
       !["totalCount", "limit", "offset"].every((k) => integer(value[k])) ||
+      Number(value.offset) !== (params.offset ?? 0) ||
       Number(value.limit) < 1 ||
       Number(value.limit) > 100 ||
       value.items.length > Number(value.limit) ||

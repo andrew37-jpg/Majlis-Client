@@ -1,6 +1,10 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
+import {
+  invitationFixture,
+  visitInvitation,
+} from "./invitation-delivery-fixture.mjs";
 import { mockApi } from "./api.mjs";
 
 let api, errors, telegramRequests;
@@ -23,7 +27,7 @@ test.afterEach(() => {
 async function publicPage(page, url = "/open-order?startapp=order_fixture") {
   const response = await page.goto(url);
   await expect(
-    page.getByRole("heading", { name: "Ваш заказ в MAJLIS" }),
+    page.getByRole("heading", { name: "Данные для доставки" }),
   ).toBeVisible();
   await expect(
     page.locator(".app-frame, .auth-screen, .bottom-nav, .client-chrome"),
@@ -50,42 +54,45 @@ async function configuredBot(context, username) {
   });
 }
 
-test("public order entry skips auth and preserves the full token in automatic and manual links", async ({
+const saveButton = (page) =>
+  page.getByRole("button", { name: "Сохранить и открыть в Telegram" });
+const telegramLink = (page) =>
+  page.getByRole("link", { name: "Открыть в Telegram" });
+const contact = async (page) => {
+  await page.getByLabel("ФИО получателя").fill("Тестовый Получатель");
+  await page.getByLabel("Номер телефона").fill("+7 (900) 000-00-00");
+};
+const methodPicker = (page) =>
+  page.getByRole("button", { name: /Способ получения/ });
+const methodOption = (page, name) =>
+  page.getByRole("dialog").getByRole("button", { name, exact: true });
+async function chooseMethod(page, name) {
+  await methodPicker(page).click();
+  await methodOption(page, name).click();
+  await expect(methodPicker(page)).toContainText(name);
+}
+const token = "order_fixture+A/B=&?#%25";
+const entry = "/open-order?startapp=" + encodeURIComponent(token);
+const secondId = "fa000000-0000-4000-8000-000000000002";
+const fixtureOrder = (city = null) => ({
+  id: api.order.id,
+  city,
+  delivery: null,
+});
+
+test("unconfigured delivery shows its limitation and never starts auth or Telegram", async ({
   page,
 }) => {
   api.expired = true;
-  const token = "order_fixture+A/B=&?#%25";
-  await publicPage(
-    page,
-    `/open-order?startapp=${encodeURIComponent(token)}&authError=cancelled`,
+  await publicPage(page, entry + "&authError=cancelled");
+  await expect(page.getByRole("main").getByRole("status")).toContainText(
+    "Сохранение данных временно недоступно",
   );
-  const link = page.getByRole("link", { name: "Открыть в Telegram" });
-  await expect(link).toBeVisible();
-  const href = await link.getAttribute("href");
-  const destination = new URL(href);
-  expect(destination.origin + destination.pathname).toBe(
-    "https://t.me/majlis_test_bot",
-  );
-  expect([...destination.searchParams]).toEqual([["startapp", token]]);
-  await expect.poll(() => telegramRequests.length).toBe(1);
-  expect(telegramRequests[0].url()).toBe(href);
-  expect(telegramRequests[0].headers().referer).toBeUndefined();
-  expect(new URL(page.url()).searchParams.get("authError")).toBe("cancelled");
-  await link.focus();
-  await expect(link).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect.poll(() => telegramRequests.length).toBe(2);
-  expect(telegramRequests[1].url()).toBe(href);
-  await page.evaluate(() => {
-    window.dispatchEvent(new Event("focus"));
-    window.dispatchEvent(new Event("pageshow"));
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
-  await page.reload();
-  await expect(link).toBeVisible();
-  await page.waitForTimeout(200);
-  expect(telegramRequests.length).toBe(2);
+  await expect(saveButton(page)).toBeDisabled();
+  await expect(telegramLink(page)).toHaveCount(0);
+  expect(telegramRequests).toEqual([]);
   expect(api.calls).toEqual([]);
+  expect(new URL(page.url()).searchParams.get("authError")).toBe("cancelled");
   expect(
     await page.evaluate(() =>
       sessionStorage.getItem("majlis:oidc-redirect-pending"),
@@ -93,27 +100,305 @@ test("public order entry skips auth and preserves the full token in automatic an
   ).toBeNull();
 });
 
-test("returning from the external handoff does not automatically redirect again", async ({
-  context,
+test("validates fields inline, keeps contact on method change and removes courier outside Moscow", async ({
+  page,
+}) => {
+  const fixture = await invitationFixture(
+    page,
+    new Map([[token, fixtureOrder()]]),
+  );
+  await visitInvitation(page, entry);
+  await saveButton(page).click();
+  await expect(page.getByLabel("ФИО получателя")).toBeFocused();
+  await expect(
+    page.getByText("Укажите фамилию и имя получателя."),
+  ).toBeVisible();
+  await expect(page.getByText("Введите 10 цифр после +7.")).toBeVisible();
+  await expect(
+    page.getByText("Выберите доступный способ получения."),
+  ).toBeVisible();
+  await expect(page.getByLabel("Номер телефона")).toHaveAttribute(
+    "type",
+    "tel",
+  );
+  await contact(page);
+  const city = page.getByLabel("Город доставки");
+  await methodPicker(page).click();
+  await expect(methodOption(page, "Курьером по Москве")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(methodPicker(page)).toBeFocused();
+  await city.fill("Москва");
+  await chooseMethod(page, "Курьером по Москве");
+  await city.fill("Иваново");
+  await expect(methodPicker(page)).toContainText("Выбрать способ");
+  await methodPicker(page).click();
+  await expect(methodOption(page, "Курьером по Москве")).toBeDisabled();
+  await methodOption(page, "СДЭК").click();
+  await chooseMethod(page, "Самовывоз");
+  await expect(page.getByLabel("ФИО получателя")).toHaveValue(
+    "Тестовый Получатель",
+  );
+  await expect(page.getByLabel("Номер телефона")).toHaveValue("9000000000");
+  expect(fixture.saves).toHaveLength(0);
+  expect(telegramRequests).toEqual([]);
+});
+
+test("public phone accepts digits only, normalizes a pasted number and preserves the caret", async ({
   page,
 }) => {
   await publicPage(page);
-  await expect.poll(() => telegramRequests.length).toBe(1);
-  await context.route("https://t.me/**", (route) =>
-    route.fulfill({
-      contentType: "text/html",
-      body: "<h1>Isolated Telegram navigation target</h1>",
-    }),
-  );
-  await page.getByRole("link", { name: "Открыть в Telegram" }).click();
-  await expect(page).toHaveURL(/https:\/\/t.me\/majlis_test_bot/);
-  await page.goBack();
-  await expect(
-    page.getByRole("link", { name: "Открыть в Telegram" }),
-  ).toBeVisible();
-  await page.waitForTimeout(200);
-  expect(page.url()).toContain("/open-order?");
+  const phone = page.getByLabel("Номер телефона");
+  await expect(phone).toHaveAttribute("inputmode", "numeric");
+  await phone.pressSequentially("12ab34");
+  await phone.press("ArrowLeft");
+  await page.keyboard.insertText("я");
+  await phone.pressSequentially("5");
+  await expect(phone).toHaveValue("12354");
+  await phone.selectText();
+  await phone.evaluate((input) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "8 (900) 000-00-00");
+    input.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  });
+  await expect(phone).toHaveValue("9000000000");
   expect(api.calls).toEqual([]);
+});
+
+for (const [label, method, city] of [
+  ["СДЭК", "cdek", "Казань"],
+  ["Самовывоз", "pickup", "Иваново"],
+  ["Курьером по Москве", "moscowCourier", "Москва"],
+]) {
+  test(`saves ${label} to the verified order before handoff, retry link only navigates`, async ({
+    page,
+  }) => {
+    const order = fixtureOrder(city),
+      other = { id: secondId, city: "Тула", delivery: null };
+    const fixture = await invitationFixture(
+      page,
+      new Map([
+        [token, order],
+        ["order_other", other],
+      ]),
+    );
+    await visitInvitation(page, entry + "&city=Москва&orderId=" + secondId);
+    await expect(page.getByLabel("Город доставки")).toHaveValue(city);
+    await expect(page.getByLabel("Город доставки")).not.toBeEditable();
+    await contact(page);
+    await chooseMethod(page, label);
+    let finish;
+    fixture.waitForSave = new Promise((resolve) => (finish = resolve));
+    try {
+      const button = saveButton(page);
+      await button.evaluate((el) => {
+        el.click();
+        el.click();
+      });
+      await expect.poll(() => fixture.saves.length).toBe(1);
+      await expect(
+        page.getByRole("button", { name: "Сохраняем…" }),
+      ).toBeDisabled();
+      await expect(telegramLink(page)).toHaveCount(0);
+      expect(telegramRequests).toEqual([]);
+    } finally {
+      finish();
+    }
+    await expect(telegramLink(page)).toBeVisible();
+    await expect.poll(() => telegramRequests.length).toBe(1);
+    const req = telegramRequests[0];
+    const url = new URL(req.url());
+    expect(url.origin + url.pathname).toBe("https://t.me/majlis_test_bot");
+    expect([...url.searchParams]).toEqual([["startapp", token]]);
+    expect(req.headers().referer).toBeUndefined();
+    expect(order.delivery).toEqual({
+      method,
+      city,
+      recipientName: "Тестовый Получатель",
+      phone: "+79000000000",
+    });
+    expect(other.delivery).toBeNull();
+    await telegramLink(page).focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => telegramRequests.length).toBe(2);
+    expect(telegramRequests[1].url()).toBe(req.url());
+    expect(fixture.saves).toHaveLength(1);
+    expect(api.calls).toEqual([]);
+    // Reopening an already saved invitation offers a manual link only.
+    await visitInvitation(page, "/open-order");
+    await visitInvitation(page, entry);
+    await expect(telegramLink(page)).toBeVisible();
+    expect(telegramRequests).toHaveLength(2);
+  });
+}
+
+test("an unverifiable link, failed read, wrong receipt and lost response never start a handoff", async ({
+  page,
+}) => {
+  const order = fixtureOrder("Иваново");
+  const fixture = await invitationFixture(page, new Map([[token, order]]));
+  await visitInvitation(page, "/open-order?startapp=order_revoked");
+  await expect(
+    page.getByText("Некорректная ссылка", { exact: true }),
+  ).toBeVisible();
+  await expect(saveButton(page)).toHaveCount(0);
+  fixture.failRead = true;
+  await visitInvitation(page, entry);
+  await expect(
+    page.getByText("Не удалось проверить ссылку на заказ."),
+  ).toBeVisible();
+  fixture.failRead = false;
+  await page.getByRole("button", { name: "Повторить" }).click();
+  await contact(page);
+  await chooseMethod(page, "Самовывоз");
+  fixture.failSave = true;
+  await saveButton(page).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Не удалось подтвердить сохранение",
+  );
+  await expect(page.getByLabel("Номер телефона")).toHaveValue("9000000000");
+  await expect(methodPicker(page)).toContainText("Самовывоз");
+  fixture.failSave = false;
+  fixture.wrongReceipt = true;
+  await saveButton(page).click();
+  await expect.poll(() => fixture.saves.length).toBe(2);
+  await expect(page.getByRole("alert")).toContainText(
+    "Не удалось подтвердить сохранение",
+  );
+  expect(telegramRequests).toHaveLength(0);
+  fixture.wrongReceipt = false;
+  await saveButton(page).click();
+  await expect(telegramLink(page)).toBeVisible();
+  expect(
+    new Set(fixture.saves.map((request) => request.operationId)).size,
+  ).toBe(1);
+});
+
+test("changing invitation discards contact and ignores the previous save response", async ({
+  page,
+}) => {
+  const fixture = await invitationFixture(
+    page,
+    new Map([
+      [token, fixtureOrder("Москва")],
+      ["order_other", { id: secondId, city: "Иваново", delivery: null }],
+    ]),
+  );
+  await visitInvitation(page, entry);
+  await contact(page);
+  await chooseMethod(page, "СДЭК");
+  let finish;
+  fixture.waitForSave = new Promise((resolve) => (finish = resolve));
+  try {
+    await saveButton(page).click();
+    await expect.poll(() => fixture.saves.length).toBe(1);
+    await visitInvitation(page, "/open-order?startapp=order_other");
+    await expect(page.getByLabel("Город доставки")).toHaveValue("Иваново");
+  } finally {
+    finish();
+  }
+  await expect(page.getByLabel("ФИО получателя")).toHaveValue("");
+  await expect(telegramLink(page)).toHaveCount(0);
+  expect(telegramRequests).toEqual([]);
+});
+
+test("a changed server city rejects the stale courier choice and preserves contact for retry", async ({
+  page,
+}) => {
+  const order = fixtureOrder("Москва");
+  await invitationFixture(page, new Map([[token, order]]));
+  await visitInvitation(page, entry);
+  await contact(page);
+  await chooseMethod(page, "Курьером по Москве");
+  // Simulate a manager changing the real order between resolve and save.
+  order.city = "Иваново";
+  await saveButton(page).click();
+  await expect(page.getByLabel("Город доставки")).toHaveValue("Иваново");
+  await expect(methodPicker(page)).toContainText("Выбрать способ");
+  await methodPicker(page).click();
+  await expect(methodOption(page, "Курьером по Москве")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("ФИО получателя")).toHaveValue(
+    "Тестовый Получатель",
+  );
+  expect(order.delivery).toBeNull();
+  expect(telegramRequests).toHaveLength(0);
+  await chooseMethod(page, "Самовывоз");
+  await saveButton(page).click();
+  await expect(telegramLink(page)).toBeVisible();
+  expect(order.delivery.city).toBe("Иваново");
+});
+
+test("the fixture invitation saved in the browser opens the matching order through the existing Mini App login", async ({
+  page,
+  context,
+}) => {
+  const order = fixtureOrder(null);
+  const invites = new Map([[token, order]]);
+  const seenUrls = [];
+  page.on("request", (request) => seenUrls.push(request.url()));
+  await invitationFixture(page, invites);
+  await visitInvitation(page, entry);
+  await contact(page);
+  await page.getByLabel("Город доставки").fill("Москва");
+  await chooseMethod(page, "Курьером по Москве");
+  await saveButton(page).click();
+  await expect.poll(() => telegramRequests.length).toBe(1);
+  const forwarded = new URL(telegramRequests[0].url()).searchParams.get(
+    "startapp",
+  );
+  expect(forwarded).toBe(token);
+  const browserState = await page.evaluate(() =>
+    JSON.stringify([
+      location.href,
+      history.state,
+      { ...localStorage },
+      { ...sessionStorage },
+    ]),
+  );
+  for (const value of [...seenUrls, browserState]) {
+    expect(value).not.toContain("Тестовый Получатель");
+    expect(value).not.toContain(encodeURIComponent("Тестовый Получатель"));
+    expect(value).not.toContain("79000000000");
+  }
+  // The isolated login double looks up the same persisted invitation as the form.
+  // Telegram signing/validation and launching a native client are outside this test.
+  await context.route("**/api/auth/client/telegram", async (route) => {
+    const body = route.request().postDataJSON();
+    expect(Object.keys(body)).toEqual(["initData"]);
+    const key = new URLSearchParams(body.initData).get("start_param");
+    const saved = invites.get(key);
+    if (!saved?.delivery) return route.fulfill({ status: 404, json: {} });
+    api.loginOrderId = saved.id;
+    api.order.source = "avito";
+    api.order.delivery = {
+      ...api.order.delivery,
+      city: saved.delivery.city,
+      recipientName: saved.delivery.recipientName,
+      phone: saved.delivery.phone,
+    };
+    return route.fallback();
+  });
+  const raw = new URLSearchParams({
+    start_param: forwarded,
+    hash: "fixture-signature",
+  }).toString();
+  await context.addInitScript((initData) => {
+    window.Telegram = { WebApp: { initData, isVersionAtLeast: () => false } };
+  }, raw);
+  await page.goto("/");
+  await expect(page).toHaveURL(new RegExp("/orders/" + order.id + "$"));
+  await expect(page.locator(".avito")).toBeVisible();
+  await expect(
+    page.getByText("Тестовый Получатель", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("+79000000000", { exact: true })).toBeVisible();
+  expect(api.loginBodies).toEqual([{ initData: raw }]);
 });
 
 for (const query of [
@@ -168,7 +453,7 @@ for (const [width, height] of [
   test(`public order entry layout ${width}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
     await publicPage(page);
-    await expect.poll(() => telegramRequests.length).toBe(1);
+    expect(telegramRequests).toHaveLength(0);
     await page.evaluate(() => document.fonts.ready);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -177,10 +462,8 @@ for (const [width, height] of [
       "background-color",
       "rgb(3, 6, 22)",
     );
-    const link = page.getByRole("link", { name: "Открыть в Telegram" });
-    await link.focus();
-    await expect(link).toHaveCSS("outline-style", "solid");
-    await expect(link).toBeInViewport();
+    await expect(saveButton(page)).toBeVisible();
+    await expect(page.getByLabel("ФИО получателя")).toBeInViewport();
     await fs.mkdir(testInfo.outputDir, { recursive: true });
     await page.screenshot({
       path: path.join(testInfo.outputDir, `open-order-${width}.png`),
@@ -291,10 +574,8 @@ test("public entry with trailing slash works even without API configuration", as
     });
   });
   await publicPage(page, "/open-order/?startapp=order_fixture");
-  await expect.poll(() => telegramRequests.length).toBe(1);
-  await expect(
-    page.getByRole("link", { name: "Открыть в Telegram" }),
-  ).toBeVisible();
+  expect(telegramRequests).toHaveLength(0);
+  await expect(saveButton(page)).toBeDisabled();
   expect(api.calls).toEqual([]);
 });
 
@@ -311,13 +592,13 @@ test("public entry remains anonymous even when Telegram initData is available", 
     };
   });
   await publicPage(page);
-  await expect.poll(() => telegramRequests.length).toBe(1);
+  expect(telegramRequests).toHaveLength(0);
   expect(api.calls).toEqual([]);
   expect(api.loginBodies).toEqual([]);
   await expect(page.locator(".splash-overlay")).toHaveCount(0);
 });
 
-test("public splash respects reduced motion and keeps the Telegram action usable", async ({
+test("public form respects reduced motion and permits keyboard focus", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -335,9 +616,8 @@ test("public splash respects reduced motion and keeps the Telegram action usable
         (element) => getComputedStyle(element, "::after").animationName,
       ),
   ).toBe("none");
-  const link = page.getByRole("link", { name: "Открыть в Telegram" });
-  await expect(link).toBeInViewport();
-  await link.focus();
-  await expect(link).toBeFocused();
+  const field = page.getByLabel("ФИО получателя");
+  await field.focus();
+  await expect(field).toBeFocused();
   expect(api.calls).toEqual([]);
 });

@@ -56,14 +56,14 @@ test("received pagination loads only new pages, keeps delivered records and sort
 test("received retry repeats only the failed page and does not advance past errors", async () => {
   const offsets = [], scope = effectScope(); let fail = true;
   const received = scope.run(() => useReceivedOrders({
-    orders: async ({ offset }) => { offsets.push(offset); if (offset === 20 && fail) throw Error("offline"); return page([{ id: String(offset) }], offset === 0); },
+    orders: async ({ offset }) => { offsets.push(offset); if (offset === 1 && fail) throw Error("offline"); return page([{ id: String(offset) }], offset === 0); },
     order: async id => ({ id, delivery: { deliveredAt: "2026-10-15T12:00:00Z" } }),
   }));
   try {
     await received.load(); await received.load(true);
     assert.equal(received.error.value, "offline"); fail = false; await received.retry();
-    assert.deepEqual(offsets, [0, 20, 20]);
-    assert.deepEqual(received.data.value.items.map(o => o.id), ["0", "20"]);
+    assert.deepEqual(offsets, [0, 1, 1]);
+    assert.deepEqual(received.data.value.items.map(o => o.id), ["0", "1"]);
     await received.load(); assert.equal(offsets.at(-1), 0); assert.equal(received.data.value.items.length, 1);
   } finally { scope.stop(); }
 });

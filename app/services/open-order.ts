@@ -1,12 +1,10 @@
-import { isRecord } from "../utils/errors.ts";
-
 // Only this route is public; never exempt a prefix such as /open-order/anything.
 export function isPublicOrderRoute(path: string): boolean {
   return path === "/open-order" || path === "/open-order/";
 }
 
 export type OrderLink =
-  | { kind: "ready"; href: string }
+  | { kind: "ready"; startapp: string; href: string }
   | { kind: "invalid" }
   | { kind: "unavailable" };
 
@@ -31,25 +29,5 @@ export function telegramOrderLink(
     return { kind: "unavailable" };
   const url = new URL(`https://t.me/${username}`);
   url.searchParams.set("startapp", startapp);
-  return { kind: "ready", href: url.href };
-}
-
-export function redirectToTelegramOnce(
-  href: string,
-  history: {
-    readonly state: unknown;
-    replaceState(data: unknown, unused: string): void;
-  },
-  location: Pick<Location, "assign">,
-): void {
-  const state = isRecord(history.state) ? history.state : {};
-  if (state.majlisOrderRedirectAttempted === true) return;
-  try {
-    // A boolean on this history entry survives Back/reload without storing the token.
-    // Preserve Vue Router's state. If history/navigation is blocked, the link still works.
-    history.replaceState({ ...state, majlisOrderRedirectAttempted: true }, "");
-    location.assign(href);
-  } catch {
-    // Embedded browsers may block automatic navigation; keep the manual action available.
-  }
+  return { kind: "ready", startapp, href: url.href };
 }

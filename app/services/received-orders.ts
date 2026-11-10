@@ -7,16 +7,17 @@ export async function receivedOrders(
 ) {
   const items = [],
     seen = new Set();
-  let hasMore = false;
+  let hasMore = false, offset = 0;
   for (let page = 0; page < pages; page++) {
     signal?.throwIfAborted();
-    const result = await receivedOrderPage(service, signal, page * 20);
+    const result = await receivedOrderPage(service, signal, offset);
+    offset = result.nextOffset;
     for (const order of result.items)
       if (!seen.has(order.id)) {
         seen.add(order.id);
         items.push(order);
       }
-    hasMore = result.hasMore ?? result.items.length === 20;
+    hasMore = result.hasMore;
     if (!hasMore) break;
   }
   items.sort(
@@ -54,7 +55,7 @@ export async function receivedOrderPage(
   return {
     items,
     hasMore: result.hasMore ?? result.items.length === 20,
-    nextOffset: offset + 20,
+    nextOffset: offset + result.items.length,
   };
 }
 export function receivedDate(value: unknown) {

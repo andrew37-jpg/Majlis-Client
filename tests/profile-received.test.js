@@ -30,14 +30,14 @@ test("received pagination continues after a page with no delivered orders", asyn
     },
     order: async (id) => ({
       id,
-      delivery: id === "20" ? { deliveredAt: "2026-10-15T12:00:00Z" } : null,
+      delivery: id === "1" ? { deliveredAt: "2026-10-15T12:00:00Z" } : null,
     }),
   };
   assert.deepEqual(
     (await receivedOrders(service, undefined, 2)).items.map((o) => o.id),
-    ["20"],
+    ["1"],
   );
-  assert.deepEqual(offsets, [0, 20]);
+  assert.deepEqual(offsets, [0, 1]);
 });
 test("a details failure is not presented as an empty received list", async () => {
   await assert.rejects(

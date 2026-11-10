@@ -3,35 +3,12 @@ import type * as API from '../../types/api';
 import type { Order, OrderQuery } from '../../types/domain';
 import type { HttpTransport, RequestOptions } from './http';
 import { isRecord } from '../../utils/errors';
-export type Query = OrderQuery & {sort?: string; categoryId?: string};
+import { idPath, query, isId, type Query } from "./params.ts";
+export { idPath, query, type Query } from "./params.ts";
 import { createCatalogApi } from "./catalog.ts";
 import { ApiError } from "./http.ts";
 import { assertOrderData } from "./order-validation.ts";
 import { pickupCode } from "../delivery.ts";
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export function idPath(id: string) {
-  if (!uuid.test(id) || /^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(id))
-    throw new Error("Некорректный идентификатор");
-  return id;
-}
-export function query(params: Query = {}) {
-  const p = { ...params };
-  if ((p.q?.length ?? 0) > 100) throw new Error("Поиск: не более 100 символов");
-  if (
-    p.limit !== undefined &&
-    (!Number.isInteger(p.limit) || p.limit < 1 || p.limit > 100)
-  )
-    throw new Error("Некорректный размер страницы");
-  if (p.offset !== undefined && (!Number.isInteger(p.offset) || p.offset < 0))
-    throw new Error("Некорректное смещение");
-  if (p.scope && !["all", "active", "completed"].includes(p.scope))
-    throw new Error("Некорректная вкладка");
-  return new URLSearchParams(
-    Object.entries(p).filter(
-      ([, v]) => v !== undefined && v !== null && v !== "",
-    ).map(([key, value]) => [key, String(value)]),
-  ).toString();
-}
 export function createApi(http: HttpTransport, provider = "telegram") {
   if (!["telegram", "max"].includes(provider))
     throw new Error("Unsupported auth provider");
@@ -50,17 +27,21 @@ export function createApi(http: HttpTransport, provider = "telegram") {
     checked<T>((await http.request(p, { signal })).data, array);
   const post = async <T>(p: string, body?: unknown, options: RequestOptions = {}): Promise<T> => {
     const r = await http.request(p, { method: "POST", body, ...options });
-    return p === "/api/auth/logout" ? r.data as T : checked<T>(r.data);
+    return checked<T>(r.data);
   };
   const entity = <T extends {id?: string}>(v: T): T => {
     checked(v);
-    if (!uuid.test(v.id || ""))
+    if (!isId(v.id))
       throw new ApiError(502, "Сервер не подтвердил результат операции.");
     return v;
   };
-  const linkView = (v: API.AccountLinkView) => {
+  const linkView = (v: API.AccountLinkView, expectedId?: string) => {
     entity(v);
     if (
+      !isRecord(v.source) ||
+      (v.candidate !== null && (!isRecord(v.candidate) ||
+        (v.candidate.identityId !== undefined && !isId(v.candidate.identityId)))) ||
+      (expectedId !== undefined && v.id !== expectedId) ||
       typeof v.status !== "string" ||
       !Number.isFinite(Date.parse(v.expiresAt))
     )
@@ -89,6 +70,13 @@ export function createApi(http: HttpTransport, provider = "telegram") {
       throw new ApiError(502, "Некорректное сообщение чата.");
     return value;
   };
+  function requestDetails(row: API.ClientRequestDetails, orderId: string) {
+    if (!isRecord(row) || (row.orderId !== undefined && row.orderId !== orderId) ||
+        (row.message !== undefined && typeof row.message !== "string") ||
+        (row.status !== undefined && typeof row.status !== "string"))
+      throw new ApiError(502, "Некорректное обращение по заказу.");
+    return row;
+  }
   const order = (id: string) => `/api/client/orders/${idPath(id)}`;
   const revisionBody = (revision: unknown) => {
     if (
@@ -131,12 +119,14 @@ export function createApi(http: HttpTransport, provider = "telegram") {
       if (
         typeof s?.accessToken !== "string" ||
         !s.accessToken.trim() ||
+        s.audience !== "client" ||
+        !isRecord(s.user) || !isId(s.user.id) ||
         !Number.isFinite(Date.parse(s.expiresAt)) ||
         Date.parse(s.expiresAt) <= Date.now()
       ) {
         http.setSession(null);
         throw new Error(
-          "Сервер вернул некорректную сессию. Проверьте accessToken и expiresAt.",
+          "Сервер вернул некорректную клиентскую сессию.",
         );
       }
       if (s.orderId != null) idPath(s.orderId);
@@ -146,20 +136,34 @@ export function createApi(http: HttpTransport, provider = "telegram") {
     },
     me: (signal?: AbortSignal) => get<API.SessionInfo>("/api/auth/me", signal),
     async logout() {
+      const epoch = ++authEpoch;
       try {
-        await post("/api/auth/logout", undefined, { allowSessionChange: true });
+        const response = await http.request("/api/auth/logout", { method: "POST", allowSessionChange: true });
+        if (response.status !== 204)
+          throw new ApiError(502, "Сервер не подтвердил выход.");
       } finally {
-        http.setSession(null);
+        if (epoch === authEpoch) http.setSession(null);
       }
     },
     profile: async (signal?: AbortSignal) => {
       const v = await get<API.ClientProfile>("/api/client/profile", signal);
-      if (!v?.user || !Array.isArray(v.accounts))
+      if (!isRecord(v.user) || !isId(v.user.id) || !Array.isArray(v.accounts) ||
+          !v.accounts.every(isRecord) ||
+          (v.user.displayName != null && typeof v.user.displayName !== "string"))
         throw new ApiError(502, "Некорректный ответ профиля.");
       return v;
     },
     accounts: (signal?: AbortSignal) => get<API.LinkedAccount[]>("/api/client/accounts", signal, true),
-    summary: (signal?: AbortSignal) => get<API.ClientOrderCounts>("/api/client/orders/summary", signal),
+    summary: async (signal?: AbortSignal) => {
+      const counts = await get<API.ClientOrderCounts>("/api/client/orders/summary", signal);
+      for (const count of [counts.total, counts.active, counts.completed]) {
+        if (count === undefined) continue;
+        if (typeof count === "number" && Number.isSafeInteger(count) && count >= 0) continue;
+        if (typeof count === "string" && /^(?:0|[1-9]\d*)$/.test(count)) continue;
+        throw new ApiError(502, "Некорректный счётчик заказов.");
+      }
+      return counts;
+    },
     async orders(params: OrderQuery, signal?: AbortSignal) {
       const r = await http.request("/api/client/orders?" + query(params), {
         signal,
@@ -175,11 +179,12 @@ export function createApi(http: HttpTransport, provider = "telegram") {
           ? Number(rawTotal)
           : null;
       const rawMore = r.headers.get("X-Has-More")?.toLowerCase();
-      return {
-        items,
-        total,
-        hasMore: rawMore === "true" ? true : rawMore === "false" ? false : null,
-      };
+      const nextOffset = (params.offset ?? 0) + items.length;
+      const hasMore = rawMore === "true" || rawMore === "false"
+        ? rawMore === "true"
+        : total === null ? null : nextOffset < total;
+      if (hasMore && !items.length) throw new ApiError(502, "Сервер вернул пустую страницу с продолжением.");
+      return { items, total, hasMore };
     },
     order: async (id: string, signal?: AbortSignal) => orderData(await get<unknown>(order(id), signal), id),
     confirmOrder: async (id: string, revision: number | string | undefined, signal?: AbortSignal) =>
@@ -279,14 +284,16 @@ export function createApi(http: HttpTransport, provider = "telegram") {
         throw new ApiError(502, "Некорректные данные отслеживания.");
       return v;
     },
-    requests: (id: string, params: Query, signal?: AbortSignal) =>
-      get<API.ClientRequestDetails[]>(order(id) + "/requests?" + query(params), signal, true),
+    requests: async (id: string, params: Query, signal?: AbortSignal) => {
+      const rows = await get<API.ClientRequestDetails[]>(order(id) + "/requests?" + query(params), signal, true);
+      return rows.map(row => requestDetails(row, id));
+    },
     createRequest: async (id: string, body: API.CreateClientRequestCommand, key: string) =>
-      entity(
+      entity(requestDetails(
         await post<API.ClientRequestDetails>(order(id) + "/requests", body, {
           headers: { "Idempotency-Key": idPath(key) },
-        }),
-      ),
+        }), id,
+      )),
     createLink: async () => {
       const v = await post<API.CreatedAccountLink>("/api/client/account-links");
       linkView(v.request);
@@ -296,14 +303,14 @@ export function createApi(http: HttpTransport, provider = "telegram") {
     },
     acceptLink: async (linkToken: string) =>
       linkView(await post<API.AccountLinkView>("/api/client/account-links/accept", { linkToken })),
-    link: async (id: string) => linkView(await get<API.AccountLinkView>(link(id))),
+    link: async (id: string) => linkView(await get<API.AccountLinkView>(link(id)), id),
     confirmLink: async (id: string, candidateIdentityId: string) =>
       linkView(
         await post<API.AccountLinkView>(link(id) + "/confirm", {
           candidateIdentityId: idPath(candidateIdentityId),
-        }),
+        }), id,
       ),
-    cancelLink: async (id: string) => linkView(await post<API.AccountLinkView>(link(id) + "/cancel")),
+    cancelLink: async (id: string) => linkView(await post<API.AccountLinkView>(link(id) + "/cancel"), id),
   };
 }
 

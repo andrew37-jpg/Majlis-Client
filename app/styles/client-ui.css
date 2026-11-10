@@ -9,7 +9,7 @@ html:where([data-majlis-ui="client"]),
 :where(html[data-majlis-ui="client"]) #__nuxt {
   margin: 0;
   min-height: 100%;
-  font-family: var(--font);
+  font-family: var(--body-faces, system-ui), sans-serif;
   font-size: 14px;
   color: var(--text);
   background: var(--bg);
@@ -64,7 +64,7 @@ html:where([data-majlis-ui="client"]),
 :where(html[data-majlis-ui="client"]) h1,
 :where(html[data-majlis-ui="client"]) h2,
 :where(html[data-majlis-ui="client"]) h3 {
-  font-family: var(--heading);
+  font-family: var(--heading-faces, system-ui), sans-serif;
   margin: 0;
 }
 :where(html[data-majlis-ui="client"]) h1 {
@@ -114,12 +114,7 @@ html:where([data-majlis-ui="client"]),
   margin: 0 auto;
   min-height: var(--viewport-height);
   background:
-    radial-gradient(
-      ellipse 95% 35% at 92% 3%,
-      #295ecb 0%,
-      #142c91 37%,
-      transparent 100%
-    ),
+    radial-gradient(ellipse 95% 35% at 92% 3%, #295ecb 0%, #142c91 37%, transparent 100%),
     linear-gradient(180deg, #10144b 0, #0b1237 30%, #05060b 66%);
   padding-top: var(--safe-top);
 }
@@ -128,10 +123,7 @@ html:where([data-majlis-ui="client"]),
   min-height: calc(var(--viewport-height) - 18px);
 }
 :where(html[data-majlis-ui="client"]) .has-nav main {
-  padding-bottom: calc(
-    var(--nav-height) + 38px +
-      max(var(--safe-bottom), env(safe-area-inset-bottom))
-  );
+  padding-bottom: calc(var(--nav-height) + 38px + max(var(--safe-bottom), env(safe-area-inset-bottom)));
 }
 
 :where(html[data-majlis-ui="client"]) .user-header {
@@ -398,9 +390,7 @@ html:where([data-majlis-ui="client"]),
   padding: 5px;
   display: flex;
 }
-@supports (
-  (-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))
-) {
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   :where(html[data-majlis-ui="client"]) .bottom-nav {
     --dock-tint: 13 15 30;
     --dock-surface: rgb(var(--dock-tint) / 76%);
@@ -409,16 +399,14 @@ html:where([data-majlis-ui="client"]),
     backdrop-filter: blur(18px) saturate(1.15);
   }
   /* Only the resting pill needs a separate backdrop. The lifted lens uses the dock above. */
-  :where(html[data-majlis-ui="client"])
-    .bottom-nav.glass-glide:not(.glass-moving) {
+  :where(html[data-majlis-ui="client"]) .bottom-nav.glass-glide:not(.glass-moving) {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background: transparent;
     border-color: transparent;
     box-shadow: none;
   }
-  :where(html[data-majlis-ui="client"])
-    .bottom-nav.glass-glide:not(.glass-moving)::before {
+  :where(html[data-majlis-ui="client"]) .bottom-nav.glass-glide:not(.glass-moving)::before {
     content: "";
     position: absolute;
     inset: -1px;
@@ -435,8 +423,7 @@ html:where([data-majlis-ui="client"]),
 }
 @media (prefers-reduced-transparency: reduce) {
   :where(html[data-majlis-ui="client"]) .bottom-nav,
-  :where(html[data-majlis-ui="client"])
-    .bottom-nav.glass-glide:not(.glass-moving)::before {
+  :where(html[data-majlis-ui="client"]) .bottom-nav.glass-glide:not(.glass-moving)::before {
     background: #0d0f1e;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -835,8 +822,7 @@ html:where([data-majlis-ui="client"]),
 :where(html[data-majlis-ui="client"]) .sheet {
   position: relative;
   backdrop-filter: blur(24px);
-  padding: 32px 18px
-    calc(25px + max(var(--safe-bottom), env(safe-area-inset-bottom)));
+  padding: 32px 18px calc(25px + max(var(--safe-bottom), env(safe-area-inset-bottom)));
   overflow-y: auto;
   overscroll-behavior: contain;
   animation: none;
@@ -847,10 +833,7 @@ html:where([data-majlis-ui="client"]),
   width: calc(100% - 12px);
   max-width: 418px;
   margin-bottom: 6px;
-  max-height: calc(
-    var(--viewport-height) - max(var(--safe-top), env(safe-area-inset-top)) -
-      18px
-  );
+  max-height: calc(var(--viewport-height) - max(var(--safe-top), env(safe-area-inset-top)) - 18px);
   scroll-padding-block: 24px;
 }
 :where(html[data-majlis-ui="client"]) .handle {
@@ -1153,12 +1136,7 @@ html:where([data-majlis-ui="client"]) {
 /* Reference alignment and narrow-screen constraints. */
 :where(html[data-majlis-ui="client"]) .app-frame {
   background:
-    radial-gradient(
-      ellipse 100% 380px at 95% 30px,
-      #295ecb 0%,
-      #142c91 38%,
-      transparent 100%
-    ),
+    radial-gradient(ellipse 100% 380px at 95% 30px, #295ecb 0%, #142c91 38%, transparent 100%),
     linear-gradient(180deg, #10144b 0, #0b1237 300px, var(--bg) 580px);
 }
 :where(html[data-majlis-ui="client"]) .identity {
@@ -1245,36 +1223,25 @@ html:where([data-majlis-ui="client"]) {
 }
 
 /* Manager cards share icon sizes, text alignment and inner spacing. */
-:where(html[data-majlis-ui="client"])
-  :is(.manager-order-picker, .manager-general-question) {
+:where(html[data-majlis-ui="client"]) :is(.manager-order-picker, .manager-general-question) {
   padding: 14px 16px;
   gap: 12px;
   border-bottom: 0;
   align-items: center;
 }
-:where(html[data-majlis-ui="client"])
-  :is(.manager-order-picker, .manager-general-question)
-  .thumb {
+:where(html[data-majlis-ui="client"]) :is(.manager-order-picker, .manager-general-question) .thumb {
   width: 40px;
   height: 40px;
 }
-:where(html[data-majlis-ui="client"])
-  :is(.manager-order-picker, .manager-general-question)
-  .row-content {
+:where(html[data-majlis-ui="client"]) :is(.manager-order-picker, .manager-general-question) .row-content {
   display: grid;
   gap: 3px;
 }
-:where(html[data-majlis-ui="client"])
-  :is(.manager-order-picker, .manager-general-question)
-  .row-content
-  small {
+:where(html[data-majlis-ui="client"]) :is(.manager-order-picker, .manager-general-question) .row-content small {
   margin: 0;
   line-height: 1.35;
 }
-:where(html[data-majlis-ui="client"])
-  :is(.manager-order-picker, .manager-general-question)
-  .row-content
-  strong {
+:where(html[data-majlis-ui="client"]) :is(.manager-order-picker, .manager-general-question) .row-content strong {
   line-height: 1.4;
 }
 :where(html[data-majlis-ui="client"]) .manager-questions {
@@ -1319,8 +1286,7 @@ html:where([data-majlis-ui="client"]) {
   --accent: #b5bfff;
 }
 :where(html[data-majlis-ui="client"]) .app-frame {
-  background: #040509 url("/design/background.png") center top / 100% auto
-    no-repeat;
+  background: #040509 url("/design/background.png") center top / 100% auto no-repeat;
 }
 :where(html[data-majlis-ui="client"]) main {
   padding-top: 8px;
@@ -1487,17 +1453,11 @@ html:where([data-majlis-ui="client"]) {
   width: 11px;
   height: 11px;
 }
-:where(html[data-majlis-ui="client"])
-  .schedule-card
-  .schedule-completed
-  .schedule-dot {
+:where(html[data-majlis-ui="client"]) .schedule-card .schedule-completed .schedule-dot {
   background: #fff;
   border-color: #fff;
 }
-:where(html[data-majlis-ui="client"])
-  .schedule-card
-  .schedule-active
-  .schedule-dot {
+:where(html[data-majlis-ui="client"]) .schedule-card .schedule-active .schedule-dot {
   border: 3px solid #fff;
   background: #354dff;
   box-shadow: 0 0 0 2px #5364ff;
@@ -1533,9 +1493,7 @@ html:where([data-majlis-ui="client"]) {
   padding: 10px 13px;
   margin: 5px 0;
 }
-:where(html[data-majlis-ui="client"])
-  .chat-conversation
-  .chat-message.from-client {
+:where(html[data-majlis-ui="client"]) .chat-conversation .chat-message.from-client {
   align-self: flex-end;
   background: #11185a;
   border-radius: 18px 18px 5px 18px;
@@ -1549,10 +1507,7 @@ html:where([data-majlis-ui="client"]) {
   font-size: 10px;
   text-align: right;
 }
-:where(html[data-majlis-ui="client"])
-  .chat-conversation
-  .chat-message.from-client
-  strong {
+:where(html[data-majlis-ui="client"]) .chat-conversation .chat-message.from-client strong {
   display: none;
 }
 :where(html[data-majlis-ui="client"]) .chat-conversation > .button {
@@ -1580,8 +1535,7 @@ html:where([data-majlis-ui="client"]) {
   max-width: 410px;
   padding: 3px;
   bottom: calc(
-    48px + max(var(--safe-bottom), env(safe-area-inset-bottom)) +
-      max(0px, calc(100dvh - var(--viewport-height)))
+    48px + max(var(--safe-bottom), env(safe-area-inset-bottom)) + max(0px, calc(100dvh - var(--viewport-height)))
   );
 }
 :where(html[data-majlis-ui="client"]) .chat-conversation form .field {
@@ -1614,11 +1568,9 @@ html:where([data-majlis-ui="client"]) {
 :where(html[data-majlis-ui="client"]) .chat-conversation .chat-disclaimer {
   font-size: 10px;
   text-align: center;
-  margin-top: 8px;
   position: fixed;
   bottom: calc(
-    104px + max(var(--safe-bottom), env(safe-area-inset-bottom)) +
-      max(0px, calc(100dvh - var(--viewport-height)))
+    104px + max(var(--safe-bottom), env(safe-area-inset-bottom)) + max(0px, calc(100dvh - var(--viewport-height)))
   );
   left: 50%;
   transform: translateX(-50%);
@@ -1633,9 +1585,7 @@ html:where([data-majlis-ui="client"]) {
 }
 /* A card that is also a row still needs its inner horizontal inset. */
 
-:where(html[data-majlis-ui="client"])
-  .app-frame:has(.offline-state)
-  .bottom-nav {
+:where(html[data-majlis-ui="client"]) .app-frame:has(.offline-state) .bottom-nav {
   display: none;
 }
 
@@ -1655,10 +1605,7 @@ html:where([data-majlis-ui="client"]) {
   gap: 15px;
   font-size: 16px;
 }
-:where(html[data-majlis-ui="client"])
-  .profile-screen
-  .profile-identity
-  .avatar {
+:where(html[data-majlis-ui="client"]) .profile-screen .profile-identity .avatar {
   width: 56px;
   height: 56px;
   font-size: 20px;
@@ -1714,10 +1661,7 @@ html:where([data-majlis-ui="client"]) {
   font-size: 13px;
   font-weight: 400;
 }
-:where(html[data-majlis-ui="client"])
-  .profile-screen
-  .calendar-grid
-  button.today {
+:where(html[data-majlis-ui="client"]) .profile-screen .calendar-grid button.today {
   outline: 1.5px solid #b4b6c5;
   outline-offset: -2px;
 }
@@ -1768,10 +1712,7 @@ html:where([data-majlis-ui="client"]) {
   :where(html[data-majlis-ui="client"]) .profile-screen .calendar h3 {
     font-size: 15px;
   }
-  :where(html[data-majlis-ui="client"])
-    .profile-screen
-    .calendar-heading
-    small {
+  :where(html[data-majlis-ui="client"]) .profile-screen .calendar-heading small {
     display: none;
   }
 }
@@ -1843,10 +1784,7 @@ html:where([data-majlis-ui="client"]) {
   margin-top: 18px;
 }
 :where(html[data-majlis-ui="client"]) .home-screen .client-progress-caption,
-:where(html[data-majlis-ui="client"])
-  .home-screen
-  .client-progress-caption
-  .text-button {
+:where(html[data-majlis-ui="client"]) .home-screen .client-progress-caption .text-button {
   line-height: 1.2;
 }
 :where(html[data-majlis-ui="client"]) .home-screen .event-card {
@@ -1884,10 +1822,7 @@ html:where([data-majlis-ui="client"]) {
 :where(html[data-majlis-ui="client"]) .home-screen .client-next strong {
   font-size: 14px;
 }
-:where(html[data-majlis-ui="client"])
-  .profile-screen
-  .profile-identity
-  > span:last-child {
+:where(html[data-majlis-ui="client"]) .profile-screen .profile-identity > span:last-child {
   min-width: 0;
   overflow-wrap: anywhere;
   line-height: 1.4;
@@ -1895,10 +1830,7 @@ html:where([data-majlis-ui="client"]) {
 
 /* Profile-only native header clearance; other sections retain their layout. */
 :where(html[data-majlis-ui="client"]) .has-native-chrome .profile-screen {
-  padding-top: max(
-    0px,
-    calc(var(--profile-native-top, 48px) - var(--safe-top, 0px))
-  );
+  padding-top: max(0px, calc(var(--profile-native-top, 48px) - var(--safe-top, 0px)));
 }
 :where(html[data-majlis-ui="client"]) .profile-screen .profile-received,
 :where(html[data-majlis-ui="client"]) .profile-screen .profile-bind {
@@ -1930,31 +1862,18 @@ html:where([data-majlis-ui="client"]) {
 /* Telegram supplies its own header. Keep a small gap below native chrome. */
 :where(html[data-majlis-ui="client"]) .has-native-chrome {
   --miniapp-top-gap: 20px;
-  padding-top: calc(
-    max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) +
-      var(--miniapp-top-gap)
-  );
+  padding-top: calc(max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) + var(--miniapp-top-gap));
 }
 :where(html[data-majlis-ui="client"]) .has-native-chrome main {
   min-height: calc(
-    var(--viewport-height) -
-      max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) -
-      var(--miniapp-top-gap)
+    var(--viewport-height) - max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) - var(--miniapp-top-gap)
   );
 }
 :where(html[data-majlis-ui="client"]) .has-native-chrome .profile-screen {
-  padding-top: max(
-    0px,
-    calc(
-      var(--profile-native-top, 48px) - var(--safe-top, 0px) -
-        var(--miniapp-top-gap)
-    )
-  );
+  padding-top: max(0px, calc(var(--profile-native-top, 48px) - var(--safe-top, 0px) - var(--miniapp-top-gap)));
 }
 
 /* Keep the native Mini App menu closer to the bottom without entering the safe area. */
 :where(html[data-majlis-ui="client"]) .has-native-chrome .bottom-nav {
-  bottom: calc(
-    18px + max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px))
-  );
+  bottom: calc(18px + max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)));
 }

@@ -91,3 +91,19 @@ test('invalid list adaptation becomes a retryable resource error', async () => {
   assert.equal(f.orders.rows.value[0].id, 'a');
  } finally { f.scope.stop(); }
 });
+
+test('retry after an append error preserves earlier pages and repeats the offset', async () => {
+ const offsets = [];
+ let fail = true;
+ const f = setup({ orders: async ({offset}) => {
+   offsets.push(offset);
+   if (offset && fail) throw Error('offline');
+   return {items:[item(offset ? 'b' : 'a')], hasMore:!offset};
+ }});
+ try {
+   await wait(20); await f.orders.load(true);
+   fail = false; await f.orders.retry(); await nextTick();
+   assert.deepEqual(offsets,[0,1,1]);
+   assert.deepEqual(f.orders.rows.value.map(o => o.id),['a','b']);
+ } finally { f.scope.stop(); }
+});

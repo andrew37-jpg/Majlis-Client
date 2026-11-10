@@ -7,7 +7,7 @@ import OrderRows from "~/components/orders/OrderRows.vue";
 import ResourceState from "~/components/ui/ResourceState.vue";
 const app = useApp(), router = useRouter();
 const { service } = useService();
-const { rows, statuses, counts, data, error, loading, load,
+const { rows, statuses, counts, data, error, loading, load, retry,
   metadataError, metadataLoading, loadMetadata } = useOrders(app, service);
 </script>
 <template>
@@ -49,7 +49,7 @@ const { rows, statuses, counts, data, error, loading, load,
     :loading="loading && !rows.length"
     :error="error"
     :empty="!!data && !loading && !rows.length"
-    @retry="load(false)"
+    @retry="retry"
     ><OrderRows
       :orders="rows"
       @select="(o) => router.push('/orders/' + o.id)"

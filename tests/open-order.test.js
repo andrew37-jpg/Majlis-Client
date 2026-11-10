@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   telegramOrderLink,
-  redirectToTelegramOnce,
   isPublicOrderRoute,
 } from "../app/services/open-order.ts";
 
@@ -70,55 +69,4 @@ test("public route exception does not exempt other routes", () => {
     "/OPEN-ORDER",
   ])
     assert.equal(isPublicOrderRoute(path), false);
-});
-test("automatic redirect is once per history entry, preserves router state and stores no token", () => {
-  const history = {
-    state: { position: 4, back: "/", current: "/open-order" },
-    replaceState(state) {
-      this.state = state;
-    },
-  };
-  const attempts = [];
-  const location = { assign: (url) => attempts.push(url) };
-  const href = telegramOrderLink("order_fixture", bot).href;
-  redirectToTelegramOnce(href, history, location);
-  redirectToTelegramOnce(href, history, location);
-  assert.deepEqual(attempts, [href]);
-  assert.deepEqual(history.state, {
-    position: 4,
-    back: "/",
-    current: "/open-order",
-    majlisOrderRedirectAttempted: true,
-  });
-  history.state = { position: 5 };
-  redirectToTelegramOnce(href, history, location);
-  assert.equal(attempts.length, 2);
-});
-test("blocked automatic navigation does not throw or retry indefinitely", () => {
-  const history = {
-    state: null,
-    replaceState(state) {
-      this.state = state;
-    },
-  };
-  let attempts = 0;
-  const location = {
-    assign() {
-      attempts++;
-      throw new Error("blocked");
-    },
-  };
-  assert.doesNotThrow(() =>
-    redirectToTelegramOnce(
-      "https://t.me/testbot?startapp=order_fixture",
-      history,
-      location,
-    ),
-  );
-  redirectToTelegramOnce(
-    "https://t.me/testbot?startapp=order_fixture",
-    history,
-    location,
-  );
-  assert.equal(attempts, 1);
 });

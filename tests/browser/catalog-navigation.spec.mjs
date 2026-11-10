@@ -1,6 +1,35 @@
 import { expect, test } from "@playwright/test";
 import { catalogFixture } from "./catalog-fixture.mjs";
 
+// PNG byte equality also detects visually identical pixels rounded by the compositor.
+async function maxChannelDifference(page, first, second) {
+  return page.evaluate(
+    async (encoded) => {
+      const pixels = await Promise.all(
+        encoded.map(async (data) => {
+          const image = new Image();
+          image.src = "data:image/png;base64," + data;
+          await image.decode();
+          const canvas = document.createElement("canvas");
+          canvas.width = image.naturalWidth;
+          canvas.height = image.naturalHeight;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(image, 0, 0);
+          return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        }),
+      );
+      if (pixels[0].length !== pixels[1].length)
+        throw Error("Different capture sizes");
+      return pixels[0].reduce(
+        (maximum, value, i) =>
+          Math.max(maximum, Math.abs(value - pixels[1][i])),
+        0,
+      );
+    },
+    [first.toString("base64"), second.toString("base64")],
+  );
+}
+
 const cards = (page) => page.locator(".commerce-card[role=button]");
 const tab = (page, path) =>
   page.locator('nav.bottom-nav a[href="' + path + '"]');
@@ -187,7 +216,7 @@ test.describe("liquid glass when switching tabs", () => {
     await nav.evaluate((dock) => {
       for (const link of dock.querySelectorAll("a")) {
         const glyph = link.querySelector("svg");
-        const first = glyph.querySelector("animate, animateTransform");
+        const first = glyph.querySelector('[begin="indefinite"]');
         first.addEventListener("beginEvent", () => {
           const lens = dock
             .querySelector(".glass-lens")
@@ -409,18 +438,38 @@ test.describe("liquid glass when switching tabs", () => {
       });
       const sharp = await page.screenshot({ clip: grid });
       expect(sigma).toBeGreaterThan(0);
-      expect(focused.equals(sharp)).toBe(!crossing);
+      const change = await maxChannelDifference(page, focused, sharp);
+      if (crossing) expect(change).toBeGreaterThan(2);
+      else expect(change).toBeLessThanOrEqual(2);
       if (!crossing) {
         // Once the bevel has passed, only the single, vector-scaled icon is visible.
+        expect(
+          await maxChannelDifference(
+            page,
+            caption,
+            await page.screenshot({ clip: captionCore }),
+          ),
+        ).toBeLessThanOrEqual(2);
+        const core = {
+          x: centre - grid.width / 4,
+          y: grid.y + grid.height / 4,
+          width: grid.width / 2,
+          height: grid.height / 2,
+        };
+        const bentCore = await page.screenshot({ clip: core });
         const bend = dock.locator("feDisplacementMap");
         const scale = await bend.evaluate((el) => {
           const old = el.scale.baseVal;
           el.scale.baseVal = 0;
           return old;
         });
-        expect((await page.screenshot({ clip: grid })).equals(sharp)).toBe(
-          true,
-        );
+        expect(
+          await maxChannelDifference(
+            page,
+            bentCore,
+            await page.screenshot({ clip: core }),
+          ),
+        ).toBeLessThanOrEqual(2);
         await bend.evaluate((el, value) => {
           el.scale.baseVal = value;
         }, scale);
@@ -563,7 +612,7 @@ test("visited tabs stay visible during refresh and a different user starts with 
   await expect(
     page.getByText("Вы вышли из аккаунта.", { exact: false }),
   ).toBeVisible();
-  state.user = "second-catalog-fixture";
+  state.user = "fa000000-0000-4000-8000-000000000002";
   await page
     .getByRole("button", { name: /Попробовать снова|Обновить сессию/ })
     .first()

@@ -1,5 +1,7 @@
 import { fixtures } from "../fixtures/orders.js";
 export async function mockApi(context) {
+  const messages = new Map();
+  let lastReadSequence = "0";
   const state = {
     order: {
       ...structuredClone(fixtures[2]),
@@ -27,7 +29,7 @@ export async function mockApi(context) {
     expired: false,
     loginOrderId: undefined,
     loginBodies: [],
-    user: "fixture-user",
+    user: "fa000000-0000-4000-8000-000000000001",
     loseResponse: false,
     keys: [],
     records: new Map(),
@@ -52,6 +54,14 @@ export async function mockApi(context) {
       state.unknown.push(u.origin + u.pathname);
       return route.abort();
     }
+    const user = {
+      id: state.user,
+      provider: "telegram",
+      username: null,
+      role: "client",
+      providerUserId: 123,
+      displayName: "Тестовый пользователь",
+    };
     const p = u.pathname,
       method = req.method();
     state.calls.push({ path: p, method });
@@ -77,27 +87,25 @@ export async function mockApi(context) {
         : respond({
             accessToken: "fixture-only-not-real",
             expiresAt: "2099-12-01T12:00:00Z",
-            user: { id: state.user },
+            user,
+            audience: "client",
+            botKey: null,
             ...(state.loginOrderId ? { orderId: state.loginOrderId } : {}),
           });
     }
     if (p === "/api/client/profile")
       return respond({
-        user: {
-          id: state.user,
-          displayName: "Тестовый пользователь",
-          providerUserId: "fixture",
-        },
+        user: { ...user, audience: "client", botKey: null },
         accounts: [],
       });
     if (p === "/api/client/orders/summary")
       return respond({ total: 1, active: 1, completed: 0 });
-    if (p === "/api/client/orders")
-      return state.listError
-        ? respond({}, state.listError)
-        : respond(
-            u.searchParams.get("scope") === "completed" ? [] : [state.order],
-          );
+    if (p === "/api/client/orders") {
+      const rows =
+        u.searchParams.get("scope") === "completed" ? [] : [state.order];
+      headers["X-Total-Count"] = String(rows.length);
+      return state.listError ? respond({}, state.listError) : respond(rows);
+    }
     if (p === `/api/client/orders/${state.order.id}`) {
       state.reads++;
       await state.orderDelay;
@@ -105,31 +113,79 @@ export async function mockApi(context) {
         ? respond({}, state.orderError)
         : respond(state.order);
     }
-    if (p.endsWith("/chat/messages"))
-      return respond({
-        items: [],
-        nextAfter: "0",
-        lastReadSequence: "0",
-        unreadCount: "0",
-        hasMore: false,
-        canSend: true,
-      });
-    if (p.endsWith("/requests")) {
+    if (p === `/api/client/orders/${state.order.id}/chat/messages`) {
+      if (method === "POST") {
+        const key = req.headers()["idempotency-key"];
+        const text = req.postDataJSON()?.text?.trim();
+        if (!key || !text) return respond({}, 400);
+        const previous = messages.get(key);
+        if (previous)
+          return previous.text === text ? respond(previous) : respond({}, 409);
+        const message = {
+          id: key,
+          orderId: state.order.id,
+          authorId: user.id,
+          authorRole: "client",
+          authorName: user.displayName,
+          text,
+          status: "sent",
+          createdAt: new Date().toISOString(),
+          sequence: String(messages.size + 1),
+        };
+        messages.set(key, message);
+        return respond(message, 201);
+      }
+      if (method === "GET") {
+        const after = u.searchParams.get("after") ?? "0";
+        const limit = Number(u.searchParams.get("limit") ?? 50);
+        const remaining = [...messages.values()].filter(
+          (m) => BigInt(m.sequence) > BigInt(after),
+        );
+        const items = remaining.slice(0, limit);
+        return respond({
+          items,
+          nextAfter: items.at(-1)?.sequence ?? after,
+          hasMore: items.length < remaining.length,
+          lastReadSequence,
+          unreadCount: "0",
+          canSend: true,
+        });
+      }
+    }
+    if (
+      method === "PUT" &&
+      p === `/api/client/orders/${state.order.id}/chat/read`
+    ) {
+      const through = String(req.postDataJSON().throughSequence);
+      if (BigInt(through) > BigInt(lastReadSequence))
+        lastReadSequence = through;
+      return respond({ lastReadSequence, unreadCount: "0" });
+    }
+    if (p === `/api/client/orders/${state.order.id}/requests`) {
       if (method === "GET") return respond([...state.records.values()]);
       const key = req.headers()["idempotency-key"];
       state.keys.push(key);
-      if (!state.records.has(key))
+      const replay = state.records.has(key);
+      if (method !== "POST" || !key) return respond({}, 400);
+      const body = req.postDataJSON();
+      const previous = state.records.get(key);
+      if (
+        previous &&
+        (previous.message !== body.message || previous.type !== body.type)
+      )
+        return respond({}, 409);
+      if (!replay)
         state.records.set(key, {
           id: key,
           orderId: state.order.id,
           status: "open",
-          ...req.postDataJSON(),
+          ...body,
         });
       if (state.loseResponse) {
         state.loseResponse = false;
         return route.abort("failed");
       }
-      return respond(state.records.get(key));
+      return respond(state.records.get(key), replay ? 200 : 201);
     }
     if (p === "/api/client/categories" || p === "/api/client/products") {
       const limit = Number(u.searchParams.get("limit") || 20);

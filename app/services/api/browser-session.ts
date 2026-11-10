@@ -9,6 +9,7 @@ interface BrowserOptions extends Omit<HttpOptions,'baseUrl'> {
   origin: string; now?: () => number; schedule?: typeof setTimeout; cancel?: typeof clearTimeout;
 }
 import { ApiError, createHttp } from './http.ts';
+import { isId } from './params.ts';
 import { configurationError } from './config.ts';
 
 export const authErrorMessages: Record<string,string> = {
@@ -22,7 +23,7 @@ export function consumeAuthError(location: Pick<Location,"href">, history: Pick<
   if (value === null) return '';
   url.searchParams.delete('authError');
   history.replaceState(history.state, '', url.pathname + url.search + url.hash);
-  return authErrorMessages[value] || 'Не удалось выполнить вход. Попробуйте снова.';
+  return Object.hasOwn(authErrorMessages, value) ? authErrorMessages[value]! : 'Не удалось выполнить вход. Попробуйте снова.';
 }
 export function browserLoginUrl(location: Pick<Location,"href">, apiBaseUrl: string) {
   const error = configurationError(apiBaseUrl);
@@ -70,6 +71,7 @@ export function createBrowserSession({ origin, development = false, ngrokWarning
       if (current !== epoch) throw new DOMException('Aborted','AbortError');
       if (!isRecord(raw) || !isRecord(raw.user) || typeof raw.accessToken !== 'string' || typeof raw.expiresAt !== 'string') throw new ApiError(502,'Некорректный ответ авторизации.');
       next = raw as LoginResponse;
+      if (next.orderId != null && !isId(next.orderId)) throw new ApiError(502, 'Некорректная ссылка на заказ в ответе авторизации.');
       if (typeof next?.accessToken !== 'string' || !next.accessToken.trim() || !next.user?.id || !(Date.parse(next.expiresAt) > now())) throw new ApiError(502,'Некорректный ответ авторизации.');
       if (session && session.user.id !== next.user.id) {
         clearSession(); onUnauthorized();

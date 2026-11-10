@@ -42,3 +42,8 @@ test('valid image order and nullable display fields retain existing catalog pres
   assert.equal(product.price, dto.unitPrice);
   assert.equal(product.description, '');
 });
+
+test("catalog rejects a repeated first page returned for a later offset", async () => {
+ const api = createApi({request: async () => ({data:{items:[dto],totalCount:2,limit:1,offset:0,hasMore:true}})});
+ await assert.rejects(api.products({limit:1,offset:1}), /страницу/);
+});

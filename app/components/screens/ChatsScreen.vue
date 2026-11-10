@@ -55,7 +55,8 @@ const {
     cursor += page.items.length;
     more =
       page.items.length > 0 &&
-      (page.hasMore === true || cursor < (page.total ?? 0));
+      (page.hasMore ??
+        (page.total != null ? cursor < page.total : page.items.length === 20));
   } while (more && cursor < target);
   return { items, cursor, more, append };
 });

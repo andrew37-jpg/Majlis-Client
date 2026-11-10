@@ -8,7 +8,7 @@ export async function loadHomeOrders(service: OrdersReader, signal?: AbortSignal
   ]);
   let completed: Order[] = [],
     completedError = "";
-  if (Number(counts.completed) > 0) {
+  if (counts.completed == null || Number(counts.completed) > 0) {
     try {
       completed = (
         await service.orders(
@@ -22,7 +22,7 @@ export async function loadHomeOrders(service: OrdersReader, signal?: AbortSignal
     }
   }
   const orders = [...active.items, ...completed];
-  if (!orders.length && Number(counts.total) > 0)
+  if (!orders.length && (completedError || Number(counts.total) > 0))
     throw new Error(
       completedError || "Не удалось загрузить заказы. Попробуйте снова.",
     );

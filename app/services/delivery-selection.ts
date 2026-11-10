@@ -1,6 +1,9 @@
 import type { Order } from "../types/domain";
 // Office address confirmed by the MAJLIS owner.
 export const OFFICE_ADDRESS = "Иваново, улица Зверева, дом 8";
+export function isMoscow(city?: string | null) {
+  return String(city || "").trim().toLowerCase().replace(/^г[.]?\s*/, "") === "москва";
+}
 export function deliveryMode(order?: Order | null) {
   const d = order?.delivery;
   if (d?.deliveryType === "ivanovo_office" || d?.method === "ivanovo_office")
@@ -12,11 +15,7 @@ export function deliveryMode(order?: Order | null) {
     d?.method === "cdek_pickup"
   )
     return "cdek";
-  const city = String(d?.city || "")
-    .trim()
-    .toLowerCase()
-    .replace(/^г[.]?\s*/, "");
-  return city === "москва" ? "courier" : "cdek";
+  return isMoscow(d?.city) ? "courier" : "cdek";
 }
 export function deliveryTitle(order: Order | null | undefined, pickupAddress?: string | null) {
   const d = order?.delivery;

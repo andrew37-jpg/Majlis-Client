@@ -36,6 +36,7 @@ export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean}, { app
     sendState,
   );
   const controller = new AbortController();
+  let accessVersion = 0;
   let alive = true,
     fetching = false,
     observer: IntersectionObserver | undefined,
@@ -48,6 +49,7 @@ export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean}, { app
   async function markRead() {
     if (marking || !visible() || BigInt(seenSequence) <= BigInt(readSequence))
       return;
+    const version = accessVersion;
     marking = true;
     try {
       while (
@@ -61,7 +63,8 @@ export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean}, { app
           target,
           controller.signal,
         );
-        if (alive) {
+        if (!alive || version !== accessVersion) return;
+        if (BigInt(target) > BigInt(readSequence)) {
           if (BigInt(result.lastReadSequence) <= BigInt(readSequence))
             throw new Error("Read cursor did not advance");
           readSequence = String(result.lastReadSequence);
@@ -70,7 +73,7 @@ export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean}, { app
         }
       }
     } catch (e) {
-      if (alive && errorInfo(e).name !== "AbortError")
+      if (alive && version === accessVersion && errorInfo(e).name !== "AbortError")
         readError.value = "Не удалось отметить сообщения прочитанными.";
     } finally {
       marking = false;
@@ -80,9 +83,10 @@ export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean}, { app
     await nextTick();
     if (!alive || !feed.value) return;
     observer?.disconnect();
+    const version = accessVersion;
     observer = new IntersectionObserver(
       (entries) => {
-        if (!visible()) return;
+        if (!alive || version !== accessVersion || !visible()) return;
         for (const entry of entries)
           if (entry.isIntersecting && entry.intersectionRatio >= 1) {
             const value = (entry.target as HTMLElement).dataset.sequence;
@@ -117,15 +121,27 @@ export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean}, { app
         rows.value = mergeMessages(rows.value, page.items);
         cursor = next;
         canSend.value = page.canSend;
-        unread.value = String(page.unreadCount);
-        if (BigInt(page.lastReadSequence) > BigInt(readSequence))
+        if (BigInt(page.lastReadSequence) >= BigInt(readSequence)) {
           readSequence = String(page.lastReadSequence);
+          unread.value = String(page.unreadCount);
+        }
         hasMore.value = page.hasMore;
       } while (hasMore.value && advance !== true && alive);
       await observeRows();
     } catch (e) {
       if (alive && errorInfo(e).name !== "AbortError") {
-        error.value = errorInfo(e).message;
+        const info = errorInfo(e);
+        if (info.status === 401 || info.status === 403 || info.status === 404) {
+          // A later send/receipt must not repopulate a chat whose read access was revoked.
+          ++accessVersion;
+          observer?.disconnect();
+          rows.value = [];
+          cursor = readSequence = seenSequence = "0";
+          unread.value = "0";
+          canSend.value = hasMore.value = false;
+          readError.value = "";
+        }
+        error.value = info.message;
         haptics.play("error");
       }
     } finally {
@@ -146,8 +162,10 @@ export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean}, { app
     sending.value = true;
     error.value = "";
     const draft = text.value;
+    const version = accessVersion;
     try {
       const result = await send(props.orderId, draft, controller.signal);
+      if (version !== accessVersion) return;
       // Clear the shared draft after success even if navigation disposed this instance.
       if (app.chatStates[props.orderId] === sendState && text.value === draft)
         text.value = "";
@@ -156,7 +174,7 @@ export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean}, { app
       haptics.play("success");
       await refresh();
     } catch (e) {
-      if (alive && errorInfo(e).name !== "AbortError") {
+      if (alive && version === accessVersion && errorInfo(e).name !== "AbortError") {
         error.value = errorInfo(e).message;
         haptics.play("error");
       }

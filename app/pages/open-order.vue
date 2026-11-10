@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted } from "vue";
+import { computed } from "vue";
 import SplashBackdrop from "~/components/ui/SplashBackdrop.vue";
 import { definePageMeta, useHead, useRoute, useRuntimeConfig } from "#imports";
-import {
-  telegramOrderLink,
-  redirectToTelegramOnce,
-} from "~/services/open-order.ts";
+import { telegramOrderLink } from "~/services/open-order.ts";
+import InvitationDeliveryForm from "~/components/open-order/InvitationDeliveryForm.vue";
 
 definePageMeta({ layout: false });
 const route = useRoute();
@@ -17,7 +15,7 @@ const link = computed(() =>
   ),
 );
 useHead({
-  title: "Ваш заказ в MAJLIS",
+  title: "Данные для доставки · MAJLIS",
   htmlAttrs: { "data-majlis-public": "open-order" },
   meta: [
     { name: "referrer", content: "no-referrer" },
@@ -25,68 +23,56 @@ useHead({
     { name: "theme-color", content: "#030616" },
   ],
 });
-onMounted(() => {
-  if (link.value.kind === "ready")
-    redirectToTelegramOnce(link.value.href, window.history, window.location);
-});
 </script>
 
 <template>
   <main class="order-entry" aria-labelledby="order-entry-title">
     <SplashBackdrop />
     <div class="order-entry-content">
-      <div class="order-entry-brand" aria-label="MAJLIS">
-        <svg class="order-entry-mark" viewBox="0 0 150 160" aria-hidden="true">
-          <path
-            fill="currentColor"
-            fill-rule="evenodd"
-            d="M75 8a67 67 0 1 0 40 121l27 15V75A67 67 0 0 0 75 8Zm0 25a42 42 0 1 1 0 84 42 42 0 0 1 0-84Z"
-          />
-          <circle cx="99" cy="72" r="14" fill="currentColor" />
-        </svg>
-        <span>MAJLIS</span>
-      </div>
-      <h1 id="order-entry-title">Ваш заказ в MAJLIS</h1>
-      <template v-if="link.kind === 'ready'">
-        <p class="order-entry-description">
-          Перейдите в Telegram, чтобы открыть свой заказ
-        </p>
-        <a
-          class="order-entry-action"
-          :href="link.href"
-          rel="noreferrer"
-          referrerpolicy="no-referrer"
-        >
+      <header class="entry-intro">
+        <div class="order-entry-brand">
           <svg
-            class="order-entry-telegram"
-            viewBox="0 0 24 24"
-            fill="currentColor"
+            class="order-entry-mark"
+            viewBox="0 0 150 160"
             aria-hidden="true"
           >
             <path
-              d="M21.8 3.3a.9.9 0 0 0-.9-.1L2.7 10.3c-.9.4-.9.9-.2 1.1l4.7 1.5 10.9-6.8c.5-.3.9-.1.6.2L9.9 14l-.3 4.7c.5 0 .7-.2 1-.5l2.3-2.2 4.8 3.6c.9.5 1.5.2 1.7-.8l2.9-13.9c.3-1.1-.1-1.6-.5-1.6Z"
+              fill="currentColor"
+              fill-rule="evenodd"
+              d="M75 8a67 67 0 1 0 40 121l27 15V75A67 67 0 0 0 75 8Zm0 25a42 42 0 1 1 0 84 42 42 0 0 1 0-84Z"
             />
-          </svg>
-          Открыть в Telegram
-        </a>
-        <p class="order-entry-hint">
-          Если Telegram не открылся автоматически, нажмите кнопку
-        </p>
-      </template>
-      <template v-else-if="link.kind === 'invalid'">
-        <p class="order-entry-error" role="alert">Некорректная ссылка</p>
-        <p class="order-entry-hint">
-          Откройте полную персональную ссылку из переписки с менеджером.
-        </p>
-      </template>
-      <template v-else>
-        <p class="order-entry-error" role="alert">
-          Переход в Telegram временно недоступен
-        </p>
-        <p class="order-entry-hint">
-          Пожалуйста, сообщите об этом менеджеру в переписке на Авито.
-        </p>
-      </template>
+            <circle cx="99" cy="72" r="14" fill="currentColor" /></svg
+          ><span>MAJLIS</span>
+        </div>
+        <div class="intro-copy">
+          <h1 id="order-entry-title">Данные для доставки</h1>
+          <p v-if="link.kind === 'ready'">
+            После сохранения вы&nbsp;откроете заказ в&nbsp;Telegram.
+          </p>
+        </div>
+      </header>
+      <div class="form-surface">
+        <InvitationDeliveryForm
+          v-if="link.kind === 'ready'"
+          :key="link.startapp"
+          :startapp="link.startapp"
+          :telegram-href="link.href"
+        />
+        <template v-else-if="link.kind === 'invalid'">
+          <p class="order-entry-error" role="alert">Некорректная ссылка</p>
+          <p class="order-entry-hint">
+            Откройте полную персональную ссылку из переписки с менеджером.
+          </p>
+        </template>
+        <template v-else>
+          <p class="order-entry-error" role="alert">
+            Переход в Telegram временно недоступен
+          </p>
+          <p class="order-entry-hint">
+            Пожалуйста, сообщите об этом менеджеру в переписке на Авито.
+          </p>
+        </template>
+      </div>
     </div>
   </main>
 </template>
@@ -94,6 +80,17 @@ onMounted(() => {
 <style>
 /* Public page only; the authenticated layouts keep their existing theme. */
 html[data-majlis-public="open-order"] {
+  --ink: #f4f5fb;
+  --secondary: #b7bdd0;
+  --placeholder: #8d97ae;
+  --well: #191f2c;
+  --stroke: #374052;
+  --blue: #3855ed;
+  --focus: #a5bcff;
+  --field-height: 48px;
+  --field-radius: 12px;
+  font: 16px/1.45 var(--font);
+  color: var(--ink);
   color-scheme: dark;
   background: #030616;
 }
@@ -109,113 +106,142 @@ html[data-majlis-public="open-order"] body {
   position: relative;
   isolation: isolate;
   display: grid;
-  place-items: center;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
   min-height: 100vh;
   min-height: 100dvh;
-  padding: max(32px, env(safe-area-inset-top))
-    max(24px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom))
-    max(24px, env(safe-area-inset-left));
+  padding: max(22px, env(safe-area-inset-top))
+    max(15px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+    max(15px, env(safe-area-inset-left));
   background: #030616;
-  color: #f6f7ff;
-  font-family: var(--font);
-  text-align: center;
+  color: var(--ink);
 }
 .order-entry-content {
   position: relative;
-  z-index: 1;
-  width: 100%;
-  max-width: 440px;
-  min-width: 0;
+  width: min(100%, 490px);
+  box-sizing: border-box;
+}
+.entry-intro {
+  padding: 23px 21px 20px;
 }
 .order-entry-brand {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin-bottom: 48px;
-  font-family: var(--heading);
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  gap: 8px;
+  font: 630 16px/1 var(--heading);
+  letter-spacing: 0.012em;
 }
 .order-entry-mark {
-  width: 48px;
-  height: 51px;
-  flex: 0 0 auto;
-  color: #293bff;
+  width: 25px;
+  height: 26px;
+  color: #6480ff;
 }
-.order-entry-telegram {
-  width: 22px;
-  height: 22px;
-  flex: 0 0 auto;
+.intro-copy {
+  margin-top: 23px;
 }
 h1 {
-  margin: 0 0 16px;
-  font-size: clamp(28px, 5vw, 36px);
-  font-weight: 600;
-  line-height: 1.25;
-  overflow-wrap: break-word;
-}
-p {
   margin: 0;
+  font: 510 clamp(25px, 6.7vw, 33px) / 1.13 var(--heading);
+  letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+.intro-copy p {
+  margin: 9px 0 0;
+  color: #c0c9e1;
+  font-size: 14px;
+  line-height: 1.45;
+  max-width: 36ch;
+}
+.form-surface {
+  min-width: 0;
+  padding: 19px 21px 22px;
+}
+.form-surface > p {
   line-height: 1.5;
 }
-.order-entry-description {
-  color: #b3bfdf;
-  font-size: 17px;
-}
-.order-entry-action {
-  box-sizing: border-box;
+:deep(.order-entry-action) {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-height: 58px;
-  margin-top: 32px;
-  padding: 16px 24px;
-  border-radius: 16px;
-  border: 1px solid #ffffff24;
-  background: linear-gradient(135deg, #3c50ff, #293bff);
-  box-shadow:
-    0 10px 36px #293bff24,
-    inset 0 1px 0 #ffffff14;
-  transition:
-    background 160ms ease,
-    box-shadow 160ms ease;
-  color: #fff;
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.4;
+  flex-wrap: wrap;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 50px;
+  padding: 12px 10px;
+  margin-top: 8px;
+  color: white;
+  border: 1px solid #687fff77;
+  border-radius: var(--field-radius);
+  background: var(--blue);
+  font: 550 15px/1.35 var(--font);
+  text-align: center;
   text-decoration: none;
+  cursor: pointer;
 }
-.order-entry-action:hover {
-  background: #4053ff;
-  box-shadow:
-    0 10px 40px #293bff40,
-    inset 0 1px 0 #ffffff20;
+:deep(.order-entry-action svg) {
+  width: 17px;
+  height: 17px;
 }
-.order-entry-action:focus-visible {
-  outline: 3px solid #c1ccff;
-  outline-offset: 4px;
+:deep(.order-entry-action:disabled) {
+  opacity: 0.6;
+  cursor: default;
 }
-.order-entry-hint {
-  margin-top: 20px;
-  color: #94a1c4;
-  font-size: 14px;
+:deep(.order-entry-action:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
 }
-.order-entry-error {
-  margin-top: 24px;
-  font-size: 18px;
-  font-weight: 500;
-}
-@media (max-height: 500px) {
-  .order-entry-brand {
-    margin-bottom: 24px;
+@media (hover: hover) {
+  :deep(.order-entry-action:hover:enabled),
+  :deep(a.order-entry-action:hover) {
+    background: #455fee;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .order-entry-action {
-    transition: none;
+.order-entry-hint {
+  color: var(--secondary);
+}
+@media (min-width: 800px) {
+  .order-entry {
+    padding: 40px;
+    gap: 20px;
+  }
+  .order-entry-content {
+    width: min(100%, 898px);
+    display: grid;
+    grid-template-columns: 0.92fr 1.08fr;
+  }
+  .entry-intro {
+    padding: 36px 32px;
+  }
+  .order-entry-brand {
+    font-size: 20px;
+  }
+  .order-entry-mark {
+    width: 30px;
+    height: 31px;
+  }
+  .intro-copy {
+    margin-top: 53px;
+  }
+  h1 {
+    max-width: 12ch;
+    font-size: clamp(30px, 3vw, 39px);
+    line-height: 1.12;
+  }
+  .intro-copy p {
+    margin-top: 14px;
+    font-size: 16px;
+    max-width: 26ch;
+  }
+  .form-surface {
+    padding: 34px;
+  }
+}
+@media (max-width: 350px) {
+  .entry-intro,
+  .form-surface {
+    padding-inline: 17px;
   }
 }
 </style>

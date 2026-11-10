@@ -1,6 +1,6 @@
 # Пробелы API и вопросы backend-разработчику
 
-Источник: актуальный клиентский OpenAPI, сверенный 23.10.2026, info.description и components.schemas. Новые серверные методы не придуманы.
+Ниже исторический срез от 23.10.2026. Для интеграции используйте openapi.json, результат npm run api:contract в docs/generated/api-coverage.json и уточнения в docs/order-status-contract.md и BROWSER_AUTH.md. В текущем срезе есть методы каталога и медиа.
 
 | Возможность | Что есть / чего не хватает | Поведение приложения |
 |---|---|---|

@@ -159,3 +159,9 @@ test('invalid JSON from refresh remains a response error, not a timeout', async 
  try { await assert.rejects(s.refresh(), error => error.status === 502); }
  finally { s.clearSession(); }
 });
+
+test('invalid orderId in a browser session cannot become a client route', async () => {
+ const s=make(async()=>json({...session(),orderId:'../profile?other=1'}));
+ try { await assert.rejects(s.refresh(), {status:502}); }
+ finally { s.clearSession(); }
+});

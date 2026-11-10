@@ -11,12 +11,11 @@ export function mountGlassNav(
   const inks = buttons.map(
     (button) => button.querySelector<HTMLElement>(".glass-ink")!,
   );
-  const zones = [
-    ...dock.querySelectorAll<SVGFEImageElement>('feImage[result^="zone"]'),
-  ];
-  const displacement =
-    dock.querySelector<SVGFEDisplacementMapElement>("feDisplacementMap");
-  const blur = dock.querySelector<SVGFEGaussianBlurElement>("feGaussianBlur");
+  const zones = [...dock.getElementsByTagName("feImage")].filter((image) =>
+    image.getAttribute("result")?.startsWith("zone"),
+  );
+  const displacement = dock.getElementsByTagName("feDisplacementMap").item(0);
+  const blur = dock.getElementsByTagName("feGaussianBlur").item(0);
   const supportsBend =
     zones.length === 3 &&
     !!displacement?.scale &&
@@ -27,7 +26,7 @@ export function mountGlassNav(
     Math.min(max, Math.max(min, value));
 
   const glyphs = inks.map((ink) => [
-    ...ink.querySelectorAll<SVGAnimationElement>("animate, animateTransform"),
+    ...ink.querySelectorAll<SVGAnimationElement>('[begin="indefinite"]'),
   ]);
   let confirmed = initialTab;
   let pendingGlyph: number | null = null;

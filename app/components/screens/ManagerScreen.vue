@@ -25,12 +25,14 @@ let alive = true;
 onScopeDispose(() => {
   alive = false;
 });
+let retryAppend = false;
 const {
   data,
   loading,
   error: loadError,
   load,
-} = useResource(async (signal, append = false) => {
+} = useResource(async (signal, append: boolean = false) => {
+  retryAppend = append;
   const id = app.selection?.id;
   if (!id) return null;
   const previous = append ? rows.value : [];
@@ -166,7 +168,7 @@ async function submit() {
     :loading="loading"
     :error="loadError"
     :empty="!!data && !rows.length"
-    @retry="load()"
+    @retry="load(retryAppend)"
     ><div class="card">
       <h3>Ваши обращения</h3>
       <div v-for="r in rows" :key="r.id" class="item">

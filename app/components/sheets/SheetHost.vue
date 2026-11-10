@@ -23,7 +23,7 @@ import { useApp } from "../../stores/app.ts";
 import { useService } from "~/composables/useService.ts";
 const { service } = useService();
 import { money, dateRange, dateLabel } from "../../services/adapters/order.ts";
-import { createRequestSender } from "../../services/requests.ts";
+import { useSessionRequestSender } from "~/composables/useSessionRequestSender";
 import { copyText, openExternal } from "../../integrations/telegram/index.ts";
 import { calendarOrders, downloadCalendar } from "../../utils/calendar.ts";
 const app = useApp(),
@@ -43,7 +43,7 @@ const app = useApp(),
   linkToken = ref(""),
   selected = ref<string[]>([]),
   finished = ref(false);
-const send = createRequestSender(service.createRequest);
+const send = useSessionRequestSender();
 const s = computed(() => app.sheet),
   order = computed(() => s.value?.order);
 const deliveryFields = computed(() => {
@@ -305,9 +305,15 @@ function refreshLink() {
 }
 function confirmLink() {
   run(async (current) => {
+    const request = link.value;
+    if (
+      !request?.candidate?.identityId ||
+      Date.now() >= Date.parse(request.expiresAt)
+    )
+      throw new Error("Обновите состояние заявки перед подтверждением.");
     const result = await service.confirmLink(
-      link.value!.id,
-      link.value!.candidate!.identityId!,
+      request.id,
+      request.candidate.identityId,
     );
     current();
     link.value = result;

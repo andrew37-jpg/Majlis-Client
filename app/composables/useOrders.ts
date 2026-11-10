@@ -39,7 +39,9 @@ export function useOrders(app: {scope:string;q:string;status:string}, service: O
     }
   });
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  let retryAppend = false;
   function load(append = false) {
+    retryAppend = append;
     clearTimeout(searchTimer);
     if (!append) images.clear();
     return loadResource(append);
@@ -77,6 +79,7 @@ export function useOrders(app: {scope:string;q:string;status:string}, service: O
     error,
     loading,
     load,
+    retry: () => load(retryAppend),
     metadataError,
     metadataLoading,
     loadMetadata,

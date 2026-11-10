@@ -13,6 +13,7 @@ import type {
 } from "~/types/checkout";
 import type { Order } from "~/types/domain";
 import type { PropType } from "vue";
+import { hasRecipientName, hasRecipientPhone } from "~/services/recipient";
 import { errorInfo } from "~/utils/errors";
 import {
   computed,
@@ -28,16 +29,14 @@ import BottomSheet from "../ui/BottomSheet.vue";
 import ProductImage from "../orders/ProductImage.vue";
 import CdekWidget from "../orders/CdekWidget.vue";
 import DeliverySelector from "../orders/DeliverySelector.vue";
-import {
-  deliveryTitle,
-  deliveryMode,
-} from "../../services/delivery-selection.ts";
-import { money, dateRange } from "../../services/adapters/order.ts";
-import {
-  copyText,
-  openExternal,
-  safeUrl,
-} from "../../integrations/telegram/index.ts";
+import { deliveryTitle } from "~/services/delivery-selection";
+import { money } from "~/services/adapters/order";
+import { copyText, openExternal, safeUrl } from "~/integrations/telegram";
+const defaultTerms: LegalRow[] = [
+  { title: "Договор оферты", icon: "document" },
+  { title: "Возврат и отмена", icon: "shield" },
+  { title: "Персональные данные", icon: "user" },
+];
 const props = defineProps({
   manualCheck: Boolean,
   checkingBusy: Boolean,
@@ -169,6 +168,16 @@ async function run(fn: () => Promise<unknown>) {
     pending.value = false;
   }
 }
+function openItem(index: number, itemId?: string) {
+  if (index === 0) {
+    return go("product");
+  }
+  accessory.value = props.experience.accessories?.find(
+    (item) => item.id === itemId,
+  );
+  if (accessory.value) show("accessory");
+  else manager();
+}
 function isAdded(a: { id?: string }) {
   return addons.value.some((i) => i.id === a.id);
 }
@@ -189,11 +198,11 @@ async function toggle(a: Accessory | undefined) {
 }
 async function saveRecipient() {
   phoneError.value = "";
-  if (!/^7\d{10}$/.test(phone.value.replace(/\D/g, ""))) {
+  if (!hasRecipientPhone(phone.value)) {
     phoneError.value = "В номере не хватает цифр: нужно 11, начиная с 7";
     return;
   }
-  if (recipient.value.trim().split(/\s+/).length < 2) {
+  if (!hasRecipientName(recipient.value)) {
     error.value = "Укажите фамилию и имя получателя.";
     return;
   }
@@ -313,10 +322,7 @@ watch(
 );
 onMounted(() => {
   window.addEventListener("majlis:checkout-back", back);
-  if (
-    props.initialPhone &&
-    !/^7\d{10}$/.test(props.initialPhone.replace(/\D/g, ""))
-  )
+  if (props.initialPhone && !hasRecipientPhone(props.initialPhone))
     phoneError.value = "В номере не хватает цифр: нужно 11, начиная с 7";
 });
 onBeforeUnmount(() => {
@@ -361,14 +367,7 @@ onBeforeUnmount(() => {
             <AvitoItemSummary
               :item="item"
               :i="i"
-              @open="
-                i === 0
-                  ? go('product')
-                  : ((accessory = experience.accessories?.find(
-                      (a) => a.id === item.id,
-                    )),
-                    accessory ? show('accessory') : manager())
-              "
+              @open="openItem(i, item.id)"
             />
             <strong>{{ money(item.lineAmount, order.currency) }}</strong
             ><button
@@ -858,11 +857,7 @@ onBeforeUnmount(() => {
           </p>
           <div class="av-sheet-card">
             <UiActionRow
-              v-for="row in experience.terms || [
-                { title: 'Договор оферты', icon: 'document' },
-                { title: 'Возврат и отмена', icon: 'shield' },
-                { title: 'Персональные данные', icon: 'user' },
-              ]"
+              v-for="row in experience.terms || defaultTerms"
               :key="row.title"
               class="av-row"
               @click="openLegal(row)"
