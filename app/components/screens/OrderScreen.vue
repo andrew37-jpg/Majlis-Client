@@ -7,6 +7,7 @@ import { errorInfo } from "~/utils/errors";
 import OrderDetailTimeline from "~/components/orders/OrderDetailTimeline.vue";
 import OrderDetailHero from "~/components/orders/OrderDetailHero.vue";
 import { detailPresentation } from "~/services/order-detail-presentation.ts";
+import { orderBackLocation } from "~/services/order-navigation.ts";
 import ProductThumb from "~/components/orders/ProductThumb.vue";
 import { ref, computed, watch, onScopeDispose } from "vue";
 import { useRoute, useRouter } from "#imports";
@@ -110,6 +111,12 @@ function manager() {
       'detail-view-' + presentation.kind,
     ]"
   >
+    <button
+      class="detail-back"
+      @click="router.push(orderBackLocation(route.query))"
+    >
+      <Icon name="arrow" />Назад
+    </button>
     <UiInlineError v-if="refreshError" role="status"
       >Не удалось обновить заказ.
       <button class="text-button" @click="refresh">Повторить</button>
@@ -293,6 +300,21 @@ function manager() {
 }
 .has-detail-action {
   padding-bottom: 110px;
+}
+.detail-back {
+  transform: translateY(-8px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  margin: 0 0 8px;
+  font: 400 16px/1.3 var(--font);
+  color: #b7bdd9;
+}
+.detail-back svg {
+  transform: rotate(180deg);
+  width: 12px;
+  height: 16px;
 }
 .detail-meta {
   display: flex;
@@ -519,7 +541,7 @@ function manager() {
   transform: translateX(-50%);
   bottom: calc(34px + max(var(--safe-bottom), env(safe-area-inset-bottom)));
   width: calc(100% - 24px);
-  max-width: calc(var(--app-frame-width, 430px) - 24px);
+  max-width: 406px;
   min-height: 54px;
   padding: 12px;
   font-size: 16px;

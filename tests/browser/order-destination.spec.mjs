@@ -115,7 +115,7 @@ for (const [width, height] of [
     await page.locator(".home-order-rows .row").filter({ hasText: "Заказ Иваново" }).click();
     await expect(page).toHaveURL(new RegExp(other.id));
     await expect(page.locator(".order-detail-hero")).toContainText("Иваново");
-    await page.getByRole("banner").getByRole("button", { name: "Назад" }).click();
+    await page.locator(".detail-back").click();
     await expect(page.locator(".home-caption")).toContainText("Заказ Иваново");
     await expect(page.locator(".home-date-caption")).toContainText("Иваново");
     for (const [name, photo] of [
@@ -152,12 +152,12 @@ for (const [width, height] of [
       path: testInfo.outputPath(`detail-ivanovo-${width}.png`),
       fullPage: true,
     });
-    await page.getByRole("banner").getByRole("button", { name: "Назад" }).click();
+    await page.locator(".detail-back").click();
     await expect(page.locator(".home-caption")).toContainText("Иваново");
     await page.locator(".home-order-rows .row").filter({ hasText: "Заказ Москва" }).click();
     await expect(page).toHaveURL(new RegExp(api.order.id));
     await expect(page.locator(".order-detail-hero")).toContainText("Москва");
-    await page.getByRole("banner").getByRole("button", { name: "Назад" }).click();
+    await page.locator(".detail-back").click();
     await expect(page.locator(".home-caption")).toContainText("Москва");
     await expect(page.locator(".home-date-caption")).toContainText("Москва");
     await expect(page.locator(".client-progress .done")).toHaveCount(8);
@@ -173,7 +173,7 @@ for (const [width, height] of [
     await page.locator(".home-order-rows .row").filter({ hasText: "Заказ Иваново" }).click();
     await expect(page).toHaveURL(new RegExp(other.id));
     await expect(page.locator(".order-detail-hero")).toContainText("Иваново");
-    await page.getByRole("banner").getByRole("button", { name: "Назад" }).click();
+    await page.locator(".detail-back").click();
     await expect(page.locator(".home-date-caption")).toContainText("Москву");
     await expect(
       page.locator(".order-row-destination").filter({ hasText: "Иваново" }),

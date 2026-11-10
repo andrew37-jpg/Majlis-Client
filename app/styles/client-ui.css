@@ -110,8 +110,7 @@ html:where([data-majlis-ui="client"]),
 }
 :where(html[data-majlis-ui="client"]) .app-frame {
   position: relative;
-  --app-frame-width: 430px;
-  max-width: var(--app-frame-width);
+  max-width: 430px;
   margin: 0 auto;
   min-height: var(--viewport-height);
   background:
@@ -383,7 +382,7 @@ html:where([data-majlis-ui="client"]),
   left: 50%;
   transform: translateX(-50%);
   width: calc(100% - 24px);
-  max-width: calc(var(--app-frame-width, 430px) - 24px);
+  max-width: 406px;
   height: 62px;
   background: rgba(13, 15, 30, 0.94);
   border-radius: 36px;
@@ -1288,14 +1287,6 @@ html:where([data-majlis-ui="client"]) {
 }
 :where(html[data-majlis-ui="client"]) .app-frame {
   background: #040509 url("/design/background.png") center top / 100% auto no-repeat;
-}
-@media (min-width: 431px) {
-  :where(html[data-majlis-ui="client"]) #__nuxt:has(.app-frame) {
-    background: #040509 url("/design/background.png") center top / 100% auto no-repeat;
-  }
-  :where(html[data-majlis-ui="client"]) .app-frame {
-    background: transparent;
-  }
 }
 :where(html[data-majlis-ui="client"]) main {
   padding-top: 8px;

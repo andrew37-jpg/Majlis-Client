@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { useRouter } from "#imports";
 import { telegram } from "~/integrations/telegram/index.ts";
-defineProps<{ showBack?: boolean }>();
-const emit = defineEmits<{ back: [] }>();
 const router = useRouter();
 function close() {
   const sdk = telegram();
@@ -12,8 +10,7 @@ function close() {
 </script>
 <template>
   <header class="client-chrome" aria-label="MAJLIS мини-приложение">
-    <button v-if="showBack" @click="emit('back')">Назад</button>
-    <button v-else @click="close">Закрыть</button>
+    <button @click="close">Закрыть</button>
     <div><strong>MAJLIS</strong><small>мини-приложение</small></div>
   </header>
 </template>

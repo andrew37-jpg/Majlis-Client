@@ -8,7 +8,7 @@ import { rememberPosition } from "~/services/navigation-context.ts";
 import BottomNav from "~/components/layout/BottomNav.vue";
 import SheetHost from "~/components/sheets/SheetHost.vue";
 import { interfaceTheme } from "~/services/interface-theme.ts";
-import { orderBackLocation, usesOrderDetails } from "~/services/order-navigation.ts";
+import { usesOrderDetails } from "~/services/order-navigation.ts";
 const app = useApp(),
   route = useRoute(),
   router = useRouter();
@@ -81,12 +81,10 @@ const stopTheme = watch(
   { immediate: true, flush: "sync" },
 );
 let cleanup: (() => void) | undefined, removeGuard: (() => void) | undefined;
-const orderDetails = computed(() => /^\/orders\/[^/]+\/?$/.test(route.path) && usesOrderDetails(route.query));
 function back() {
   const event = new Event("majlis:checkout-back", { cancelable: true });
   if (!window.dispatchEvent(event)) return;
   if (app.sheet) window.dispatchEvent(new Event("majlis:close-sheet"));
-  else if (orderDetails.value) router.replace(orderBackLocation(route.query));
   else if (route.path !== "/") router.back();
 }
 function unauthorized() {
@@ -132,7 +130,7 @@ watch(
         route.path === '/chats' && !!(route.query.order || route.query.general),
     }"
   >
-    <AppHeader v-if="!nativeChrome" :show-back="orderDetails" @back="back" :inert="!!app.sheet" />
+    <AppHeader v-if="!nativeChrome" :inert="!!app.sheet" />
     <main
       :class="{
         'checkout-main': checkoutLayout || route.path === '/catalog',
