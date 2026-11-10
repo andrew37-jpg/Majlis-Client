@@ -1,6 +1,6 @@
-/* Links own focus, navigation and hit testing. All optical ink is decorative. */
+/* Each link paints its icon and caption once. The lens surface sits beneath them. */
 .bottom-nav.liquid-nav {
-  --glass-icon-accent: #92d5ff;
+  --glass-accent: #92d5ff;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -16,20 +16,26 @@
     --dock-y: calc(1 - 0.09 * var(--dock-press));
     transform: translateX(-50%) scale(var(--dock-x), var(--dock-y));
   }
-  .bottom-nav.liquid-nav.dock-compressing > a {
+  .bottom-nav.liquid-nav.dock-compressing .glass-links > a {
     transform-origin: var(--dock-pivot) center;
     transform: scale(calc(1 / var(--dock-x)), calc(1 / var(--dock-y)));
   }
-  .bottom-nav.liquid-nav.dock-compressing > a > .glass-ink {
+  .bottom-nav.liquid-nav.dock-compressing .glass-links > a > .glass-ink {
     transform-origin: inherit;
     transform: scale(var(--dock-x), var(--dock-y));
   }
 }
-.bottom-nav.liquid-nav > a {
+.glass-links {
   position: relative;
   z-index: 3;
+  display: flex;
+  flex: 1;
+  min-width: 0;
 }
-.bottom-nav.liquid-nav > a,
+.bottom-nav.liquid-nav .glass-links > a {
+  position: relative;
+}
+.bottom-nav.liquid-nav .glass-links > a,
 .bottom-nav.liquid-nav svg {
   -webkit-user-drag: none;
 }
@@ -46,20 +52,20 @@
   white-space: nowrap;
   pointer-events: none;
 }
-.bottom-nav.liquid-nav > a.active {
-  color: white;
+.bottom-nav.liquid-nav .glass-links > a.active {
+  color: var(--glass-accent);
 }
-.bottom-nav.liquid-nav:not(.glass-glide) > a.active {
+.bottom-nav.liquid-nav:not(.glass-glide) .glass-links > a.active {
   background-color: #ffffff1a;
 }
-.bottom-nav.liquid-nav.glass-moving > a {
-  color: #b5b8c7;
+.bottom-nav.liquid-nav.glass-moving .glass-links > a {
   transition: none;
 }
 .bottom-nav.liquid-nav .glass-lens {
   display: none;
   position: absolute;
   inset: 0 auto auto 0;
+  transform-origin: top left;
   z-index: 2;
   border-radius: 999px;
   pointer-events: none;
@@ -70,7 +76,6 @@
   background: #30333f;
 }
 .bottom-nav.liquid-nav .glass-lens.moving {
-  z-index: 4;
   background:
     linear-gradient(
       145deg,
@@ -103,8 +108,16 @@
   height: 0;
   pointer-events: none;
 }
-.glass-lens.refracting .glass-optics {
-  filter: var(--glass-prism);
+@media not (prefers-reduced-transparency: reduce) {
+  .glass-lens.refracting + .glass-links .glass-ink > * {
+    transform: scale(var(--ink-scale, 1));
+  }
+  .glass-lens.refracting + .glass-links {
+    filter: var(--glass-prism);
+  }
+  .bottom-nav.liquid-nav .glass-lens.refracting + .glass-links > a {
+    color: var(--glass-accent);
+  }
 }
 /* Sparse grazing reflections remain visible in the gaps between glyphs. */
 @supports ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
@@ -144,40 +157,9 @@
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .bottom-nav.liquid-nav .glass-lens.refracting .glass-optics {
-    filter: none;
-  }
   .bottom-nav.liquid-nav .glass-lens.refracting::before {
     display: none;
   }
-}
-.glass-optics,
-.glass-samples {
-  position: absolute;
-  top: 0;
-  left: 0;
-}
-.glass-optics {
-  inset: 0;
-  visibility: hidden;
-}
-.glass-lens.moving .glass-optics {
-  visibility: visible;
-}
-.bottom-nav.liquid-nav:not(.glass-moving) > a.active .glass-ink > svg,
-.bottom-nav.liquid-nav .glass-samples .glass-ink > svg {
-  color: var(--glass-icon-accent);
-}
-.glass-samples {
-  color: #fff;
-  display: flex;
-  transform-origin: 0 0;
-}
-.bottom-nav.liquid-nav .glass-samples .glass-ink {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  transform: scale(var(--ink-zoom, 1));
 }
 @media (prefers-reduced-motion: reduce) {
   .bottom-nav.liquid-nav .glass-lens {

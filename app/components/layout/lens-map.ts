@@ -6,22 +6,28 @@ function normalMap(viewBox: string) {
       <linearGradient id="x"><stop stop-color="#000"/><stop offset="1" stop-color="#ff0000"/></linearGradient>
       <linearGradient id="y" x2="0" y2="1"><stop stop-color="#000"/><stop offset="1" stop-color="#00ff00"/></linearGradient>
       <radialGradient id="rim">
-        <stop offset=".18" stop-color="#000"/><stop offset=".53" stop-color="#888"/>
-        <stop offset=".75" stop-color="#ddd"/><stop offset=".86" stop-color="#aaa"/>
+        <stop offset=".60" stop-color="#000"/><stop offset=".77" stop-color="#555"/>
+        <stop offset=".87" stop-color="#ccc"/><stop offset=".95" stop-color="#777"/>
         <stop offset=".97" stop-color="#181818"/><stop offset="1" stop-color="#000"/>
       </radialGradient>
       <radialGradient id="focus">
         <stop offset=".75" stop-color="#000"/><stop offset=".84" stop-color="#000035"/>
         <stop offset=".94" stop-color="#0000ff"/><stop offset="1" stop-color="#0000bf"/>
       </radialGradient>
+      <radialGradient id="coverage">
+        <stop offset=".98" stop-color="white"/><stop offset="1" stop-color="black"/>
+      </radialGradient>
+      <mask id="inside"><rect width="100" height="100" fill="url(#coverage)"/></mask>
       <mask id="slope"><rect width="100" height="100" fill="url(#rim)"/></mask>
     </defs>
-    <rect width="100" height="100" fill="#808000"/>
-    <g mask="url(#slope)">
-      <rect width="100" height="100" fill="url(#x)"/>
-      <rect width="100" height="100" fill="url(#y)" style="mix-blend-mode:screen"/>
+    <g mask="url(#inside)">
+      <rect width="100" height="100" fill="#808000"/>
+      <g mask="url(#slope)">
+        <rect width="100" height="100" fill="url(#x)"/>
+        <rect width="100" height="100" fill="url(#y)" style="mix-blend-mode:screen"/>
+      </g>
+      <rect width="100" height="100" fill="url(#focus)" style="mix-blend-mode:screen"/>
     </g>
-    <rect width="100" height="100" fill="url(#focus)" style="mix-blend-mode:screen"/>
   </svg>`;
   return "data:image/svg+xml," + encodeURIComponent(xml);
 }

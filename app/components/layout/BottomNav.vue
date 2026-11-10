@@ -27,45 +27,39 @@ onBeforeUnmount(()=>glass?.destroy());
   <nav ref="nav" class="bottom-nav liquid-nav" aria-label="Главная навигация">
     <svg class="glass-filter-defs" width="0" height="0" aria-hidden="true" focusable="false">
       <defs>
-        <filter :id="prismId" x="0%" y="0%" width="100%" height="100%" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-          <feFlood flood-color="#808000" result="flat" />
+        <filter :id="prismId" x="-5%" y="-15%" width="110%" height="130%" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
           <feImage v-for="(map, i) in lensMaps" :key="i" :href="map" :result="'zone'+i"
             x="0" y="0" width="1" height="1" preserveAspectRatio="none" />
-          <feMerge result="normals">
-            <feMergeNode in="flat" /><feMergeNode in="zone0" />
-            <feMergeNode in="zone1" /><feMergeNode in="zone2" />
+          <feMerge result="surface">
+            <feMergeNode in="zone0" /><feMergeNode in="zone1" /><feMergeNode in="zone2" />
           </feMerge>
-          <feDisplacementMap in="SourceGraphic" in2="normals" xChannelSelector="R" yChannelSelector="G" scale="0" result="bent" />
-          <feGaussianBlur in="bent" stdDeviation="0" result="soft" />
 
-          <!-- Dispersion follows the gradient of a real stroke. Keep the coverage
-               of the softened stroke so a second coloured outline cannot appear. -->
-          <feDisplacementMap in="soft" in2="normals" xChannelSelector="R" yChannelSelector="G" scale="0" result="dispersed" />
-          <feComposite in="soft" in2="dispersed" operator="arithmetic" k2="1.8" k3="-1.8" />
-          <feColorMatrix values="0 0 0 0 1  0 0 0 0 .55  0 0 0 0 .77  0 0 0 .9 0" result="warm" />
-          <feComposite in="dispersed" in2="soft" operator="arithmetic" k2="1.8" k3="-1.8" />
-          <feColorMatrix values="0 0 0 0 .43  0 0 0 0 1  0 0 0 0 .81  0 0 0 .9 0" result="cool" />
-          <feComposite in="warm" in2="soft" operator="atop" result="warmInk" />
-          <feComposite in="cool" in2="warmInk" operator="atop" result="edgeInk" />
+          <!-- Warp the original ink once. Neutral grey leaves its geometry intact. -->
+          <feFlood flood-color="#808080" result="flat" />
+          <feMerge result="map"><feMergeNode in="flat" /><feMergeNode in="surface" /></feMerge>
+          <feDisplacementMap in="SourceGraphic" in2="map" xChannelSelector="R" yChannelSelector="G" scale="0" result="bent" />
 
-          <!-- Blend sharp and soft samples with complementary weights. -->
-          <feColorMatrix in="normals" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0" result="bevel" />
-          <feComposite in="edgeInk" in2="bevel" operator="in" result="frostedEdge" />
-          <feComposite in="bent" in2="bevel" operator="out" />
-          <feComposite in2="frostedEdge" operator="arithmetic" k2="1" k3="1" />
+          <feFlood flood-color="#b5b8c7" />
+          <feComposite in2="surface" operator="out" />
+          <feComposite in2="bent" operator="atop" result="ink" />
+          <feColorMatrix in="surface" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 1 0 0" result="bevel" />
+          <feGaussianBlur in="ink" stdDeviation="0" />
+          <feComposite in2="bevel" operator="in" result="softEdge" />
+          <feComposite in="ink" in2="bevel" operator="out" />
+          <feComposite in2="softEdge" operator="arithmetic" k2="1" k3="1" />
         </filter>
       </defs>
     </svg>
-    <div ref="lens" class="glass-lens" :style="{ '--glass-prism': `url(#${prismId})` }" aria-hidden="true" inert>
-      <div class="glass-optics" />
+    <div ref="lens" class="glass-lens" aria-hidden="true" inert />
+    <div class="glass-links" :style="{ '--glass-prism': `url(#${prismId})` }">
+      <NuxtLink
+        v-for="[to, icon, label] in items"
+        :key="to"
+        :to="to"
+        :class="{ active: $route.path === to }"
+        ><span class="glass-ink"><NavGlyph :name="icon" /><span>{{ label }}</span></span></NuxtLink
+      >
     </div>
-    <NuxtLink
-      v-for="[to, icon, label] in items"
-      :key="to"
-      :to="to"
-      :class="{ active: $route.path === to }"
-      ><span class="glass-ink"><NavGlyph :name="icon" /><span>{{ label }}</span></span></NuxtLink
-    >
   </nav>
 </template>
 

@@ -3,7 +3,7 @@ import { catalogFixture } from "./catalog-fixture.mjs";
 
 const cards = (page) => page.locator(".commerce-card[role=button]");
 const tab = (page, path) =>
-  page.locator('nav.bottom-nav > a[href="' + path + '"]');
+  page.locator('nav.bottom-nav a[href="' + path + '"]');
 const filter = (page, name) => page.getByRole("button", { name, exact: true });
 function pause(control, key) {
   let release;
@@ -185,7 +185,7 @@ test.describe("liquid glass when switching tabs", () => {
     const plays = [];
     await page.exposeFunction("recordGlyph", (entry) => plays.push(entry));
     await nav.evaluate((dock) => {
-      for (const link of dock.querySelectorAll(":scope > a")) {
+      for (const link of dock.querySelectorAll("a")) {
         const glyph = link.querySelector("svg");
         const first = glyph.querySelector("animate, animateTransform");
         first.addEventListener("beginEvent", () => {
@@ -223,7 +223,7 @@ test.describe("liquid glass when switching tabs", () => {
     await expect(nav).toHaveClass(/glass-glide/);
     const geometry = () =>
       nav.evaluate((el) =>
-        [el, ...el.querySelectorAll(":scope > a")].map((node) => {
+        [el, ...el.querySelectorAll("a")].map((node) => {
           const { x, y, width, height } = node.getBoundingClientRect();
           return { x, y, width, height };
         }),
@@ -279,7 +279,7 @@ test.describe("liquid glass when switching tabs", () => {
     expect((await geometry())[0]).toEqual(rest);
   });
 
-  test("the moving lens overhangs symmetrically by 15% in total and leaves only the active icon blue", async ({
+  test("the moving lens overhangs symmetrically by 15% in total and leaves only the active icon and label blue", async ({
     page,
     context,
   }) => {
@@ -287,7 +287,7 @@ test.describe("liquid glass when switching tabs", () => {
     await page.goto("/");
     const nav = page.locator("nav.bottom-nav");
     await expect(nav).toHaveClass(/glass-glide/);
-    const links = nav.locator(":scope > a");
+    const links = nav.locator("a");
     const chip = nav.locator(".glass-lens");
     await expect(chip).toHaveCount(1);
     await expect(chip).toBeVisible();
@@ -318,13 +318,13 @@ test.describe("liquid glass when switching tabs", () => {
     ]);
     expect(lens.height / bar.height).toBeCloseTo(1.15, 3);
     expect((bar.y - lens.y) / bar.height).toBeCloseTo(0.075, 3);
+    await expect(nav.locator(".glass-ink")).toHaveCount(4);
+    await expect(chip.locator(".glass-ink")).toHaveCount(0);
     expect(
       await nav
-        .locator(".glass-optics .glass-ink > svg")
-        .first()
-        .evaluate((el) => getComputedStyle(el).color),
-    ).toBe(blue);
-    expect((await colors(links.nth(1)))[0]).not.toBe(blue);
+        .locator(".glass-links")
+        .evaluate((el) => getComputedStyle(el).filter),
+    ).not.toBe("none");
     await tap(0);
     await page.clock.runFor(16);
     await tap(0);
@@ -334,7 +334,7 @@ test.describe("liquid glass when switching tabs", () => {
     for (const [i, link] of (await links.all()).entries()) {
       const [icon, label] = await colors(link);
       expect(icon === blue).toBe(i === 0);
-      expect(label).not.toBe(blue);
+      expect(label).toBe(icon);
     }
     await page.clock.resume();
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -345,7 +345,7 @@ test.describe("liquid glass when switching tabs", () => {
       "background-color",
       "rgba(255, 255, 255, 0.1)",
     );
-    expect((await colors(links.nth(2)))[0]).toBe(blue);
+    expect(await colors(links.nth(2))).toEqual([blue, blue]);
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await expect(chip).toBeVisible();
     await expect(links.nth(2)).toHaveCSS(
@@ -370,7 +370,7 @@ test.describe("liquid glass when switching tabs", () => {
     const centre = grid.x + grid.width / 2;
     const y = home.y + home.height / 2;
     const blur = dock.locator("feGaussianBlur");
-    const opticalGrid = dock.locator(".glass-samples .glass-ink > svg").nth(1);
+    const opticalGrid = tab(page, "/catalog").locator("svg");
 
     await page.clock.install();
     await page.clock.pauseAt(new Date(Date.now() + 1000));
@@ -379,12 +379,28 @@ test.describe("liquid glass when switching tabs", () => {
     for (const [x, crossing] of [
       [(start + centre) / 2 + 4, true],
       [centre, false],
+      [(start + centre) / 2 + 4, true],
     ]) {
       await page.mouse.move(x, y, { steps: 4 });
       await page.clock.runFor(900);
-      expect((await opticalGrid.boundingBox()).width).toBeGreaterThan(
-        grid.width * 1.15,
-      );
+      if (!crossing) {
+        expect((await opticalGrid.boundingBox()).width).toBeGreaterThan(
+          grid.width * 1.15,
+        );
+      }
+      // Compare the original strokes in the centre of both the glyph and its caption.
+      const label = await tab(page, "/catalog")
+        .locator(".glass-ink > span")
+        .boundingBox();
+      const captionCore = {
+        x: label.x + label.width / 4,
+        y: label.y,
+        width: label.width / 2,
+        height: label.height,
+      };
+      const caption = crossing
+        ? null
+        : await page.screenshot({ clip: captionCore });
       const focused = await page.screenshot({ clip: grid });
       const sigma = await blur.evaluate((el) => {
         const value = el.stdDeviationX.baseVal;
@@ -394,6 +410,21 @@ test.describe("liquid glass when switching tabs", () => {
       const sharp = await page.screenshot({ clip: grid });
       expect(sigma).toBeGreaterThan(0);
       expect(focused.equals(sharp)).toBe(!crossing);
+      if (!crossing) {
+        // Once the bevel has passed, only the single, vector-scaled icon is visible.
+        const bend = dock.locator("feDisplacementMap");
+        const scale = await bend.evaluate((el) => {
+          const old = el.scale.baseVal;
+          el.scale.baseVal = 0;
+          return old;
+        });
+        expect((await page.screenshot({ clip: grid })).equals(sharp)).toBe(
+          true,
+        );
+        await bend.evaluate((el, value) => {
+          el.scale.baseVal = value;
+        }, scale);
+      }
       await blur.evaluate(
         (el, value) => el.setStdDeviation(value, value),
         sigma,
@@ -423,8 +454,7 @@ test.describe("liquid glass when switching tabs", () => {
       const inFlight = page.waitForFunction(
         ([start, end]) => {
           const lens = document.querySelector(".glass-lens.moving");
-          const optics = lens?.querySelector(".glass-optics");
-          if (!optics || getComputedStyle(optics).opacity === "0") return false;
+          if (!lens?.classList.contains("refracting")) return false;
           const box = lens.getBoundingClientRect();
           const center = box.x + box.width / 2;
           return center > start + 2 && center < end - 2;

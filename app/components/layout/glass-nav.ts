@@ -1,47 +1,30 @@
-// The capsule, the cutout in the original ink and the refracted ink share one position.
+// Surface and optics use the same capsule coordinates in the dock.
 export function mountGlassNav(
   dock: HTMLElement,
   lens: HTMLElement,
   initialTab: number,
   navigate: (index: number) => void,
 ) {
-  const buttons = [...dock.querySelectorAll<HTMLAnchorElement>(":scope > a")];
+  const buttons = [
+    ...dock.querySelectorAll<HTMLAnchorElement>(".glass-links > a"),
+  ];
   const inks = buttons.map(
     (button) => button.querySelector<HTMLElement>(".glass-ink")!,
   );
-  const optics = lens.querySelector<HTMLElement>(".glass-optics")!;
-  const zones = [...dock.querySelectorAll<SVGFEImageElement>("feImage")];
-  const displacement = dock.querySelector<SVGFEDisplacementMapElement>(
-    'feDisplacementMap[result="bent"]',
-  );
-  const dispersion = dock.querySelector<SVGFEDisplacementMapElement>(
-    'feDisplacementMap[result="dispersed"]',
-  );
-  const blur = dock.querySelector<SVGFEGaussianBlurElement>(
-    'feGaussianBlur[result="soft"]',
-  );
+  const zones = [
+    ...dock.querySelectorAll<SVGFEImageElement>('feImage[result^="zone"]'),
+  ];
+  const displacement =
+    dock.querySelector<SVGFEDisplacementMapElement>("feDisplacementMap");
+  const blur = dock.querySelector<SVGFEGaussianBlurElement>("feGaussianBlur");
   const supportsBend =
     zones.length === 3 &&
     !!displacement?.scale &&
-    !!dispersion?.scale &&
     typeof blur?.setStdDeviation === "function";
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
-  const canClipInk = CSS.supports("clip-path", "path(evenodd, 'M0 0H1V1Z')");
+  const transparency = matchMedia("(prefers-reduced-transparency: reduce)");
   const clamp = (value: number, min: number, max: number) =>
     Math.min(max, Math.max(min, value));
-
-  // Paint the stationary row once inside the lens. The complementary cutout
-  // below removes precisely the same area from the interactive links.
-  const row = document.createElement("div");
-  row.className = "glass-samples";
-  if (canClipInk) {
-    for (const ink of inks) {
-      const copy = ink.cloneNode(true) as HTMLElement;
-      copy.querySelector("defs")?.remove();
-      row.append(copy);
-    }
-    optics.append(row);
-  }
 
   const glyphs = inks.map((ink) => [
     ...ink.querySelectorAll<SVGAnimationElement>("animate, animateTransform"),
@@ -92,8 +75,14 @@ export function mountGlassNav(
     frame = 0,
     last = 0,
     release = 0;
-  let offsets: number[] = [],
-    optical = false;
+  let inkBounds: {
+    centre: number;
+    halfWidth: number;
+    halfHeight: number;
+    scale: number;
+  }[] = [];
+  let optical = false,
+    gestureOrigin = 0;
   let pointer: number | null = null,
     startX = 0,
     dragged = false,
@@ -105,57 +94,50 @@ export function mountGlassNav(
     optical = active;
     dock.classList.toggle("glass-moving", active);
     lens.classList.toggle("moving", active);
-    if (!active) for (const ink of inks) ink.style.removeProperty("clip-path");
+    if (!active) {
+      for (const [i, bounds] of inkBounds.entries()) {
+        inks[i]!.style.removeProperty("--ink-scale");
+        bounds.scale = 1;
+      }
+    }
   }
 
-  // Invert the capsule over each ink wrapper. Focus outlines and touch targets remain whole.
-  function cutout(
+  function refract(
     left: number,
     top: number,
     w: number,
     h: number,
     leftRadius: number,
     rightRadius: number,
-  ) {
-    const radius = h / 2;
-    for (const [index, ink] of inks.entries()) {
-      const l = left - offsets[index]!,
-        r = l + w;
-      if (r <= 0 || l >= step) {
-        ink.style.removeProperty("clip-path");
-        continue;
-      }
-      const y = top - inset,
-        cy = y + radius;
-      const hole = `M${l + leftRadius} ${y}H${r - rightRadius}a${rightRadius} ${radius} 0 0 1 0 ${h}H${l + leftRadius}A${leftRadius} ${radius} 0 0 1 ${l} ${cy}A${leftRadius} ${radius} 0 0 1 ${l + leftRadius} ${y}Z`;
-      ink.style.clipPath = `path(evenodd, "M0 0H${step}V${height}H0Z ${hole}")`;
-    }
-  }
-
-  function refract(
-    left: number,
-    w: number,
-    h: number,
-    leftRadius: number,
-    rightRadius: number,
     volume: number,
   ) {
-    // Enlarge the glyph and caption together around the tab, with a smaller
-    // shift about the optical axis so details stay visible as the bevel crosses them.
-    row.style.setProperty("--ink-zoom", String(1 + 0.205 * volume));
-    const zoom = 1 + 0.045 * volume;
-    const dx = (inset - left) * zoom + (w * (1 - zoom)) / 2;
-    row.style.transform = `matrix(${zoom},0,0,${zoom},${dx},${(h - height * zoom) / 2})`;
-    if (!supportsBend || !displacement || !dispersion || !blur) return;
-    // Each map follows its own cap, including when the leading edge reverses.
-    const edges = [0, leftRadius, w - rightRadius, w];
+    if (!displacement || !blur) return;
+    // Filter coordinates are relative to the link row inside the dock padding.
+    const edges = [left, left + leftRadius, left + w - rightRadius, left + w];
+    const y = top - inset;
     for (const [i, zone] of zones.entries()) {
-      zone.setAttribute("x", String(edges[i]));
+      zone.setAttribute("x", String(edges[i]! - inset));
+      zone.setAttribute("y", String(y));
       zone.setAttribute("width", String(edges[i + 1]! - edges[i]!));
       zone.setAttribute("height", String(h));
     }
-    displacement.scale.baseVal = height * 0.2 * volume;
-    dispersion.scale.baseVal = 4.5 * volume;
+    // Keep the centre vector-sharp. Only the curved bevel displaces ink.
+    displacement.scale.baseVal = height * 0.1 * volume;
+    for (const [i, box] of inkBounds.entries()) {
+      // Scale actual strokes only once they fit inside the elliptical caps.
+      const chord = Math.sqrt(Math.max(0, 1 - ((2 * box.halfHeight) / h) ** 2));
+      const clearance =
+        Math.min(
+          box.centre - left - leftRadius * (1 - chord),
+          left + w - rightRadius * (1 - chord) - box.centre,
+        ) - box.halfWidth;
+      const t = clamp(clearance / 10, 0, 1);
+      const scale = 1 + 0.2 * volume * t * t * (3 - 2 * t);
+      if (scale !== box.scale) {
+        inks[i]!.style.setProperty("--ink-scale", String(scale));
+        box.scale = scale;
+      }
+    }
     blur.setStdDeviation(0.85 * volume, 0.85 * volume);
   }
 
@@ -171,7 +153,7 @@ export function mountGlassNav(
     paintDockPress();
     const animated = !motion.matches;
     dock.classList.toggle("glass-glide", animated);
-    setOptical(animated && canClipInk && lift > 0.025);
+    setOptical(animated && lift > 0.025);
     const strength = optical ? lift : 0;
     // The front takes off first; the trailing edge catches up at the destination.
     // The signed lag changes continuously even when a tap reverses the motion.
@@ -190,27 +172,28 @@ export function mountGlassNav(
       inset + clamp(x - lag / 2 + (step - w) / 2, 0, width - 2 * inset - w);
     if (animated) playArrivingGlyph();
     const top = inset + (height - h) / 2;
-    lens.style.width = w + "px";
-    lens.style.height = h + "px";
-    lens.style.transform = `translate3d(${left}px,${top}px,0)`;
+    const scaleX = w / step;
+    lens.style.transform = `translate3d(${left}px,${top}px,0) scale(${scaleX},${h / height})`;
     lens.style.setProperty("--glass-lift", String(strength));
-    // The rim and ink cutout must follow the same asymmetric outline.
+    // The material and displacement map share the same asymmetric caps.
     const bend = volume * direction;
     const cap = Math.min(w / 2, h * (0.5 + 0.055 * volume));
     const shift = bend * Math.min(h * 0.075, w / 2 - cap);
     const leftRadius = cap - shift,
       rightRadius = cap + shift;
     if (optical) {
-      lens.style.borderRadius = `${leftRadius}px ${rightRadius}px ${rightRadius}px ${leftRadius}px / 50%`;
+      const l = leftRadius / scaleX,
+        r = rightRadius / scaleX;
+      lens.style.borderRadius = `${l}px ${r}px ${r}px ${l}px / 50%`;
     } else {
       lens.style.removeProperty("border-radius");
     }
-    lens.classList.toggle("refracting", optical && supportsBend);
+    const refracting = optical && supportsBend && !transparency.matches;
+    lens.classList.toggle("refracting", refracting);
     if (optical) {
       lens.style.setProperty("--prism-strength", String(volume));
       lens.style.setProperty("--prism-angle", 22 + bend * 43 + "deg");
-      cutout(left, top, w, h, leftRadius, rightRadius);
-      refract(left, w, h, leftRadius, rightRadius, volume);
+      if (refracting) refract(left, top, w, h, leftRadius, rightRadius, volume);
     } else {
       dock.style.setProperty(
         "--glass-window",
@@ -326,31 +309,34 @@ export function mountGlassNav(
     height = nextHeight;
     dockHeight = dock.offsetHeight;
     step = (width - 2 * inset) / buttons.length;
+    lens.style.width = step + "px";
+    lens.style.height = height + "px";
     // Measure the unscaled layout when the viewport changes.
     dock.classList.remove("dock-compressing");
     const origin = dock.getBoundingClientRect().left + dock.clientLeft;
-    offsets = buttons.map(
-      (button) => button.getBoundingClientRect().left - origin,
-    );
-    buttons.forEach((button, index) => {
+    gestureOrigin = origin;
+    inkBounds = buttons.map((button, i) => {
+      const label = inks[i]!.querySelector("span")!;
+      const icon = inks[i]!.querySelector("svg")!;
+      // Use layout sizes, independent of the current animated transforms.
+      const iconSize = icon.clientWidth;
+      return {
+        centre: button.getBoundingClientRect().left - origin + step / 2,
+        halfWidth: 0.6 * Math.max(iconSize, label.offsetWidth),
+        halfHeight: (iconSize + label.offsetHeight + 5) / 2 + 2,
+        scale: -1,
+      };
+    });
+    buttons.forEach((button, i) => {
       button.style.setProperty(
         "--dock-pivot",
-        width / 2 - offsets[index]! + "px",
+        width / 2 - inkBounds[i]!.centre + step / 2 + "px",
       );
     });
-    row.style.width = width - 2 * inset + "px";
-    row.style.height = height + "px";
     select(selected, true);
   }
   function position(event: PointerEvent) {
-    const bounds = dock.getBoundingClientRect();
-    // The links keep their resting hit areas even while the visible dock contracts.
-    const layoutLeft = bounds.left + (bounds.width - dock.offsetWidth) / 2;
-    return clamp(
-      event.clientX - layoutLeft - dock.clientLeft - inset - step / 2,
-      0,
-      maxX(),
-    );
+    return clamp(event.clientX - gestureOrigin - inset - step / 2, 0, maxX());
   }
   function down(event: PointerEvent) {
     if (
@@ -364,6 +350,9 @@ export function mountGlassNav(
       !step
     )
       return;
+    const bounds = dock.getBoundingClientRect();
+    gestureOrigin =
+      bounds.left + (bounds.width - dock.offsetWidth) / 2 + dock.clientLeft;
     pointer = event.pointerId;
     suppressClick = false;
     dragged = false;
@@ -416,6 +405,7 @@ export function mountGlassNav(
     settle();
   }
   motion.addEventListener("change", motionChanged);
+  transparency.addEventListener("change", paint);
   dock.addEventListener("dragstart", nativeDrag);
   dock.addEventListener("pointerdown", down);
   dock.addEventListener("pointermove", move);
@@ -444,6 +434,7 @@ export function mountGlassNav(
       observer.disconnect();
       stopGlyph();
       motion.removeEventListener("change", motionChanged);
+      transparency.removeEventListener("change", paint);
       dock.removeEventListener("dragstart", nativeDrag);
       dock.removeEventListener("pointerdown", down);
       dock.removeEventListener("pointermove", move);
@@ -451,7 +442,6 @@ export function mountGlassNav(
       dock.removeEventListener("pointercancel", cancel);
       dock.removeEventListener("lostpointercapture", cancel);
       dock.removeEventListener("click", click, true);
-      optics.replaceChildren();
     },
   };
 }
