@@ -537,6 +537,11 @@ test("Mini App forwards only original signed initData and opens the server-selec
       WebApp: {
         initData: raw,
         initDataUnsafe: { start_param: "order_untrusted" },
+        isVersionAtLeast: (version) => version === "6.9",
+        requestWriteAccess: (callback) => {
+          window.widgetPromptCount = (window.widgetPromptCount || 0) + 1;
+          callback(false);
+        },
       },
     };
   }, initData);
@@ -545,6 +550,9 @@ test("Mini App forwards only original signed initData and opens the server-selec
   await page.goto("/?startapp=order_untrusted_url");
   await expect(page).toHaveURL(new RegExp(`/orders/${api.order.id}`));
   await expect(page.locator(".avito")).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => window.widgetPromptCount))
+    .toBe(1);
   expect(api.loginBodies).toEqual([{ initData }]);
   expect(
     api.calls.some((call) => call.path === "/api/auth/client/refresh"),

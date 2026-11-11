@@ -45,6 +45,7 @@ export default defineNuxtPlugin(() => {
   });
   return {provide:{client:{
     configError:configurationError(config.apiBaseUrl,config.messenger),
+    orderWidgetEnabled: String(config.orderWidgetEnabled) === "true",
     service:createApi(http,provider), browserSession,
     authNotice,
   }}};

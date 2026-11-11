@@ -10,6 +10,10 @@ FROM node:24-alpine@sha256:44fce696f38ba8c987c4db89954051000bbd05ffd8d8659ba15ed
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 NUXT_PUBLIC_MESSENGER=telegram
 WORKDIR /app
 COPY --from=build --chown=node:node /app/.output ./.output
+# Private widget job can use this same image with an explicit command and persistent DB.
+COPY --from=build --chown=node:node /app/package.json ./package.json
+COPY --from=build --chown=node:node /app/integrations/telegram-widget ./integrations/telegram-widget
+COPY --from=build --chown=node:node /app/app/services/order-status.ts /app/app/services/order-destination.ts /app/app/services/delivery-selection.ts ./app/services/
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=3 \

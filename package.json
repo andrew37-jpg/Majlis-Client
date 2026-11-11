@@ -10,6 +10,7 @@
     "build:api": "node scripts/nuxt.mjs build",
     "generate": "node scripts/nuxt.mjs generate",
     "preview": "node node_modules/nuxt/bin/nuxt.mjs preview --port 3001",
+    "widget:publish": "node --experimental-strip-types integrations/telegram-widget/publish.mjs",
     "test": "node --import tsx --test tests/*.test.js",
     "postinstall": "nuxt prepare",
     "check:backend": "node --import tsx scripts/check-backend.mjs",

@@ -24,9 +24,16 @@ import { ref, shallowRef } from "vue";
 import { createTabViews } from "../services/tab-views";
 import { useService } from "../composables/useService.ts";
 import { useRouter } from "#imports";
+import { requestOrderChatAccess } from "../integrations/widget-write-access";
 import { readInitData, provider } from "../integrations/messenger.ts";
 export const useApp = defineStore("app", () => {
-  const { service, configError, browserSession, authNotice } = useService();
+  const {
+    service,
+    configError,
+    browserSession,
+    authNotice,
+    orderWidgetEnabled,
+  } = useService();
   const router = useRouter();
   const haptics = useHaptics();
   const tabViews = shallowRef(createTabViews());
@@ -110,6 +117,13 @@ export const useApp = defineStore("app", () => {
       authorized.value = true;
       haptics.bind(session.user?.id, provider);
       browserSession?.finishLogin?.();
+      if (
+        orderWidgetEnabled &&
+        provider === "telegram" &&
+        session.orderId &&
+        session.user?.id
+      )
+        requestOrderChatAccess(raw, session.user.id, window.Telegram?.WebApp);
       if (authNotice) notify(authNotice, 6000);
     } catch (e) {
       if (current === generation) {
