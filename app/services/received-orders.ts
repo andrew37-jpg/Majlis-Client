@@ -1,3 +1,4 @@
+import { hasReceiptDate } from "./receipt.ts";
 import type { OrdersReader } from "../types/domain";
 // Completed includes other terminal outcomes. Only actual delivery qualifies.
 export async function receivedOrders(
@@ -59,7 +60,7 @@ export async function receivedOrderPage(
   };
 }
 export function receivedDate(value: unknown) {
-  if (typeof value !== "string" || !Number.isFinite(Date.parse(value)))
+  if (!hasReceiptDate(value))
     return "";
   return new Intl.DateTimeFormat("ru-RU", {
     day: "numeric",

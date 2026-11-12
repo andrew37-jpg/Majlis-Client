@@ -1,5 +1,5 @@
 <script setup lang="ts">
 import SessionGate from "~/components/SessionGate.vue";
-import ResultPageScreen from "~/components/screens/ResultPageScreen.vue";
+import ResultScreen from "~/components/ResultScreen.vue";
 </script>
-<template><SessionGate><ResultPageScreen /></SessionGate></template>
+<template><SessionGate><ResultScreen /></SessionGate></template>

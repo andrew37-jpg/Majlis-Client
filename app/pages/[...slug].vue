@@ -1,5 +1,5 @@
 <script setup lang="ts">
 import SessionGate from "~/components/SessionGate.vue";
-import MissingScreen from "~/components/screens/MissingScreen.vue";
+import ResultScreen from "~/components/ResultScreen.vue";
 </script>
-<template><SessionGate><MissingScreen /></SessionGate></template>
+<template><SessionGate><ResultScreen /></SessionGate></template>

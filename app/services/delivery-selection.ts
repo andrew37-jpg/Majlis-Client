@@ -1,32 +1,25 @@
 import type { Order } from "../types/domain";
+import { confirmedDelivery, deliveryLabels, isMoscow } from "./delivery-method.ts";
+export { isMoscow } from "./delivery-method.ts";
 // Office address confirmed by the MAJLIS owner.
 export const OFFICE_ADDRESS = "Иваново, улица Зверева, дом 8";
-export function isMoscow(city?: string | null) {
-  return String(city || "").trim().toLowerCase().replace(/^г[.]?\s*/, "") === "москва";
-}
+// Initial suggestion only. It never becomes a command until the customer chooses.
 export function deliveryMode(order?: Order | null) {
-  const d = order?.delivery;
-  if (d?.deliveryType === "ivanovo_office" || d?.method === "ivanovo_office")
-    return "office";
-  // An explicit CDEK selection takes precedence over the city.
-  if (
-    d?.pickupCode ||
-    d?.deliveryType === "cdek_pickup" ||
-    d?.method === "cdek_pickup"
-  )
-    return "cdek";
-  return isMoscow(d?.city) ? "courier" : "cdek";
+  const method = confirmedDelivery(order);
+  if (method === "conflict") return null;
+  if (method === "office" || method === "ivanovo_office") return "office";
+  if (method === "unknown" && isMoscow(order?.delivery?.city)) return "courier";
+  return "cdek";
 }
 export function deliveryTitle(order: Order | null | undefined, pickupAddress?: string | null) {
+  const method = confirmedDelivery(order);
   const d = order?.delivery;
-  if (deliveryMode(order) === "office") return `Самовывоз · ${OFFICE_ADDRESS}`;
-  if (deliveryMode(order) === "courier")
-    return d?.address
-      ? `Курьер · ${d.address}`
-      : "Укажите адрес курьера в Москве";
-  return pickupAddress || d?.address || d?.pickupCode
-    ? `СДЭК · ${pickupAddress || d?.address || d?.pickupCode}`
-    : "Выбрать пункт СДЭК";
+  if (method === "conflict") return deliveryLabels.conflict;
+  if (method === "unknown") return d?.address?.trim() || "Способ получения не указан";
+  const pointAddress = method === "cdek" || method === "cdek_pickup" ? pickupAddress : undefined;
+  const place = pointAddress || d?.address || d?.pickupName || d?.pickupCode ||
+    (method === "ivanovo_office" ? OFFICE_ADDRESS : d?.city);
+  return [deliveryLabels[method], place].filter(Boolean).join(" · ");
 }
 
 // Saved order delivery is already a selection, including manager-entered addresses.
@@ -35,10 +28,9 @@ export function requiresDeliveryChoice(order?: Order | null) {
   const delivery = order?.delivery;
   const present = (value: unknown) =>
     typeof value === "string" && value.trim().length > 0;
-  if (
-    delivery?.deliveryType === "ivanovo_office" ||
-    delivery?.method === "ivanovo_office"
-  )
+  const method = confirmedDelivery(order);
+  if (method === "conflict") return true;
+  if (method === "ivanovo_office" || method === "office")
     return false;
   if (present(delivery?.pickupCode) || present(delivery?.address)) return false;
   if (order?.clientConfirmedAt) return false;

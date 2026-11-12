@@ -113,9 +113,7 @@ html:where([data-majlis-ui="client"]),
   max-width: 430px;
   margin: 0 auto;
   min-height: var(--viewport-height);
-  background:
-    radial-gradient(ellipse 95% 35% at 92% 3%, #295ecb 0%, #142c91 37%, transparent 100%),
-    linear-gradient(180deg, #10144b 0, #0b1237 30%, #05060b 66%);
+  background: #040509 url("/design/background.png") center top / 100% auto no-repeat;
   padding-top: var(--safe-top);
 }
 :where(html[data-majlis-ui="client"]) main {
@@ -1134,11 +1132,6 @@ html:where([data-majlis-ui="client"]) {
 }
 
 /* Reference alignment and narrow-screen constraints. */
-:where(html[data-majlis-ui="client"]) .app-frame {
-  background:
-    radial-gradient(ellipse 100% 380px at 95% 30px, #295ecb 0%, #142c91 38%, transparent 100%),
-    linear-gradient(180deg, #10144b 0, #0b1237 300px, var(--bg) 580px);
-}
 :where(html[data-majlis-ui="client"]) .identity {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -1284,9 +1277,6 @@ html:where([data-majlis-ui="client"]) {
   --line: rgba(255, 255, 255, 0.09);
   --muted: #90919c;
   --accent: #b5bfff;
-}
-:where(html[data-majlis-ui="client"]) .app-frame {
-  background: #040509 url("/design/background.png") center top / 100% auto no-repeat;
 }
 :where(html[data-majlis-ui="client"]) main {
   padding-top: 8px;

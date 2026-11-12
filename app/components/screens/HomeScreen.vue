@@ -50,8 +50,8 @@ function detail(o: Order | null | undefined = order.value) {
   selectedId.value = o.id;
   router.push(orderLocation(o.id, "details", "home"));
 }
-function sheet(type: string) {
-  app.open(type, { order: order.value ?? null });
+function sheet(type: "items") {
+  if (order.value) app.open(type, { order: order.value });
 }
 </script>
 <template>

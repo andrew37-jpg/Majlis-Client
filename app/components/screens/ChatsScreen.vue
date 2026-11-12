@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hasReceiptDate } from "~/services/receipt";
 import { useOrderRefresh } from "~/composables/useOrderRefresh.ts";
 import ChatListItem from "~/components/orders/ChatListItem.vue";
 import UiInlineError from "~/components/ui/UiInlineError.vue";
@@ -247,11 +248,15 @@ function open(order: Order) {
           { title: 'ЗАКАЗЫ', rows: rows.filter((o) => !o.isCompleted) },
           {
             title: 'ПОЛУЧЕННЫЕ',
-            rows: rows.filter((o) => o.isCompleted && o.delivery?.deliveredAt),
+            rows: rows.filter(
+              (o) => o.isCompleted && hasReceiptDate(o.delivery?.deliveredAt),
+            ),
           },
           {
             title: 'ЗАВЕРШЁННЫЕ',
-            rows: rows.filter((o) => o.isCompleted && !o.delivery?.deliveredAt),
+            rows: rows.filter(
+              (o) => o.isCompleted && !hasReceiptDate(o.delivery?.deliveredAt),
+            ),
           },
         ]"
         :key="group.title"

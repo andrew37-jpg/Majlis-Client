@@ -22,6 +22,17 @@ export function useResource<T, Args extends unknown[]>(loader: (signal: AbortSig
     refreshing.value = false;
     status.value = "idle";
   }
+  function accept(value: T) {
+    if (disposed) return;
+    ++seq;
+    controller?.abort();
+    controller = undefined;
+    if (snapshot) snapshot.value = value;
+    data.value = value;
+    error.value = refreshError.value = "";
+    loading.value = refreshing.value = false;
+    status.value = "success";
+  }
   async function request(background: boolean, ...args: Args) {
     if (disposed || (background && (loading.value || refreshing.value))) return;
     controller?.abort();
@@ -73,5 +84,5 @@ export function useResource<T, Args extends unknown[]>(loader: (signal: AbortSig
     ++seq;
     controller?.abort();
   });
-  return { data, error, loading, status, load, cancel, refresh, revalidate, refreshError, refreshing };
+  return { data, error, loading, status, load, accept, cancel, refresh, revalidate, refreshError, refreshing };
 }

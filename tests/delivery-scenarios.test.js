@@ -9,7 +9,7 @@ test('office pickup needs no CDEK address even with stale required flag', () => 
 test('Moscow address uses courier and goes directly to payment', () => {
  const order = { requiresDeliverySelection:true, delivery:{city:'г. Москва',address:'Тестовый адрес'} };
  assert.equal(deliveryMode(order),'courier'); assert.equal(requiresDeliveryChoice(order),false);
- assert.equal(deliveryTitle(order),'Курьер · Тестовый адрес');
+ assert.equal(deliveryTitle(order),'Тестовый адрес');
  assert.equal(requiresDeliveryChoice({...order,delivery:{city:'Москва'}}),true);
 });
 test('explicit CDEK selection in Moscow is preserved; other cities use CDEK', () => {

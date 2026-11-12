@@ -1,3 +1,4 @@
+import { hasReceiptDate } from "./receipt.ts";
 import type { Order } from "../types/domain";
 import { orderPaymentAction } from "./order-navigation.ts";
 import { orderStatus, orderStatusLabel } from "./order-status.ts";
@@ -13,7 +14,7 @@ export function homePresentation(order?: Order | null) {
   const cancelled =
     orderStatus(order?.statusCode).kind === "cancelled";
   const ready =
-    !order?.delivery?.deliveredAt &&
+    !hasReceiptDate(order?.delivery?.deliveredAt) &&
     orderStatus(order?.statusCode).kind === "ready";
   const kind =
     payment === "check"

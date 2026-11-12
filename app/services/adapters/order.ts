@@ -1,3 +1,4 @@
+import { paymentState } from "../payments.ts";
 import { orderStatus } from "../order-status.ts";
 import type { Order } from "../../types/domain";
 import { decimal, decimalMoney } from "../decimal.ts";
@@ -18,6 +19,7 @@ export function adaptOrder(dto: Order) {
   for (const key of ["items", "statusHistory"] as const)
     if (dto[key] != null && (!Array.isArray(dto[key]) || !dto[key].every(isRecord)))
       throw new Error("Некорректные данные заказа.");
+  const payment = paymentState(dto);
   return {
     ...dto,
     total: decimal(dto.total),
@@ -26,9 +28,9 @@ export function adaptOrder(dto: Order) {
     statusName: orderStatus(dto.statusCode).name,
     statusDescription: orderStatus(dto.statusCode).description,
     paymentLabel:
-      dto.paymentStatus === "paid"
+      payment.paid
         ? "Оплачено"
-        : dto.paymentStatus === "refunded"
+        : payment.refunded
           ? "Возвращено"
           : "Статус оплаты уточняется",
     items: dto.items?.map((i) => ({

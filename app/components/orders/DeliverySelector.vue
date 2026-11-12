@@ -4,6 +4,7 @@ import type { PropType } from "vue";
 import { ref, watch } from "vue";
 import CdekWidget from "./CdekWidget.vue";
 import { canChangeDelivery } from "~/services/delivery.ts";
+import { confirmedDelivery } from "~/services/delivery-method";
 import { deliveryMode, OFFICE_ADDRESS } from "~/services/delivery-selection.ts";
 const props = defineProps({ order: {type: Object as PropType<Order>, required: true}, disabled: Boolean });
 const emit = defineEmits<{ "save": [delivery: DeliverySelection] }>();
@@ -14,7 +15,7 @@ watch(
   () => [props.order?.id, props.order?.revision],
   () => {
     method.value =
-      deliveryMode(props.order) === "office"
+      confirmedDelivery(props.order) === "ivanovo_office"
         ? "ivanovo_office"
         : deliveryMode(props.order) === "courier"
           ? "courier"

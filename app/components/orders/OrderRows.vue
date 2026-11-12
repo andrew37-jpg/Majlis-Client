@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hasReceiptDate } from "~/services/receipt";
 import { orderDestination } from "~/services/order-destination.ts";
 import { orderArrival } from "~/services/order-dates.ts";
 import { computed, type PropType } from "vue";
@@ -9,7 +10,7 @@ import { eventDate, orderThumbnailItem } from "../../services/adapters/order.ts"
 const props = defineProps({ orders: Array as PropType<Order[]>, home: Boolean });
 defineEmits<{ "select": [order: Order] }>();
 const rows = computed(() => (props.orders || []).map(order => {
-  const delivered = !!order.delivery?.deliveredAt && Number.isFinite(Date.parse(order.delivery.deliveredAt));
+  const delivered = hasReceiptDate(order.delivery?.deliveredAt);
   const count = Number(order.quantityCount);
   return {
     order,
@@ -41,7 +42,7 @@ const rows = computed(() => (props.orders || []).map(order => {
         ><span class="order-row-destination">{{ orderDestination(o).label }}</span></span
       ><b class="row-value">{{
         o.isCompleted
-          ? home && o.delivery?.deliveredAt
+          ? home && hasReceiptDate(o.delivery?.deliveredAt)
             ? eventDate(o.delivery.deliveredAt)
             : o.statusName
           : arrival.label

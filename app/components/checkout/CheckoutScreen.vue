@@ -44,6 +44,7 @@ import QuestionForm from "~/components/orders/QuestionForm.vue";
 import { bindMainButton } from "~/services/telegram-main-button.ts";
 import BottomSheet from "~/components/ui/BottomSheet.vue";
 import Icon from "~/components/ui/Icon.vue";
+import { createCheckoutDelivery } from "~/services/checkout-delivery";
 const { service } = useService(),
   app = useApp(),
   route = useRoute(),
@@ -173,62 +174,60 @@ async function copy() {
     app.notify(errorInfo(e).message);
   }
 }
+const persistDelivery = createCheckoutDelivery(service);
 async function saveDelivery(body: DeliverySelection) {
-  if (busy.value) return;
+  if (busy.value || !order.value) throw new Error("Сохранение недоступно.");
   busy.value = true;
   error.value = "";
   try {
-    order.value = adaptOrder(
-      await service.selectDelivery(order.value!.id, body, controller.signal),
+    const result = await persistDelivery(
+      order.value.id,
+      body,
+      controller.signal,
     );
+    if (disposed || result.kind === "aborted")
+      throw new DOMException("Aborted", "AbortError");
+    if (result.kind === "busy") throw new Error("Сохранение уже выполняется.");
+    if (result.kind === "unavailable") {
+      order.value = null;
+      error.value = result.message;
+      throw new Error(result.message);
+    }
+    if ("order" in result && result.order) await applyOrder(result.order);
+    if (disposed) throw new DOMException("Aborted", "AbortError");
+    if (result.kind === "conflict" || result.kind === "unconfirmed") {
+      error.value = result.message;
+      throw new Error(result.message);
+    }
     busy.value = false;
-    await change("checkout");
-    app.notify("Способ получения сохранён");
-  } catch (e) {
-    error.value = errorInfo(e).message;
-    if (errorInfo(e).status === 409) await refresh().catch(() => {});
-    throw e;
+    if (!paid.value) await change("checkout");
+    if (!disposed)
+      app.notify(
+        result.kind === "savedWithoutRefresh"
+          ? "Выбор сохранён. Не удалось обновить данные заказа."
+          : "Способ получения сохранён",
+      );
   } finally {
     busy.value = false;
   }
 }
-async function savePickup() {
-  if (busy.value) return;
-  if (!staged.value) {
+async function savePickup(code = staged.value) {
+  if (!code || !order.value) {
     app.notify("Нажмите на пункт на карте или в списке");
     shake.value = false;
     await nextTick();
     shake.value = true;
     return;
   }
-  busy.value = true;
-  error.value = "";
-  try {
-    order.value = adaptOrder(
-      await service.selectDelivery(
-        order.value!.id,
-        {
-          revision: order.value!.revision!,
-          method: "cdek_pickup",
-          pickupCode: staged.value,
-        },
-        controller.signal,
-      ),
-    );
-    busy.value = false;
-    await change("checkout");
-    app.notify("Пункт выдачи сохранён");
-    await refresh();
-  } catch (e) {
-    error.value = errorInfo(e).message;
-    if (errorInfo(e).status === 409) await refresh().catch(() => {});
-  } finally {
-    busy.value = false;
-  }
+  await saveDelivery({
+    revision: order.value.revision,
+    method: "cdek_pickup",
+    pickupCode: code,
+  });
 }
 async function primary() {
   if (busy.value || sheet.value || app.sheet) return;
-  if (view.value === "pickup") return savePickup();
+  if (view.value === "pickup") return savePickup().catch(() => {});
   if (view.value === "success")
     return router.replace(
       orderLocation(
@@ -353,7 +352,7 @@ async function retryPayment() {
       typeof route.query.from === "string" ? route.query.from : undefined,
     ),
   );
-  app.open("payment", { order: order.value });
+  if (order.value) app.open("payment", { order: order.value });
 }
 function backEvent(e: Event) {
   if (
@@ -406,11 +405,7 @@ function product(i: OrderItem) {
     @check="checkPayment"
     :actions="{
       delivery: saveDelivery,
-      pickup: async (point: { code: string }) => {
-        staged = point.code;
-        await savePickup();
-        if (error) throw new Error(error);
-      },
+      pickup: (point: { code: string }) => savePickup(point.code),
     }"
     @pay="
       checked = true;
@@ -779,7 +774,7 @@ function product(i: OrderItem) {
         class="buyer-button buyer-primary"
         @click="
           sheet = null;
-          app.open('correction', { order });
+          if (order) app.open('correction', { order });
         "
       >
         Передать исправления менеджеру

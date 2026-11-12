@@ -1,3 +1,5 @@
+import { hasReceiptDate } from "./receipt.ts";
+import { paymentState } from "./payments.ts";
 import { statusHistoryRows } from "./order-schedule.ts";
 import type { Order } from "../types/domain";
 import { homePresentation } from "./home-presentation.ts";
@@ -9,9 +11,8 @@ import {
 } from "./order-status.ts";
 export function detailPresentation(order?: Order | null) {
   const base = homePresentation(order);
-  const delivered =
-    typeof order?.delivery?.deliveredAt === "string" &&
-    Number.isFinite(Date.parse(order.delivery.deliveredAt));
+  const delivered = hasReceiptDate(order?.delivery?.deliveredAt);
+  const payment = paymentState(order);
   const kind = delivered ? "received" : base.kind;
   const count =
     order?.quantityCount ??
@@ -31,8 +32,9 @@ export function detailPresentation(order?: Order | null) {
       base.lastEvent?.event.statusCode === order?.statusCode
         ? base.lastEvent?.startedAt
         : null,
-    paymentLabel:
-      order?.paymentStatus === "paid"
+    paymentLabel: payment.refunded
+      ? "Возвращено"
+      : payment.paid
         ? "Оплачено полностью"
         : kind === "payment"
           ? "Ждёт оплаты"

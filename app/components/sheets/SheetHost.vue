@@ -7,8 +7,9 @@ import {
 import UiInlineError from "~/components/ui/UiInlineError.vue";
 import type { DeliverySelection } from "~/types/domain";
 import type { Order } from "~/types/domain";
-import type { ClientTracking, AccountLinkView } from "~/types/api";
+import type { ClientTracking } from "~/types/api";
 import { errorInfo } from "~/utils/errors";
+import { confirmedDelivery, deliveryLabels } from "~/services/delivery-method";
 import DeliverySelector from "../orders/DeliverySelector.vue";
 import { canChangeDelivery } from "~/services/delivery.ts";
 import PickupPoint from "../orders/PickupPoint.vue";
@@ -34,24 +35,17 @@ const app = useApp(),
   success = ref(""),
   message = ref(""),
   category = ref("Получатель или телефон"),
-  code = ref(""),
+  accountSheet = ref<InstanceType<typeof AccountLinkSheet> | null>(null),
   name = ref(""),
   orders = ref<Order[]>([]),
   hasMoreOrders = ref<boolean | null>(false),
   tracking = ref<ClientTracking | null>(null),
-  link = ref<AccountLinkView | null>(null),
-  linkToken = ref(""),
-  selected = ref<string[]>([]),
-  finished = ref(false);
+  selected = ref<string[]>([]);
 const send = useSessionRequestSender();
 const s = computed(() => app.sheet),
   order = computed(() => s.value?.order);
 const deliveryFields = computed(() => {
   const delivery = order.value?.delivery;
-  const methods: Record<string, string> = {
-    cdek_pickup: "Пункт выдачи СДЭК",
-    ivanovo_office: "Офис MAJLIS в Иваново",
-  };
   return (
     [
       ["Получатель", "recipientName"],
@@ -73,7 +67,7 @@ const deliveryFields = computed(() => {
       key,
       value:
         (key === "method"
-          ? methods[delivery?.method || ""] || delivery?.method
+          ? deliveryLabels[confirmedDelivery(order.value)]
           : delivery?.[key]) || "Не указан",
     }));
 });
@@ -109,7 +103,7 @@ const dirty = computed(
   () =>
     !success.value &&
     (!!message.value ||
-      !!code.value ||
+      !!accountSheet.value?.dirty ||
       (s.value?.type === "name" &&
         name.value !== (app.profile?.user?.displayName || ""))),
 );
@@ -126,16 +120,12 @@ watch(s, async (value) => {
   controller = new AbortController();
   orders.value = [];
   hasMoreOrders.value = false;
-  link.value = null;
-  linkToken.value = "";
   busy.value = false;
   error.value = "";
   success.value = "";
   message.value = "";
-  code.value = "";
   name.value = app.profile?.user?.displayName || "";
   tracking.value = null;
-  finished.value = false;
   selected.value = [];
   if (!value) return;
   try {
@@ -152,7 +142,7 @@ watch(s, async (value) => {
     }
     if (value.type === "tracking") {
       busy.value = true;
-      const t = await service.tracking(value.order!.id, controller!.signal);
+      const t = await service.tracking(value.order.id, controller!.signal);
       if (g === generation) tracking.value = t;
     }
   } catch (e) {
@@ -180,7 +170,7 @@ async function run(fn: (current: () => void) => Promise<unknown>) {
   }
 }
 function close() {
-  if (!busy.value) app.sheet = null;
+  if (!busy.value && !accountSheet.value?.busy) app.sheet = null;
 }
 function detail(o: Order) {
   app.sheet = null;
@@ -201,11 +191,13 @@ function external(url: string | null | undefined) {
   }
 }
 async function submitCorrection() {
+  const context = s.value;
+  if (context?.type !== "correction") return;
   await run(async (current) => {
     const text = message.value.trim();
     if (!text) throw new Error("Опишите, что нужно проверить.");
     await send(
-      order.value!.id,
+      context.order.id,
       "data_correction",
       `${category.value}: ${text}`,
     );
@@ -232,25 +224,24 @@ function choose(o: Order) {
 }
 function saveDelivery(body: DeliverySelection) {
   const context = s.value;
-  if (!context?.order) return;
+  if (context?.type !== "delivery" || !controller) return;
+  const { signal } = controller;
   run(async (current) => {
     try {
       const updated = await service.selectDelivery(
-        context.order!.id,
+        context.order.id,
         body,
-        controller!.signal,
+        signal,
       );
       current();
       context.order = updated;
       context.onUpdated?.(updated);
       app.notify("Место получения сохранено");
     } catch (e) {
+      current();
       // A failed response may follow a completed write. Read the revision before retrying.
       try {
-        const fresh = await service.order(
-          context.order!.id,
-          controller!.signal,
-        );
+        const fresh = await service.order(context.order.id, signal);
         current();
         context.order = fresh;
         context.onUpdated?.(fresh);
@@ -273,65 +264,6 @@ function exportCalendar() {
         : "Файл календаря подготовлен. Откройте его, чтобы добавить события.";
   });
 }
-function createLink() {
-  run(async (current) => {
-    const r = await service.createLink();
-    current();
-    link.value = r.request;
-    linkToken.value = r.linkToken;
-    finished.value = false;
-  });
-}
-function acceptLink() {
-  run(async (current) => {
-    const token = code.value.trim();
-    if (!token) throw new Error("Введите код из другого мессенджера.");
-    const result = await service.acceptLink(token);
-    current();
-    code.value = "";
-    link.value = result;
-    linkToken.value = "";
-    finished.value = true;
-    success.value =
-      "Код принят сервером. Подтвердите связь в исходном мессенджере.";
-  });
-}
-function refreshLink() {
-  run(async (current) => {
-    const result = await service.link(link.value!.id);
-    current();
-    link.value = result;
-  });
-}
-function confirmLink() {
-  run(async (current) => {
-    const request = link.value;
-    if (
-      !request?.candidate?.identityId ||
-      Date.now() >= Date.parse(request.expiresAt)
-    )
-      throw new Error("Обновите состояние заявки перед подтверждением.");
-    const result = await service.confirmLink(
-      request.id,
-      request.candidate.identityId,
-    );
-    current();
-    link.value = result;
-    finished.value = true;
-    linkToken.value = "";
-    success.value = "Связь подтверждена сервером.";
-  });
-}
-function cancelLink() {
-  run(async (current) => {
-    const result = await service.cancelLink(link.value!.id);
-    current();
-    link.value = result;
-    finished.value = true;
-    linkToken.value = "";
-    success.value = "Заявка отменена.";
-  });
-}
 </script>
 <template>
   <BottomSheet
@@ -349,7 +281,7 @@ function cancelLink() {
     "
     swipe
     :dirty="dirty"
-    :busy="busy"
+    :busy="busy || !!accountSheet?.busy"
     @close="close"
     ><p
       v-if="
@@ -357,25 +289,25 @@ function cancelLink() {
       "
       class="muted sheet-subtitle"
     >
-      {{ s.type === "payment" ? "Заказ " + order!.number + "." : order!.number
+      {{ s.type === "payment" ? "Заказ " + order.number + "." : order.number
       }}<template v-if="s.type === 'items'">
-        · {{ order!.itemCount ?? "—" }} позиции,
-        {{ order!.quantityCount ?? "—" }} шт. ·
-        {{ money(order!.total, order!.currency) }}</template
+        · {{ order.itemCount ?? "—" }} позиции,
+        {{ order.quantityCount ?? "—" }} шт. ·
+        {{ money(order.total, order.currency) }}</template
       >
     </p>
     <PaymentPanel
       v-if="s.type === 'payment'"
       :key="paymentPanelKey"
-      :order-id="order!.id"
+      :order-id="s.order.id"
       @busy="busy = $event"
       @updated="paymentUpdated"
     />
     <template v-else-if="s.type === 'items'"
       ><div class="card sheet-items">
-        <p v-if="!order?.items">Состав не передан сервером.</p>
-        <p v-else-if="!order!.items.length">В заказе нет позиций.</p>
-        <div v-for="i in order?.items" :key="i.id" class="row">
+        <p v-if="!s.order.items">Состав не передан сервером.</p>
+        <p v-else-if="!s.order.items.length">В заказе нет позиций.</p>
+        <div v-for="i in s.order.items" :key="i.id" class="row">
           <ProductThumb
             v-if="i.imageUrl"
             :name="i.name"
@@ -389,30 +321,30 @@ function cancelLink() {
               >{{ i.quantity ?? "—" }} шт.
             </small>
           </div>
-          <b>{{ money(i.lineAmount, order!.currency) }}</b>
+          <b>{{ money(i.lineAmount, s.order.currency) }}</b>
         </div>
         <div class="row delivery-item">
           <span class="thumb delivery-icon"><Icon name="truck" /></span>
           <div class="row-content">
             <strong
               >Доставка до
-              {{ order?.delivery?.carrier || "получателя" }}</strong
+              {{ s.order.delivery?.carrier || "получателя" }}</strong
             ><small>до пункта выдачи</small>
           </div>
-          <b>{{ money(order?.deliveryAmount, order?.currency) }}</b>
+          <b>{{ money(s.order.deliveryAmount, s.order.currency) }}</b>
         </div>
       </div>
-      <button class="button primary" @click="detail(order!)">
+      <button class="button primary" @click="detail(s.order)">
         Открыть заказ
       </button></template
     ><template v-else-if="s.type === 'delivery'">
       <DeliverySelector
         v-if="canChangeDelivery(order)"
-        :order="order!"
+        :order="s.order"
         :disabled="busy"
         @save="saveDelivery"
       />
-      <div v-if="order!.delivery" class="card">
+      <div v-if="s.order.delivery" class="card">
         <div class="row">
           <small>Доставка покупателю</small
           ><span>{{ buyerDeliveryDateLabel(order) }}</span>
@@ -423,12 +355,12 @@ function cancelLink() {
         </div>
       </div>
       <p v-else>Данные доставки пока не указаны.</p>
-      <PickupPoint :order="order!" />
-      <button class="button" @click="app.open('tracking', { order })">
+      <PickupPoint :order="s.order" />
+      <button class="button" @click="app.open('tracking', { order: s.order })">
         Отслеживание</button
       ><button
         class="button primary"
-        @click="app.open('correction', { order })"
+        @click="app.open('correction', { order: s.order })"
       >
         Сообщить об ошибке
       </button></template
@@ -462,7 +394,7 @@ function cancelLink() {
       @submit.prevent="submitCorrection"
     >
       <p class="muted sheet-subtitle">
-        Заказ {{ order!.number }}. Менеджер проверит и исправит.
+        Заказ {{ s.order.number }}. Менеджер проверит и исправит.
       </p>
       <label
         v-for="c in [
@@ -522,17 +454,8 @@ function cancelLink() {
     </template>
     <AccountLinkSheet
       v-else-if="s.type === 'accounts'"
-      v-model:code="code"
-      :busy="busy"
-      :link="link"
-      :link-token="linkToken"
-      :finished="finished"
-      @accept-link="acceptLink"
-      @create-link="createLink"
-      @refresh-link="refreshLink"
-      @confirm-link="confirmLink"
-      @cancel-link="cancelLink"
-      @copy="copy"
+      ref="accountSheet"
+      :key="paymentPanelKey"
     />
     <template v-else-if="s.type === 'calendar'"
       ><p class="muted">Добавим ожидаемые даты. Сроки могут измениться.</p>
@@ -632,7 +555,11 @@ function cancelLink() {
       v-if="error && ['tracking', 'choose'].includes(s.type)"
       class="button"
       :disabled="busy"
-      @click="app.open(s.type, { order: s.order })"
+      @click="
+        s.type === 'tracking'
+          ? app.open('tracking', { order: s.order })
+          : app.open('choose')
+      "
     >
       Попробовать снова
     </button>

@@ -3,8 +3,23 @@ import type { Order, ChatSendState } from "../types/domain";
 import type { ClientProfile } from "../types/api";
 import type { RequestSendState } from "../services/requests";
 import { errorInfo } from "../utils/errors";
-export interface SheetContext {
-  type: string;
+export type OrderSheetType =
+  | "payment"
+  | "delivery"
+  | "tracking"
+  | "items"
+  | "correction";
+type OtherSheetType =
+  | "choose"
+  | "accounts"
+  | "name"
+  | "orderStages"
+  | "calendar"
+  | "about"
+  | "day"
+  | "catalog"
+  | "bind";
+interface SheetData {
   order?: Order | null;
   orders?: Order[];
   statuses?: readonly OrderStatus[];
@@ -12,6 +27,10 @@ export interface SheetContext {
   date?: string;
   category?: string;
 }
+type OrderSheetData = SheetData & { order: Order };
+export type SheetContext =
+  | ({ type: OrderSheetType } & OrderSheetData)
+  | ({ type: OtherSheetType } & SheetData);
 interface QuestionState {
   text: string;
   sent: { id?: string; text: string }[];
@@ -155,8 +174,21 @@ export const useApp = defineStore("app", () => {
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(() => (notice.value = ""), duration);
   }
-  function open(type: string, data: Omit<SheetContext, "type"> = {}) {
-    sheet.value = { type, ...data };
+  function open(
+    ...args: [OrderSheetType, OrderSheetData] | [OtherSheetType, SheetData?]
+  ) {
+    const [type, data] = args;
+    switch (type) {
+      case "payment":
+      case "delivery":
+      case "tracking":
+      case "items":
+      case "correction":
+        sheet.value = { ...data, type, order: data.order };
+        break;
+      default:
+        sheet.value = { ...data, type };
+    }
   }
   function unavailable() {
     notify("Эта возможность пока не подключена к серверу.");

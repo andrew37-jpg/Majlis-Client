@@ -33,7 +33,8 @@ const {
           ><b>{{ money(order.deliveryAmount, order.currency) }}</b>
         </div>
       </div>
-      <p v-if="state.paid" role="status">Оплачено полностью</p>
+      <p v-if="state.refunded" role="status">Возвращено</p>
+      <p v-else-if="state.paid" role="status">Оплачено полностью</p>
       <p v-else-if="state.review" role="status">
         Платёж требует проверки менеджером.
       </p>

@@ -31,6 +31,7 @@ const {
   load,
   refresh,
   refreshError,
+  accept,
 } = useResource(async (signal) =>
   adaptOrder(await service.order(String(route.params.id), signal)),
 );
@@ -82,11 +83,17 @@ async function copyTracking() {
     app.notify(errorInfo(e).message);
   }
 }
-function open(type: string) {
+function open(type: import("~/stores/app").OrderSheetType) {
+  if (!order.value) return;
   app.open(type, {
     order: order.value,
     onUpdated: (value) => {
-      order.value = adaptOrder(value);
+      if (
+        session === app.sessionVersion &&
+        app.authorized &&
+        value.id === route.params.id
+      )
+        accept(adaptOrder(value));
     },
   });
 }

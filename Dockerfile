@@ -13,7 +13,8 @@ COPY --from=build --chown=node:node /app/.output ./.output
 # Private widget job can use this same image with an explicit command and persistent DB.
 COPY --from=build --chown=node:node /app/package.json ./package.json
 COPY --from=build --chown=node:node /app/integrations/telegram-widget ./integrations/telegram-widget
-COPY --from=build --chown=node:node /app/app/services/order-status.ts /app/app/services/order-destination.ts /app/app/services/delivery-selection.ts ./app/services/
+COPY --from=build --chown=node:node /app/app/services/order-status.ts /app/app/services/delivery-method.ts /app/app/services/receipt.ts ./app/services/
+COPY --from=build --chown=node:node /app/app/services/api/params.ts ./app/services/api/
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=3 \
