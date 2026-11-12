@@ -214,7 +214,10 @@ for (const [label, method, city] of [
     const req = telegramRequests[0];
     const url = new URL(req.url());
     expect(url.origin + url.pathname).toBe("https://t.me/majlis_test_bot");
-    expect([...url.searchParams]).toEqual([["startapp", token]]);
+    expect([...url.searchParams]).toEqual([
+      ["startapp", token],
+      ["mode", "fullscreen"],
+    ]);
     expect(req.headers().referer).toBeUndefined();
     expect(order.delivery).toEqual({
       method,

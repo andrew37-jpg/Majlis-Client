@@ -1692,10 +1692,6 @@ html:where([data-majlis-ui="client"]) {
   line-height: 1.4;
 }
 
-/* Profile-only native header clearance; other sections retain their layout. */
-:where(html[data-majlis-ui="client"]) .has-native-chrome .profile-screen {
-  padding-top: max(0px, calc(var(--profile-native-top, 48px) - var(--safe-top, 0px)));
-}
 :where(html[data-majlis-ui="client"]) .profile-screen .profile-received,
 :where(html[data-majlis-ui="client"]) .profile-screen .profile-bind {
   min-height: 66px;
@@ -1734,7 +1730,7 @@ html:where([data-majlis-ui="client"]) {
   );
 }
 :where(html[data-majlis-ui="client"]) .has-native-chrome .profile-screen {
-  padding-top: max(0px, calc(var(--profile-native-top, 48px) - var(--safe-top, 0px) - var(--miniapp-top-gap)));
+  padding-top: max(0px, calc(var(--native-header-top) - var(--safe-top, 0px) - var(--miniapp-top-gap)));
 }
 
 /* Keep the native Mini App menu closer to the bottom without entering the safe area. */

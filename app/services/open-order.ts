@@ -29,5 +29,6 @@ export function telegramOrderLink(
     return { kind: "unavailable" };
   const url = new URL(`https://t.me/${username}`);
   url.searchParams.set("startapp", startapp);
+  url.searchParams.set("mode", "fullscreen");
   return { kind: "ready", startapp, href: url.href };
 }

@@ -4,7 +4,6 @@ import {
   receivedOrderPage,
   receivedDate,
 } from "../app/services/received-orders.ts";
-import { profileNativeTop } from "../app/integrations/telegram/safe-area.ts";
 test("received excludes terminal orders without an actual delivery date", async () => {
   const rows = [
     { id: "cancelled", delivery: null },
@@ -44,24 +43,6 @@ test("aborted received load performs no requests", async () => {
     { name: "AbortError" },
   );
 });
-test("profile reserves native controls at startup and respects device insets", () => {
-  assert.equal(profileNativeTop({}), 48);
-  assert.equal(
-    profileNativeTop({
-      safeAreaInset: { top: 44 },
-      contentSafeAreaInset: { top: 56 },
-    }),
-    100,
-  );
-  assert.equal(
-    profileNativeTop({
-      safeAreaInset: { top: -1 },
-      contentSafeAreaInset: { top: NaN },
-    }),
-    48,
-  );
-});
-
 import { orderLocation, orderBackLocation } from "../app/services/order-navigation.ts";
 test("received order returns to profile; unknown origins cannot redirect", () => {
   assert.equal(orderBackLocation(orderLocation("order", "details", "profile").query), "/profile");

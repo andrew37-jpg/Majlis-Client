@@ -18,7 +18,13 @@ test("order links preserve opaque tokens and encode query parameters exactly onc
     const url = new URL(result.href);
     assert.equal(url.origin, "https://t.me");
     assert.equal(url.pathname, "/" + bot);
-    assert.deepEqual([...url.searchParams], [["startapp", token]]);
+    assert.deepEqual(
+      [...url.searchParams],
+      [
+        ["startapp", token],
+        ["mode", "fullscreen"],
+      ],
+    );
     assert.equal(url.hash, "");
   }
 });

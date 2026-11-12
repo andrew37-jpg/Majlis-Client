@@ -23,7 +23,15 @@
   --duration: 180ms;
   --shadow: 0 1px 0 rgba(255, 255, 255, 0.14) inset;
   --safe-bottom: 0px;
-  --safe-top: 0px;
-  --profile-native-top: 48px;
+  --safe-top: var(--host-content-top, 0px);
+  // Device cutouts and Telegram controls occupy separate bands.
+  --native-header-top: calc(
+    max(var(--host-device-top, 0px), env(safe-area-inset-top, 0px)) +
+    max(48px, var(--host-content-top, 0px))
+  );
   --viewport-height: 100dvh;
+}
+
+:root[data-telegram-fullscreen] {
+  --safe-top: var(--native-header-top);
 }

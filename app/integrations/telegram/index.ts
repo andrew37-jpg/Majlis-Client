@@ -1,4 +1,4 @@
-import { profileNativeTop } from "./safe-area.ts";
+import type { MiniAppSdk } from "../../types/host";
 import { provider } from "../messenger.ts";
 // Compatibility name for existing UI callers; SDK is selected explicitly.
 export const telegram = () =>
@@ -31,6 +31,41 @@ export async function copyText(value: unknown) {
     throw new Error("Копирование недоступно. Выделите номер вручную.");
   await navigator.clipboard.writeText(String(value));
 }
+function setupLaunchMode(tg?: MiniAppSdk) {
+  if (!tg?.initData?.trim()) return;
+  if (provider !== "telegram" || !tg.isVersionAtLeast?.("8.0") || !tg.requestFullscreen) {
+    tg.expand?.();
+    return;
+  }
+
+  const root = document.documentElement;
+  const syncMode = () => root.toggleAttribute("data-telegram-fullscreen", !!tg.isFullscreen);
+  const fallback = (event?: { error?: string }) => {
+    if (tg.isFullscreen || event?.error === "ALREADY_FULLSCREEN") {
+      root.setAttribute("data-telegram-fullscreen", "");
+      return;
+    }
+    root.removeAttribute("data-telegram-fullscreen");
+    tg.expand?.();
+  };
+  tg.onEvent?.("fullscreenChanged", syncMode);
+  tg.onEvent?.("fullscreenFailed", fallback);
+  // Reserve space while Telegram animates its controls and reports the insets.
+  root.setAttribute("data-telegram-fullscreen", "");
+  if (!tg.isFullscreen) {
+    try {
+      tg.requestFullscreen();
+    } catch {
+      fallback();
+    }
+  }
+  return () => {
+    tg.offEvent?.("fullscreenChanged", syncMode);
+    tg.offEvent?.("fullscreenFailed", fallback);
+    root.removeAttribute("data-telegram-fullscreen");
+  };
+}
+
 export function setupTelegram(back: () => void) {
   const tg = telegram();
   let unfocusedHeight = 0;
@@ -48,7 +83,7 @@ export function setupTelegram(back: () => void) {
     document.documentElement.style.setProperty(
       "--viewport-offset-top", `${Math.max(0, viewport?.offsetTop || 0)}px`,
     );
-    document.documentElement.style.setProperty("--profile-native-top", `${profileNativeTop(tg)}px`);
+    document.documentElement.style.setProperty("--host-device-top", `${tg?.safeAreaInset?.top || 0}px`);
     document.documentElement.style.setProperty(
       "--viewport-height",
       `${height}px`,
@@ -58,12 +93,10 @@ export function setupTelegram(back: () => void) {
       `${tg?.contentSafeAreaInset?.bottom || tg?.safeAreaInset?.bottom || 0}px`,
     );
     document.documentElement.style.setProperty(
-      "--safe-top",
+      "--host-content-top",
       `${tg?.contentSafeAreaInset?.top || 0}px`,
     );
   };
-  tg?.ready?.();
-  tg?.expand?.();
   tg?.isVersionAtLeast?.("6.1") && tg?.BackButton?.onClick(back);
   const events = [
     "viewportChanged",
@@ -78,7 +111,12 @@ export function setupTelegram(back: () => void) {
   document.addEventListener("focusin", update);
   document.addEventListener("focusout", update);
   update();
+  const cleanupLaunchMode = setupLaunchMode(tg);
+  tg?.ready?.();
   return () => {
+    cleanupLaunchMode?.();
+    document.documentElement.style.removeProperty("--host-device-top");
+    document.documentElement.style.removeProperty("--host-content-top");
     events.forEach((e) => tg?.offEvent?.(e, update));
     if (tg?.isVersionAtLeast?.("6.1")) {
       tg?.BackButton?.offClick(back);

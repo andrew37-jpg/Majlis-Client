@@ -12,6 +12,8 @@ export interface MiniAppSdk {
   safeAreaInset?: {top?: number; bottom?: number};
   contentSafeAreaInset?: {top?: number; bottom?: number};
   ready?(): void; expand?(): void; close?(): void;
+  isFullscreen?: boolean;
+  requestFullscreen?(): void;
   isVersionAtLeast?(version: string): boolean;
   BackButton?: HostButton; MainButton?: HostButton;
   openLink?(url: string): void; openTelegramLink?(url: string): void;
