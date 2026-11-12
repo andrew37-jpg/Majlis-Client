@@ -39,7 +39,7 @@ export function cdekWidgetOptions(config: {apiBaseUrl: string; yandexMapsKey?: s
     hideDeliveryOptions: { door: true },
     forceFilters: { type: "PVZ" as const },
     onReady,
-    onChoose(mode: string, tariff: unknown, point?: {code?: string}) {
+    onChoose(mode: string, _tariff: unknown, point?: {code?: string}) {
       if (mode === "office") onChoose(pickupCode(point?.code));
     },
   };

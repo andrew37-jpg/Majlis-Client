@@ -20,6 +20,7 @@ const props = defineProps({
   presentation: { type: Object as PropType<ChatPresentation>, default: () => ({}) },
   general: Boolean,
   refreshable: Boolean,
+  retrySend: Boolean,
   unavailableNote: String,
 });
 const emit = defineEmits<{ "update:modelValue": [value: string]; "send": []; "more": []; "refresh": []; "attachment": [] }>();
@@ -35,7 +36,7 @@ function send(text: string) {
     <ChatFeed :messages="messages" :events="events" :loading="loading" :sending="sending" :has-more="hasMore" :refreshing="refreshing" :presentation="presentation" :general="general" @quick-send="send" @more="emit('more')" />
     <UiInlineError v-if="error || readError" class="error" role="alert">
       {{ error || readError }}
-      <button @click="emit('refresh')">Повторить</button>
+      <button :disabled="retrySend && (sending || !canSend || !modelValue?.trim())" @click="retrySend ? emit('send') : emit('refresh')">{{ retrySend ? "Повторить отправку" : "Повторить" }}</button>
     </UiInlineError>
     <button
       v-if="!general || refreshable"
@@ -48,4 +49,4 @@ function send(text: string) {
     <ChatComposer :unavailable-note="unavailableNote" :model-value="modelValue" :loading="loading" :sending="sending" :can-send="canSend" :presentation="presentation" :attachment="attachment" @update:model-value="emit('update:modelValue', $event)" @send="send" @attachment="presentation.attachments ? emit('attachment') : (attachment = !attachment)" />
   </section>
 </template>
-<style src="./chat-reference.css"></style>
+<style lang="scss" src="./chat-reference.scss"></style>

@@ -250,7 +250,7 @@ html:where([data-majlis-ui="client"]),
   width: 100%;
   text-align: left;
 }
-:where(html[data-majlis-ui="client"]) .event-card p {
+:where(html[data-majlis-ui="client"]) .event-card :is(p, .event-status) {
   font-size: 16px;
   margin: 7px 0;
 }
@@ -1346,7 +1346,7 @@ html:where([data-majlis-ui="client"]) {
   padding: 16px;
   margin-top: 28px;
 }
-:where(html[data-majlis-ui="client"]) .event-card p {
+:where(html[data-majlis-ui="client"]) .event-card :is(p, .event-status) {
   font-size: 16px;
   line-height: 1.3;
 }
@@ -1455,120 +1455,6 @@ html:where([data-majlis-ui="client"]) {
 :where(html[data-majlis-ui="client"]) .general-chat-gap {
   padding: 16px;
   margin: 20px 0;
-}
-:where(html[data-majlis-ui="client"]) .chat-conversation {
-  background: none !important;
-  border: 0 !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  display: flex;
-  flex-direction: column;
-  padding-bottom: 112px !important;
-  min-height: calc(var(--viewport-height) - 206px);
-}
-:where(html[data-majlis-ui="client"]) .chat-conversation .chat-feed {
-  max-height: none;
-  overflow: visible;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  min-height: 300px;
-}
-:where(html[data-majlis-ui="client"]) .chat-conversation .chat-message {
-  max-width: 86%;
-  align-self: flex-start;
-  background: #ffffff0a;
-  border-radius: 18px 18px 18px 5px;
-  padding: 10px 13px;
-  margin: 5px 0;
-}
-:where(html[data-majlis-ui="client"]) .chat-conversation .chat-message.from-client {
-  align-self: flex-end;
-  background: #11185a;
-  border-radius: 18px 18px 5px 18px;
-}
-:where(html[data-majlis-ui="client"]) .chat-conversation .chat-message p {
-  font-size: 14px;
-  line-height: 1.3;
-  margin: 2px 0 5px;
-}
-:where(html[data-majlis-ui="client"]) .chat-conversation .chat-message small {
-  font-size: 10px;
-  text-align: right;
-}
-:where(html[data-majlis-ui="client"]) .chat-conversation .chat-message.from-client strong {
-  display: none;
-}
-:where(html[data-majlis-ui="client"]) .chat-conversation > .button {
-  font-size: 12px;
-  background: none;
-  border: 0;
-  padding: 10px;
-  min-height: 36px;
-  width: auto;
-  align-self: center;
-  margin: 0;
-}
-:where(html[data-majlis-ui="client"]) .chat-conversation form {
-  position: fixed;
-  z-index: 22;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #0b0e20;
-  border: 1px solid #ffffff22;
-  border-radius: 26px;
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  width: calc(100% - 20px);
-  max-width: 410px;
-  padding: 3px;
-  bottom: calc(
-    48px + max(var(--safe-bottom), env(safe-area-inset-bottom)) + max(0px, calc(100dvh - var(--viewport-height)))
-  );
-}
-:where(html[data-majlis-ui="client"]) .chat-conversation form .field {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  margin: 0;
-}
-:where(html[data-majlis-ui="client"]) .chat-conversation textarea {
-  min-height: 40px !important;
-  height: 40px;
-  max-height: 110px;
-  background: none !important;
-  border: 0 !important;
-  padding: 10px 12px !important;
-  border-radius: 22px;
-  resize: none;
-  margin: 0;
-}
-:where(html[data-majlis-ui="client"]) .chat-conversation form .button {
-  height: 40px;
-  min-height: 40px;
-  width: 40px;
-  flex: 0 0 40px;
-  border-radius: 50%;
-  padding: 0;
-  margin: 0;
-  font-size: 26px;
-}
-:where(html[data-majlis-ui="client"]) .chat-conversation .chat-disclaimer {
-  font-size: 10px;
-  text-align: center;
-  position: fixed;
-  bottom: calc(
-    104px + max(var(--safe-bottom), env(safe-area-inset-bottom)) + max(0px, calc(100dvh - var(--viewport-height)))
-  );
-  left: 50%;
-  transform: translateX(-50%);
-  width: calc(100% - 24px);
-  max-width: 406px;
-  line-height: 14px;
-  margin: 0;
-  color: #90919c;
 }
 :where(html[data-majlis-ui="client"]) .has-conversation .bottom-nav {
   display: none;
@@ -1781,7 +1667,7 @@ html:where([data-majlis-ui="client"]) {
   margin-inline: -6px;
   width: calc(100% + 12px);
 }
-:where(html[data-majlis-ui="client"]) .home-screen .event-card p {
+:where(html[data-majlis-ui="client"]) .home-screen .event-card :is(p, .event-status) {
   margin-top: 6px;
   font-size: 14px;
   line-height: 1.35;
@@ -1789,18 +1675,6 @@ html:where([data-majlis-ui="client"]) {
 :where(html[data-majlis-ui="client"]) .home-screen .client-next {
   margin-top: 12px;
   padding-top: 12px;
-}
-:where(html[data-majlis-ui="client"]) .chat-conversation .chat-message strong {
-  font-size: 12px;
-  font-weight: 400;
-  color: #a8aec7;
-}
-:where(html[data-majlis-ui="client"]) .chat-conversation .chat-day {
-  font-size: 10px;
-  line-height: 1.4;
-  color: #90919c;
-  align-self: center;
-  margin: 18px 0 5px;
 }
 :where(html[data-majlis-ui="client"]) .home-screen .event-card > .split small {
   font-size: 11px;

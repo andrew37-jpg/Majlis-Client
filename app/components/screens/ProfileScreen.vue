@@ -39,7 +39,7 @@ import { useResource } from "~/composables/useResource.ts";
 import ProductThumb from "~/components/orders/ProductThumb.vue";
 import { receivedDate } from "~/services/received-orders.ts";
 import { useRouter } from "#imports";
-import { money } from "~/services/adapters/order.ts";
+import { money, orderThumbnailItem } from "~/services/adapters/order.ts";
 import { orderLocation } from "~/services/order-navigation.ts";
 import Icon from "~/components/ui/Icon.vue";
 import ResourceState from "~/components/ui/ResourceState.vue";
@@ -55,13 +55,13 @@ onScopeDispose(() => {
     app.views.profile = { month: month.value };
 });
 const completed = useReceivedOrders(service, app.tabViews.received);
+const profileSlot = app.tabViews.profile;
 const {
-  data: profileData,
   error: profileError,
   loading: profileLoading,
   revalidate: loadProfile,
   refreshError: staleProfile,
-} = useResource((signal) => service.profile(signal), app.tabViews.profile);
+} = useResource((signal) => service.profile(signal), profileSlot);
 const {
   data: summary,
   error: summaryError,
@@ -79,8 +79,9 @@ const {
   activeOrders(service, signal), app.tabViews.calendar,
 );
 onMounted(() => {
-  completed.load();
-  loadProfile();
+  completed.enter();
+  if (!profileSlot.fromLogin) loadProfile();
+  profileSlot.fromLogin = false;
   loadSummary();
   loadDeliveries();
 });
@@ -146,14 +147,14 @@ function openDeliveryDay(iso: string) { app.open('day', { date: iso, orders: del
       :error="profileError"
       @retry="loadProfile"
     >
-      <div v-if="profileData" class="identity profile-identity">
-        <UserAvatar :name="profileData.user?.displayName"
-          :user-id="profileData.user?.providerUserId" :user-provider="profileData.user?.provider" />
+      <div v-if="app.profile" class="identity profile-identity">
+        <UserAvatar :name="app.profile.user?.displayName"
+          :user-id="app.profile.user?.providerUserId" :user-provider="app.profile.user?.provider" />
         <span
-          >{{ profileData.user?.displayName || "Имя не указано"
+          >{{ app.profile.user?.displayName || "Имя не указано"
           }}<small
             ><template v-if="orderCountLabel">{{ orderCountLabel }} · </template
-            >ID {{ profileData.user?.providerUserId ?? "—" }}</small
+            >ID {{ app.profile.user?.providerUserId ?? "—" }}</small
           ></span
         >
       </div>
@@ -174,7 +175,9 @@ function openDeliveryDay(iso: string) { app.open('day', { date: iso, orders: del
         <DeliveryCalendar :title="title" :days="days" :has-more="deliveries.hasMore" @shift="shift" @select="openDeliveryDay" />
       </template>
     </ResourceState>
-    <div class="section-label">Полученные заказы</div>
+    <div class="section-label split"><span>Полученные заказы</span>
+      <button v-if="completed.data.value" class="text-button" :disabled="completed.refreshing.value || completed.loading.value" aria-label="Обновить полученные заказы" @click="completed.load()">Обновить</button>
+    </div>
     <ResourceState
       :loading="completed.loading.value"
       :error="completed.error.value"
@@ -187,8 +190,8 @@ function openDeliveryDay(iso: string) { app.open('day', { date: iso, orders: del
         @click="router.push(orderLocation(order.id, 'details', 'profile'))"
       >
         <ProductThumb
-          :name="order.items?.[0]?.name || order.previewName"
-          :image-url="order.items?.[0]?.imageUrl"
+          :name="orderThumbnailItem(order)?.name || order.previewName"
+          :image-url="orderThumbnailItem(order)?.imageUrl"
         />
         <span class="row-content"
           ><strong>{{
@@ -201,7 +204,7 @@ function openDeliveryDay(iso: string) { app.open('day', { date: iso, orders: del
         </span>
       </button>
       <p
-        v-if="completed.data.value && !completed.data.value.items.length"
+        v-if="completed.data.value && !completed.data.value.items.length && !completed.data.value.hasMore"
         class="profile-empty muted"
       >
         Пока нет полученных заказов
@@ -209,6 +212,7 @@ function openDeliveryDay(iso: string) { app.open('day', { date: iso, orders: del
       <button
         v-if="completed.data.value?.hasMore"
         class="text-button accent"
+        :disabled="completed.refreshing.value"
         @click="completed.load(true)"
       >
         Показать ещё
@@ -244,4 +248,4 @@ function openDeliveryDay(iso: string) { app.open('day', { date: iso, orders: del
   </section>
 </template>
 
-<style scoped src="../profile/profile.css"></style>
+<style scoped lang="scss" src="../profile/profile.scss"></style>

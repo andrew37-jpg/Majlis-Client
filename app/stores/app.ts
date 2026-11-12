@@ -1,6 +1,5 @@
 import type { OrderStatus } from "../services/order-status";
 import type { Order, ChatSendState } from "../types/domain";
-import type { ClientProfile } from "../types/api";
 import type { RequestSendState } from "../services/requests";
 import { errorInfo } from "../utils/errors";
 export type OrderSheetType =
@@ -19,7 +18,9 @@ type OtherSheetType =
   | "day"
   | "catalog"
   | "bind";
+import type { CatalogQuestion } from "../types/catalog";
 interface SheetData {
+  productQuestion?: CatalogQuestion;
   order?: Order | null;
   orders?: Order[];
   statuses?: readonly OrderStatus[];
@@ -39,7 +40,7 @@ interface QuestionState {
 import { clearPositions } from "../services/navigation-context.ts";
 import { useHaptics } from "./haptics.ts";
 import { defineStore } from "pinia";
-import { ref, shallowRef } from "vue";
+import { computed, ref, shallowRef } from "vue";
 import { createTabViews } from "../services/tab-views";
 import { useService } from "../composables/useService.ts";
 import { useRouter } from "#imports";
@@ -70,7 +71,7 @@ export const useApp = defineStore("app", () => {
     chatStates = ref<Record<string, ChatSendState>>({}),
     requestStates = ref<Record<string, RequestSendState>>({}),
     questionStates = ref<Record<string, QuestionState>>({}),
-    profile = ref<ClientProfile | null>(null),
+    profile = computed(() => tabViews.value.profile.value),
     sheet = ref<SheetContext | null>(null),
     notice = ref(""),
     selection = ref<Order | null>(null),
@@ -93,7 +94,7 @@ export const useApp = defineStore("app", () => {
     questionStates.value = {};
     requestStates.value = {};
     authorized.value = false;
-    profile.value = selection.value = sheet.value = null;
+    selection.value = sheet.value = null;
     scope.value = "all";
     q.value = status.value = notice.value = "";
     clearTimeout(noticeTimer);
@@ -120,7 +121,6 @@ export const useApp = defineStore("app", () => {
       if (current !== generation) return;
       const result = await service.profile();
       if (current !== generation) return;
-      profile.value = result;
       tabViews.value.profile.value = result;
       if (session.orderId)
         await router.replace({
@@ -133,6 +133,8 @@ export const useApp = defineStore("app", () => {
             : {},
         });
       if (current !== generation) return;
+      tabViews.value.profile.fromLogin =
+        router.currentRoute.value.path === "/profile";
       authorized.value = true;
       haptics.bind(session.user?.id, provider);
       browserSession?.finishLogin?.();
@@ -147,7 +149,7 @@ export const useApp = defineStore("app", () => {
     } catch (e) {
       if (current === generation) {
         service.clearSession();
-        profile.value = null;
+        tabViews.value.profile.value = null;
         authorized.value = false;
         authError.value = authNotice || errorInfo(e).message;
         authStatus.value ??= errorInfo(e).status ?? "authorization";

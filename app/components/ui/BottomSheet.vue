@@ -232,8 +232,6 @@ onBeforeUnmount(() => {
   }
 }
 
-/* Variant rules: keep cascade order explicit. */
-
 .sheet.reference-sheet {
   font-family: var(--font);
   padding: 33px 18px
@@ -274,8 +272,6 @@ onBeforeUnmount(() => {
   z-index: 2;
 }
 
-/* Variant rules: keep cascade order explicit. */
-
 :global(body:has(.reference-sheet) main.app-sheet-depth) {
   transform: none;
   filter: none;
@@ -283,10 +279,6 @@ onBeforeUnmount(() => {
 :global(.sheet-overlay:has(.reference-sheet)) {
   background: rgba(0, 0, 0, 0.45);
 }
-
-/* Variant rules: keep cascade order explicit. */
-
-/* Variant rules: keep cascade order explicit. */
 
 .sheet.about-sheet {
   width: min(100%, 420px);
@@ -357,8 +349,6 @@ onBeforeUnmount(() => {
     600 16px Onest,
     sans-serif;
 }
-
-/* Variant rules: keep cascade order explicit. */
 
 .sheet.stages-sheet {
   width: min(100%, 440px);

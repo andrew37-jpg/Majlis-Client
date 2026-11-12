@@ -63,4 +63,4 @@ onBeforeUnmount(()=>glass?.destroy());
   </nav>
 </template>
 
-<style src="./glass-nav.css"></style>
+<style lang="scss" src="./glass-nav.scss"></style>

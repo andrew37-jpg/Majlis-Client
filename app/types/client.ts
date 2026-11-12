@@ -7,6 +7,7 @@ export interface ClientContext {
   invitationDelivery?: InvitationDeliveryAdapter;
   generalChat?: GeneralChatAdapter;
   service: ClientApi;
+  sdkUnavailable?: boolean;
   configError: string;
   browserSession: BrowserSession | null;
   authNotice: string;

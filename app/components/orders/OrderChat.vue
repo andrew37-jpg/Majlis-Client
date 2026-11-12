@@ -13,6 +13,7 @@ const haptics = useHaptics();
 const props = defineProps({
   presentation: { type: Object as PropType<ChatPresentation>, default: () => ({}) },
   events: { type: Array as PropType<OrderStatusEvent[]>, default: () => [] },
+  draftKey: String,
   emptyPrompt: Boolean,
   conversation: Boolean,
   orderId: { type: String, required: true },
@@ -28,25 +29,13 @@ const {
   readError,
   loading,
   sending,
+  retrySend,
   canSend,
   unread,
   feed,
   refresh,
   submit,
-  markRead,
 } = useOrderChat(props, { app, service, haptics });
-function messageDay(value: string) {
-  const date = new Date(value);
-  return Number.isFinite(date.getTime())
-    ? date.toLocaleDateString("ru-RU", { day: "numeric", month: "long" })
-    : "Дата не указана";
-}
-function messageTime(value: string) {
-  const date = new Date(value);
-  return Number.isFinite(date.getTime())
-    ? date.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })
-    : "—";
-}
 </script>
 <template>
   <ChatConversation
@@ -59,6 +48,8 @@ function messageTime(value: string) {
     :sending="sending"
     :can-send="canSend"
     :error="error"
+    :retry-send="retrySend"
+    :unavailable-note="draftKey && !error ? 'В этом чате нельзя отправить сообщение. Вернитесь к товару и выберите другой активный заказ.' : undefined"
     :read-error="readError"
     :has-more="hasMore"
     :refreshing="refreshing"
@@ -67,13 +58,8 @@ function messageTime(value: string) {
     @more="refresh(true)"
     @refresh="refresh()"
   />
-  <section
-    v-else
-    class="card order-chat"
-    :class="{ 'chat-conversation': conversation }"
-    aria-label="Чат заказа"
-  >
-    <h3 :class="{ 'sr-only': conversation }">
+  <section v-else class="card order-chat" aria-label="Чат заказа">
+    <h3>
       Чат заказа
       <small v-if="unread !== '0'">Непрочитанных: {{ unread }}</small>
     </h3>
@@ -85,40 +71,24 @@ function messageTime(value: string) {
       aria-live="polite"
       aria-label="Сообщения заказа"
     >
-      <template v-for="(m, index) in rows" :key="m.id">
-        <time
-          v-if="
-            conversation &&
-            (index === 0 ||
-              new Date(rows[index - 1]!.createdAt).toLocaleDateString(
-                'ru-RU',
-              ) !== new Date(m.createdAt).toLocaleDateString('ru-RU'))
-          "
-          class="chat-day"
-          :datetime="m.createdAt"
-          >{{ messageDay(m.createdAt) }}</time
+      <article
+        v-for="m in rows"
+        :key="m.id"
+        class="chat-message"
+        :class="{ 'from-client': m.authorRole === 'client' }"
+      >
+        <strong>{{ m.authorName }}</strong>
+        <p>{{ m.text }}</p>
+        <small
+          >{{ new Date(m.createdAt).toLocaleString("ru-RU") }} ·
+          {{ m.status === "sent" ? "Сохранено в чате" : m.status }}</small
         >
-        <article
-          class="chat-message"
-          :class="{ 'from-client': m.authorRole === 'client' }"
-        >
-          <strong>{{ m.authorName }}</strong>
-          <p>{{ m.text }}</p>
-          <small
-            >{{
-              conversation
-                ? messageTime(m.createdAt)
-                : new Date(m.createdAt).toLocaleString("ru-RU")
-            }}
-            · {{ m.status === "sent" ? "Сохранено в чате" : m.status }}</small
-          >
-          <span
-            :data-sequence="String(m.sequence)"
-            class="read-marker"
-            aria-hidden="true"
-          />
-        </article>
-      </template>
+        <span
+          :data-sequence="String(m.sequence)"
+          class="read-marker"
+          aria-hidden="true"
+        />
+      </article>
     </div>
     <p v-if="!loading && !error && !rows.length" class="muted">
       Сообщений пока нет.
@@ -138,7 +108,7 @@ function messageTime(value: string) {
       {{ refreshing ? "Загружаем…" : "Загрузить следующие 50 сообщений" }}
     </button>
     <button
-      v-else-if="!conversation || error || readError"
+      v-else
       class="button"
       :disabled="refreshing"
       @click="refresh()"
@@ -147,32 +117,21 @@ function messageTime(value: string) {
     </button>
     <form @submit.prevent="submit">
       <UiField class="field"
-        ><span :class="{ 'sr-only': conversation }">Сообщение менеджеру</span
+        ><span>Сообщение менеджеру</span
         ><textarea
           v-model="text"
           rows="3"
           :disabled="loading || sending || !canSend"
-          :placeholder="conversation ? 'Сообщение' : 'Напишите сообщение'"
+          placeholder="Напишите сообщение"
         />
       </UiField>
       <button
         class="button primary"
-        :aria-label="
-          conversation
-            ? sending
-              ? 'Отправляем…'
-              : 'Отправить в чат'
-            : undefined
-        "
         :disabled="
           loading || sending || !canSend || (!text.trim() && !emptyPrompt)
         "
       >
-        <template v-if="conversation"
-          ><span aria-hidden="true">↑</span></template
-        ><template v-else>{{
-          sending ? "Отправляем…" : "Отправить в чат"
-        }}</template>
+        {{ sending ? "Отправляем…" : "Отправить в чат" }}
       </button>
     </form>
     <p v-if="!loading && !canSend" class="muted">

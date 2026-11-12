@@ -49,4 +49,4 @@ defineEmits<{ statuses: []; haptics: []; unavailable: [] }>();
     </div>
   </div>
 </template>
-<style scoped src="./profile.css"></style>
+<style scoped lang="scss" src="./profile.scss"></style>

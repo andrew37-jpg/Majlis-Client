@@ -967,4 +967,4 @@ onBeforeUnmount(() => {
     >
   </div>
 </template>
-<style src="./avito.css"></style>
+<style lang="scss" src="./avito.scss"></style>

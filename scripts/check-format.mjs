@@ -26,7 +26,7 @@ const files = [
   "app/composables/useSessionRequestSender.ts",
   "app/services/payment-return.ts",
   "app/stores/app.ts",
-  "app/styles/client-ui.css",
+  "app/styles/client-ui.scss",
   "eslint.config.mjs",
   "package.json",
   "playwright.config.ts",

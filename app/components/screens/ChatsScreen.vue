@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { productDraftKey } from "~/services/product-question";
 import { hasReceiptDate } from "~/services/receipt";
 import { useOrderRefresh } from "~/composables/useOrderRefresh.ts";
 import ChatListItem from "~/components/orders/ChatListItem.vue";
@@ -138,6 +139,18 @@ const selectedOrder = computed(() =>
     ? detail.data.value
     : null,
 );
+const sourceProduct = computed(() =>
+  typeof route.query.product === "string" ? route.query.product : "",
+);
+const draftKey = computed(() =>
+  selected.value && sourceProduct.value
+    ? productDraftKey(
+        selected.value.id,
+        sourceProduct.value,
+        typeof route.query.variant === "string" ? route.query.variant : "",
+      )
+    : undefined,
+);
 function open(order: Order) {
   app.selection = order;
   router.push({ path: "/chats", query: { order: order.id } });
@@ -145,8 +158,15 @@ function open(order: Order) {
 </script>
 <template>
   <template v-if="selected">
-    <button class="back text-button" @click="router.push('/chats')">
-      ‹ Назад
+    <button
+      class="back text-button"
+      @click="
+        sourceProduct
+          ? router.push({ path: '/catalog', query: { product: sourceProduct } })
+          : router.push('/chats')
+      "
+    >
+      {{ sourceProduct ? "‹ К товару" : "‹ Назад" }}
     </button>
     <h1 class="sr-only">Чат заказа</h1>
     <button
@@ -183,7 +203,8 @@ function open(order: Order) {
     />
     <OrderChat
       v-if="selectedOrder"
-      :key="selected.id"
+      :key="draftKey || selected.id"
+      :draft-key="draftKey"
       :order-id="selected.id"
       :events="selectedOrder.statusHistory || []"
       conversation
@@ -288,4 +309,4 @@ function open(order: Order) {
     </button>
   </section>
 </template>
-<style src="../orders/chat-reference.css"></style>
+<style lang="scss" src="../orders/chat-reference.scss"></style>

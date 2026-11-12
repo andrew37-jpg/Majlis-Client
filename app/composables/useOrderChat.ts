@@ -11,17 +11,19 @@ import { ref, computed, nextTick, onMounted, onScopeDispose } from "vue";
 import { createChatSender, mergeMessages } from "../services/chat.ts";
 
 // One instance per mounted order chat. The caller supplies application services.
-export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean}, { app, service, haptics }: ChatContext) {
+export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean;draftKey?:string}, { app, service, haptics }: ChatContext) {
+  const draftKey = props.draftKey || props.orderId;
   const rows = ref<OrderMessage[]>([]),
     text = computed({
-      get: () => app.chatDrafts[props.orderId] || "",
+      get: () => app.chatDrafts[draftKey] || "",
       set: (value) => {
-        app.chatDrafts[props.orderId] = value;
+        app.chatDrafts[draftKey] = value;
       },
     }),
     hasMore = ref(false),
     refreshing = ref(false),
     error = ref(""),
+    retrySend = ref(false),
     readError = ref(""),
     loading = ref(true),
     sending = ref(false),
@@ -103,6 +105,7 @@ export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean}, { app
   async function refresh(advance = false) {
     if (fetching || !alive) return;
     fetching = true;
+    retrySend.value = false;
     refreshing.value = true;
     error.value = "";
     try {
@@ -159,6 +162,11 @@ export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean}, { app
       if (props.emptyPrompt) app.notify("Выберите вопрос или напишите свой");
       return;
     }
+    retrySend.value = false;
+    if (text.value.trim().length > 4000) {
+      error.value = "Сократите сообщение до 4000 символов.";
+      return;
+    }
     sending.value = true;
     error.value = "";
     const draft = text.value;
@@ -175,6 +183,7 @@ export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean}, { app
       await refresh();
     } catch (e) {
       if (alive && version === accessVersion && errorInfo(e).name !== "AbortError") {
+        retrySend.value = true;
         error.value = errorInfo(e).message;
         haptics.play("error");
       }
@@ -202,6 +211,7 @@ export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean}, { app
     readError,
     loading,
     sending,
+    retrySend,
     canSend,
     unread,
     feed,

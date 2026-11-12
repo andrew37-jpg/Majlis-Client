@@ -12,7 +12,7 @@ for (const [width,height] of [[375,812],[768,1024],[1440,900]]) test(`tracker an
  await expect(page.locator('.client-progress .current')).toHaveCount(1);
  await expect(page.locator('.home-dates')).toContainText('3');
  await expect(page.locator('.home-date-caption')).toHaveText('плановое поступление в Москву');
- await expect(page.locator('.event-card p')).toHaveText('В Москве');
+ await expect(page.locator('.event-card .event-status')).toHaveText('В Москве');
  await expect(page.locator('.event-card time')).toHaveCount(0);
  await expect(page.locator('.client-progress-caption')).not.toContainText('cdek');
  await page.screenshot({path:testInfo.outputPath(`status-${width}.png`),fullPage:true});

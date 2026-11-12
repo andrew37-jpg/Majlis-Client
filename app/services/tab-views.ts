@@ -1,3 +1,4 @@
+import { shallowReactive } from "vue";
 import type { CatalogProduct } from "../types/catalog";
 import type {
   ClientCategory,
@@ -26,6 +27,7 @@ export function createCatalogView() {
     query: "",
     submitted: "",
     categories: [] as ClientCategory[],
+    categoriesReadAt: null as number | null,
     pages: new Map<string, CatalogPageView>(),
   };
 }
@@ -35,10 +37,10 @@ export function createTabViews() {
   return {
     catalog: createCatalogView(),
     home: slot<Awaited<ReturnType<typeof loadHomeOrders>>>(),
-    profile: slot<ClientProfile>(),
+    profile: shallowReactive({ value: null as ClientProfile | null, fromLogin: false }),
     summary: slot<ClientOrderCounts>(),
     calendar: slot<Awaited<ReturnType<typeof activeOrders>>>(),
-    received: slot<Awaited<ReturnType<typeof receivedOrderPage>>>(),
+    received: slot<Awaited<ReturnType<typeof receivedOrderPage>> & { readAt: number }>(),
     chats: slot<{
       rows: ReturnType<typeof adaptOrder>[];
       offset: number;

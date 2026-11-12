@@ -176,4 +176,4 @@ main.app-sheet-depth {
 }
 </style>
 
-<style src="~/styles/motion.css"></style>
+<style lang="scss" src="~/styles/motion.scss"></style>

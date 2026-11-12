@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { prepareProductQuestion } from "~/services/product-question";
 import AccountLinkSheet from "./AccountLinkSheet.vue";
 import {
   supplyDateLabel,
@@ -23,7 +24,7 @@ import OrderRows from "../orders/OrderRows.vue";
 import { useApp } from "../../stores/app.ts";
 import { useService } from "~/composables/useService.ts";
 const { service } = useService();
-import { money, dateRange, dateLabel } from "../../services/adapters/order.ts";
+import { money, dateLabel } from "../../services/adapters/order.ts";
 import { useSessionRequestSender } from "~/composables/useSessionRequestSender";
 import { copyText, openExternal } from "../../integrations/telegram/index.ts";
 import { calendarOrders, downloadCalendar } from "../../utils/calendar.ts";
@@ -90,7 +91,9 @@ const titles: Record<string, string> = {
 const title = computed(() =>
   s.value?.type === "payment"
     ? `Оплата ${money(order.value?.total, order.value?.currency)}`
-    : titles[s.value?.type || ""] || "Информация",
+    : s.value?.productQuestion
+      ? "Выберите чат заказа"
+      : titles[s.value?.type || ""] || "Информация",
 );
 function paymentUpdated(updated: Order) {
   const context = s.value;
@@ -129,17 +132,7 @@ watch(s, async (value) => {
   selected.value = [];
   if (!value) return;
   try {
-    if (value.type === "choose") {
-      busy.value = true;
-      const p = await service.orders(
-        { scope: "all", limit: 100, offset: 0 },
-        controller!.signal,
-      );
-      if (g === generation) {
-        orders.value = p.items;
-        hasMoreOrders.value = p.hasMore;
-      }
-    }
+    if (value.type === "choose") await moreOrders();
     if (value.type === "tracking") {
       busy.value = true;
       const t = await service.tracking(value.order.id, controller!.signal);
@@ -169,8 +162,11 @@ async function run(fn: (current: () => void) => Promise<unknown>) {
     if (g === generation) busy.value = false;
   }
 }
+const blockClose = computed(
+  () => (busy.value && !s.value?.productQuestion) || !!accountSheet.value?.busy,
+);
 function close() {
-  if (!busy.value && !accountSheet.value?.busy) app.sheet = null;
+  if (!blockClose.value) app.sheet = null;
 }
 function detail(o: Order) {
   app.sheet = null;
@@ -207,20 +203,28 @@ async function submitCorrection() {
   });
 }
 function moreOrders() {
-  run(async (current) => {
-    const p = await service.orders({
-      scope: "all",
-      limit: 100,
-      offset: orders.value.length,
-    });
+  return run(async (current) => {
+    const p = await service.orders(
+      {
+        scope: s.value?.productQuestion ? "active" : "all",
+        limit: 100,
+        offset: orders.value.length,
+      },
+      controller?.signal,
+    );
     current();
     orders.value.push(...p.items);
-    hasMoreOrders.value = p.hasMore;
+    hasMoreOrders.value = p.hasMore ?? p.items.length === 100;
   });
 }
 function choose(o: Order) {
+  const question = s.value?.productQuestion;
   app.selection = o;
   app.sheet = null;
+  if (question) {
+    const target = prepareProductQuestion(app.chatDrafts, o.id, question);
+    void router.push(target);
+  }
 }
 function saveDelivery(body: DeliverySelection) {
   const context = s.value;
@@ -281,7 +285,7 @@ function exportCalendar() {
     "
     swipe
     :dirty="dirty"
-    :busy="busy || !!accountSheet?.busy"
+    :busy="blockClose"
     @close="close"
     ><p
       v-if="
@@ -426,9 +430,16 @@ function exportCalendar() {
         {{ busy ? "Сохраняем…" : "Отправить менеджеру" }}
       </button>
     </form>
-    <template v-else-if="s.type === 'choose'"
-      ><OrderRows :orders="orders" @select="choose" /><button
-        v-if="hasMoreOrders"
+    <template v-else-if="s.type === 'choose'">
+      <p v-if="s.productQuestion" class="product-question-context">
+        Выберите заказ, в чате которого хотите обсудить
+        <strong>«{{ s.productQuestion.name }}»</strong
+        ><template v-if="s.productQuestion.variant">
+          ({{ s.productQuestion.variant }})</template
+        >.
+      </p>
+      <OrderRows :orders="orders" @select="choose" /><button
+        v-if="hasMoreOrders && !error"
         class="button"
         :disabled="busy"
         @click="moreOrders"
@@ -436,9 +447,20 @@ function exportCalendar() {
         Показать ещё
       </button>
       <p v-if="!orders.length && !busy && !error">
-        Нет заказов для обращения.
-      </p></template
-    >
+        {{
+          s.productQuestion
+            ? "У вас пока нет активных заказов. Написать менеджеру в приложении можно из чата активного заказа."
+            : "Нет заказов для обращения."
+        }}
+      </p>
+      <button
+        v-if="s.productQuestion && !busy && !orders.length"
+        class="button"
+        @click="close"
+      >
+        Вернуться к товару
+      </button>
+    </template>
     <template v-else-if="s.type === 'bind'">
       <p class="muted">
         Привязка по коду пока недоступна. Откройте персональную ссылку менеджера
@@ -558,7 +580,7 @@ function exportCalendar() {
       @click="
         s.type === 'tracking'
           ? app.open('tracking', { order: s.order })
-          : app.open('choose')
+          : moreOrders()
       "
     >
       Попробовать снова
@@ -571,6 +593,11 @@ function exportCalendar() {
 
 <style scoped>
 /* Base content, forms and stage picker. Overrides are consolidated below. */
+
+.product-question-context {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
 
 .sheet-items {
   margin: 16px 0;
@@ -630,8 +657,6 @@ form .button.primary,
   font-weight: 600;
 }
 
-/* Variant rules: keep cascade order explicit. */
-
 form .choice.selected {
   border-color: white;
   /* Global selected choices add a shadow; the reference form deliberately has none. */
@@ -640,8 +665,6 @@ form .choice.selected {
 form .button.primary {
   margin: 0;
 }
-
-/* Variant rules: keep cascade order explicit. */
 
 .sheet-subtitle {
   font-size: 13px;
@@ -677,8 +700,6 @@ form .field {
   margin: 8px 0;
 }
 
-/* Variant rules: keep cascade order explicit. */
-
 form textarea {
   border: 0;
   border-radius: 26px;
@@ -695,8 +716,6 @@ form textarea:placeholder-shown {
   overflow-x: hidden;
   text-overflow: ellipsis;
 }
-
-/* Variant rules: keep cascade order explicit. */
 
 .stage-options {
   display: grid;

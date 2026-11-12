@@ -127,3 +127,24 @@ test("MainButton ignores identical state, updates changed fields only, and stops
   assert.deepEqual(calls.slice(beforeBusy), [["disable"], ["showProgress", false]]);
   binding.destroy(); const destroyed = calls.length; binding.update(state); binding.destroy(); assert.equal(calls.length, destroyed);
 });
+
+test("received tabs reuse a fresh cursor, refresh the loaded prefix and forget revoked rows", async () => {
+  const offsets = [], cache = {value:null};
+  let failure = 0;
+  const service = {
+    orders: async ({offset}) => { offsets.push(offset); return page([{id:String(offset)}],offset===0); },
+    order: async id => { if(failure) throw Object.assign(new Error("failed"),{status:failure}); return {id,delivery:{deliveredAt:"2026-10-01T00:00:00Z"}}; }
+  };
+  const mount = () => { const scope=effectScope();return {scope,tab:scope.run(()=>useReceivedOrders(service,cache))}; };
+  let {scope,tab}=mount();
+  await tab.enter(); scope.stop(); ({scope,tab}=mount());
+  await tab.enter(); await tab.load(true);
+  assert.deepEqual(offsets,[0,1]);
+  scope.stop(); ({scope,tab}=mount()); await tab.enter(); assert.equal(tab.data.value.items.length,2);
+  assert.deepEqual(offsets,[0,1]);
+  cache.value.readAt-=60_001; await tab.enter(); assert.deepEqual(offsets,[0,1,0,1]);
+  failure=503; await tab.load(); assert.equal(tab.refreshError.value,"failed"); assert.equal(tab.data.value.items.length,2);
+  failure=403; await tab.retry(); assert.equal(tab.data.value,null);assert.equal(cache.value,null);
+  failure=0; await tab.retry(); assert.equal(tab.data.value.items.length,1);assert.equal(offsets.at(-1),0);
+  scope.stop();
+});

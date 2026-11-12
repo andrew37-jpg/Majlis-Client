@@ -53,3 +53,12 @@ test("shipping contract drift is not hidden by a passing orders contract", () =>
   assert.equal(report.features.shipping.supported, false);
   assert.equal(report.features.orders.supported, true);
 });
+
+test("local README links point to shipped files", async () => {
+  const {readFile,access} = await import("node:fs/promises");
+  const readme = new URL("../README.md",import.meta.url);
+  const text = await readFile(readme,"utf8");
+  for(const [,href] of text.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
+    if (!/^(?:[a-z]+:|#)/i.test(href)) await access(new URL(href.split("#")[0],readme));
+  }
+});

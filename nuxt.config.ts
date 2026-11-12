@@ -1,6 +1,7 @@
 import { defineNuxtConfig } from "nuxt/config";
 export default defineNuxtConfig({
   ssr: false,
+  spaLoadingTemplate: "./spa-loading-template.html",
   telemetry: false,
   pages: true,
   devtools: { enabled: false },
@@ -18,9 +19,9 @@ export default defineNuxtConfig({
   },
   modules: ["@pinia/nuxt"],
   css: [
-    "~/styles/fonts.css",
-    "~/styles/tokens.css",
-    "~/styles/client-ui.css",
+    "~/styles/fonts.scss",
+    "~/styles/tokens.scss",
+    "~/styles/client-ui.scss",
   ],
   devServer: { host: "127.0.0.1", port: 3001 },
   routeRules: {
@@ -61,14 +62,6 @@ export default defineNuxtConfig({
           content: "width=device-width, initial-scale=1, viewport-fit=cover",
         },
         { name: "theme-color", content: "#101c63" },
-      ],
-      script: [
-        {
-          src:
-            process.env.NUXT_PUBLIC_MESSENGER === "max"
-              ? "https://st.max.ru/js/max-web-app.js"
-              : "https://telegram.org/js/telegram-web-app.js",
-        },
       ],
     },
   },

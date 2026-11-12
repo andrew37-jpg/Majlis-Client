@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  receivedOrders,
+  receivedOrderPage,
   receivedDate,
 } from "../app/services/received-orders.ts";
 import { profileNativeTop } from "../app/integrations/telegram/safe-area.ts";
@@ -16,32 +16,15 @@ test("received excludes terminal orders without an actual delivery date", async 
     order: async (id) => rows.find((o) => o.id === id),
   };
   assert.deepEqual(
-    (await receivedOrders(service)).items.map((o) => o.id),
+    (await receivedOrderPage(service)).items.map((o) => o.id),
     ["received"],
   );
   assert.equal(receivedDate(null), "");
-});
-test("received pagination continues after a page with no delivered orders", async () => {
-  const offsets = [];
-  const service = {
-    orders: async ({ offset }) => {
-      offsets.push(offset);
-      return { items: [{ id: String(offset) }], hasMore: offset === 0 };
-    },
-    order: async (id) => ({
-      id,
-      delivery: id === "1" ? { deliveredAt: "2026-10-15T12:00:00Z" } : null,
-    }),
-  };
-  assert.deepEqual(
-    (await receivedOrders(service, undefined, 2)).items.map((o) => o.id),
-    ["1"],
-  );
-  assert.deepEqual(offsets, [0, 1]);
+  assert.equal(receivedDate("2026-10-15T22:00:00Z"), "16 октября");
 });
 test("a details failure is not presented as an empty received list", async () => {
   await assert.rejects(
-    receivedOrders({
+    receivedOrderPage({
       orders: async () => ({ items: [{ id: "x" }], hasMore: false }),
       order: async () => {
         throw Error("503");
@@ -54,7 +37,7 @@ test("aborted received load performs no requests", async () => {
   const c = new AbortController();
   c.abort();
   await assert.rejects(
-    receivedOrders(
+    receivedOrderPage(
       { orders: () => assert.fail("request after abort") },
       c.signal,
     ),

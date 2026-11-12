@@ -1,7 +1,7 @@
 {
   "overrides": [
     {
-      "files": "app/styles/client-ui.css",
+      "files": "app/styles/client-ui.scss",
       "options": { "printWidth": 120 }
     }
   ]

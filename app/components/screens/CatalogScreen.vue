@@ -9,5 +9,8 @@ const props = defineProps({ catalog: Object as PropType<Partial<CatalogProps>> }
 const { service } = useService();
 </script>
 <template>
-  <CatalogExperience v-bind="props.catalog || { remoteSource: service, sessionView: app.tabViews.catalog }" />
+  <CatalogExperience
+    v-bind="props.catalog || { remoteSource: service, sessionView: app.tabViews.catalog }"
+    @question="app.open('choose', { productQuestion: $event })"
+  />
 </template>

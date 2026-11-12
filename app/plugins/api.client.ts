@@ -1,14 +1,26 @@
-import { defineNuxtPlugin, useRuntimeConfig } from '#imports';
+import { addRouteMiddleware, defineNuxtPlugin, navigateTo, useRuntimeConfig } from '#imports';
 import { createHttp } from '~/services/api/http.ts';
 import { createApi } from '~/services/api/client.ts';
 import { configurationError } from '~/services/api/config.ts';
 import { createBrowserSession, consumeAuthError, browserLoginUrl } from '~/services/api/browser-session.ts';
 import { isPublicOrderRoute } from '~/services/open-order.ts';
 import { setMessengerProvider } from '~/integrations/messenger.ts';
-export default defineNuxtPlugin(() => {
+import { loadMessengerSdk } from "~/integrations/messenger-sdk";
+export default defineNuxtPlugin(async () => {
   const config = useRuntimeConfig().public;
   const provider = ['telegram','max'].includes(config.messenger) ? config.messenger : 'telegram';
   setMessengerProvider(provider);
+  const publicEntry = isPublicOrderRoute(location.pathname);
+  let sdkError = "";
+  if (publicEntry) {
+    // A later SPA navigation into a protected route needs a fresh auth bootstrap.
+    addRouteMiddleware("public-entry-exit", to => {
+      if (!isPublicOrderRoute(to.path)) return navigateTo(location.origin + to.fullPath, {external: true, replace: true});
+    }, {global: true});
+  } else {
+    try { await loadMessengerSdk(provider); }
+    catch (error) { sdkError = (error as Error).message; }
+  }
   const sdk = provider === 'max' ? window.WebApp : window.Telegram?.WebApp;
   const native = typeof sdk?.initData === 'string' && !!sdk.initData.trim();
   const unauthorized = () => window.dispatchEvent(new Event('majlis:unauthorized'));
@@ -44,7 +56,8 @@ export default defineNuxtPlugin(() => {
     onUnauthorized:unauthorized,
   });
   return {provide:{client:{
-    configError:configurationError(config.apiBaseUrl,config.messenger),
+    sdkUnavailable: !!sdkError,
+    configError:sdkError || configurationError(config.apiBaseUrl,config.messenger),
     orderWidgetEnabled: String(config.orderWidgetEnabled) === "true",
     service:createApi(http,provider), browserSession,
     authNotice,

@@ -7,6 +7,7 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router';
 import { errorInfo } from '../utils/errors';
 import { ref, computed, watch, onScopeDispose } from "vue";
 import {
+  iphoneSeries,
   catalogProduct,
   catalogNewProducts,
 } from "../services/adapters/catalog.ts";
@@ -45,12 +46,12 @@ export function useCatalog(props: Pick<CatalogProps,"remoteSource"|"items"|"acce
     detailController: AbortController | undefined,
     categoryController: AbortController | undefined;
   let referenceSource = props.remoteSource;
-  let references = referenceSource && createCatalogReferenceData(referenceSource);
+  let references = referenceSource && createCatalogReferenceData(referenceSource, Date.now, view);
   function referenceData() {
     if (referenceSource !== props.remoteSource) {
       references?.dispose();
       referenceSource = props.remoteSource;
-      references = referenceSource && createCatalogReferenceData(referenceSource);
+      references = referenceSource && createCatalogReferenceData(referenceSource, Date.now, view);
     }
     if (!references) throw new Error("Каталог недоступен");
     return references;
@@ -142,7 +143,7 @@ export function useCatalog(props: Pick<CatalogProps,"remoteSource"|"items"|"acce
       do {
         const request = { ...params, offset };
         page = isNewCategory
-          ? await catalogNewProducts(props.remoteSource, request, filter.value, signal)
+          ? await catalogNewProducts(props.remoteSource, request, filter.value, signal, Number(view.pages.get(JSON.stringify(["", "Все", sort.value]))?.total))
           : await props.remoteSource.products(request, signal);
         if (current !== generation) return;
         result.push(...page.items.map(catalogProduct));
@@ -185,11 +186,18 @@ export function useCatalog(props: Pick<CatalogProps,"remoteSource"|"items"|"acce
       categories.value = result;
       view.categories = result;
     } catch (e) {
-      if (!controller.signal.aborted && categoryController === controller && errorInfo(e).name !== "AbortError") categoryError.value = errorInfo(e).message;
+      if (!controller.signal.aborted && categoryController === controller && errorInfo(e).name !== "AbortError") {
+        const issue = errorInfo(e);
+        categoryError.value = issue.message;
+        if ([401, 403, 404].includes(Number(issue.status))) {
+          view.categories = categories.value = [];
+          view.categoriesReadAt = null;
+        }
+      }
     }
   }
   async function loadModels(currentProduct: CatalogProduct, signal: AbortSignal, force = false) {
-    const series = currentProduct.name.match(/^iPhone\s+(\d+)(?=\s|$)/i)?.[1];
+    const series = iphoneSeries(currentProduct.name);
     modelRows.value = [currentProduct];
     modelError.value = "";
     if (!series) return;

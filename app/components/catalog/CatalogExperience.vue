@@ -9,14 +9,19 @@ import ProductColorSelector from "~/components/catalog/ProductColorSelector.vue"
 import UiInlineError from "~/components/ui/UiInlineError.vue";
 import type { createCatalogView } from "~/services/tab-views";
 import type { PropType } from "vue";
-import type { CatalogProduct, CatalogProps, CartItem } from "~/types/catalog";
+import type {
+  CatalogProduct,
+  CatalogProps,
+  CatalogQuestion,
+  CartItem,
+} from "~/types/catalog";
 import { errorInfo } from "~/utils/errors";
 import { ref, computed, watch } from "vue";
 import { useRoute, useRouter } from "#imports";
 import { useCatalog } from "~/composables/useCatalog.ts";
 import ProductImage from "~/components/orders/ProductImage.vue";
-import { catalogSwatch } from "~/services/adapters/catalog.ts";
-import { money } from "~/services/adapters/order.ts";
+import { catalogSwatch, iphoneSeries } from "~/services/adapters/catalog.ts";
+import { decimalMoney as money } from "~/services/decimal.ts";
 import Icon from "~/components/ui/Icon.vue";
 import BottomSheet from "~/components/ui/BottomSheet.vue";
 
@@ -32,6 +37,7 @@ const props = defineProps({
   checkout: Function as PropType<CatalogProps["checkout"]>,
 });
 const emit = defineEmits<{
+  question: [question: CatalogQuestion];
   contact: [product: CatalogProduct | null | undefined];
 }>();
 const route = useRoute(),
@@ -242,11 +248,7 @@ function accessoryDetails(a: CatalogProduct) {
   sheet.value = "accessory";
 }
 async function addProduct() {
-  if (props.remoteSource) {
-    notice.value =
-      "Добавление в корзину пока недоступно: сервер не предоставляет эту операцию.";
-    return;
-  }
+  if (props.remoteSource) return;
   const p = product.value;
   if (!p) return;
   const mem = p.memories?.[memory.value]?.label || "",
@@ -279,7 +281,18 @@ function decrease(row: CartItem) {
 }
 function contactProduct() {
   if (props.remoteSource) {
-    router.push("/manager");
+    const item = product.value;
+    if (!item) return;
+    emit("question", {
+      productId: item.id,
+      name: item.name,
+      variant: [
+        item.memories[memory.value]?.label,
+        item.colors[color.value]?.name,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+    });
     return;
   }
   if (props.contact) {
@@ -502,12 +515,12 @@ async function submitCheckout() {
             дня оплаты
           </p>
           <label
-            v-if="!remoteSource || /^iPhone\s+\d+(?=\s|$)/i.test(product.name)"
+            v-if="!remoteSource || iphoneSeries(product.name)"
             class="option-label"
             >Модель</label
           >
           <ProductModelSelector
-            v-if="!remoteSource || /^iPhone\s+\d+(?=\s|$)/i.test(product.name)"
+            v-if="!remoteSource || iphoneSeries(product.name)"
             :product="product"
             :models="
               remoteSource
@@ -649,27 +662,29 @@ async function submitCheckout() {
               {{ label }}<Icon name="arrow" />
             </button>
           </div>
-          <button class="product-contact" @click="contactProduct">
+          <button
+            class="product-contact"
+            :class="{ 'commerce-button primary': remoteSource }"
+            @click="contactProduct"
+          >
             <Icon name="chat" /> Вопрос менеджеру об этом товаре</button
           ><UiButton
             class="commerce-button primary"
-            :disabled="!!remoteSource"
+            v-if="!remoteSource"
             @click="addProduct"
           >
-            {{ remoteSource ? "В корзину недоступно" : "В корзину ·" }}
+            В корзину ·
             {{
-              remoteSource
-                ? ""
-                : fmt(
-                    Number(price) +
-                      accessories
-                        .filter((a) => extras.includes(a.id))
-                        .reduce((s, a) => s + Number(a.price), 0),
-                  )
+              fmt(
+                Number(price) +
+                  accessories
+                    .filter((a) => extras.includes(a.id))
+                    .reduce((sum, a) => sum + Number(a.price), 0),
+              )
             }}
           </UiButton>
           <p v-if="remoteSource" class="muted">
-            Оформление из каталога пока недоступно на сервере.
+            Вы сможете написать менеджеру в чате своего заказа.
           </p></template
         >
         <template v-else
@@ -776,4 +791,4 @@ async function submitCheckout() {
     </BottomSheet>
   </section>
 </template>
-<style src="./catalog.css"></style>
+<style lang="scss" src="./catalog.scss"></style>

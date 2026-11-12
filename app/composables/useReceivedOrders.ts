@@ -1,47 +1,55 @@
 import type { OrdersReader } from "../types/domain";
+import type { Snapshot } from "../services/tab-views";
 import { receivedOrderPage } from "../services/received-orders";
 import { useResource } from "./useResource";
 
-import type { Snapshot } from "../services/tab-views";
+type Page = Awaited<ReturnType<typeof receivedOrderPage>> & { readAt: number };
+const freshFor = 60_000;
+
 export function useReceivedOrders(
   service: Pick<OrdersReader, "orders" | "order">,
-  saved?: Snapshot<Awaited<ReturnType<typeof receivedOrderPage>>>,
+  saved?: Snapshot<Page>,
 ) {
-  let snapshot: Awaited<ReturnType<typeof receivedOrderPage>> = saved?.value ?? {
-    items: [],
-    hasMore: true,
-    nextOffset: 0,
-  };
+  let local: Page | null = null;
+  const current = () => saved ? saved.value : local;
   let appendOnRetry = false;
   const resource = useResource(async (signal, append: boolean) => {
-    const items = new Map(
-      (append ? snapshot.items : []).map((order) => [order.id, order]),
-    );
-    const target = append || !saved?.value ? 0 : snapshot.nextOffset;
-    let offset = append ? snapshot.nextOffset : 0;
+    const previous = current();
+    const items = new Map((append ? previous?.items ?? [] : []).map(order => [order.id, order]));
+    const target = !append && saved ? previous?.nextOffset ?? 0 : 0;
+    let offset = append ? previous?.nextOffset ?? 0 : 0;
     let page;
     do {
       page = await receivedOrderPage(service, signal, offset);
       signal.throwIfAborted();
+      if (page.hasMore && page.nextOffset <= offset)
+        throw new Error("Не удалось загрузить следующую страницу заказов.");
       for (const order of page.items) items.set(order.id, order);
       offset = page.nextOffset;
     } while (page.hasMore && offset < target);
+    // Appending confirms only the new page; it doesn't renew the older pages.
     const result = {
-      ...page,
-      items: [...items.values()].sort(
-        (a, b) =>
-          Date.parse(b.delivery?.deliveredAt || "") -
-          Date.parse(a.delivery?.deliveredAt || ""),
-      ),
+      ...page, readAt: append && previous ? previous.readAt : Date.now(),
+      items: [...items.values()].sort((a, b) =>
+        Date.parse(b.delivery?.deliveredAt || "") - Date.parse(a.delivery?.deliveredAt || "")),
     };
-    // Commit the cursor only after the entire page, including details, succeeds.
-    snapshot = result;
+    if (!saved) local = result;
     return result;
   }, saved);
-  function load(append = false) {
-    if (append && (resource.loading.value || resource.refreshing.value || !snapshot.hasMore)) return;
-    appendOnRetry = append;
-    return saved ? resource.revalidate(append) : resource.load(append);
+  async function load(append = false) {
+    if (resource.loading.value || resource.refreshing.value) return;
+    if (append && current()?.hasMore === false) return;
+    appendOnRetry = append && !!current();
+    await (saved ? resource.revalidate(appendOnRetry) : resource.load(appendOnRetry));
+    // A permission error invalidates both the rows and the cursor.
+    if ([401,403,404].includes(Number(resource.status.value))) {
+      local = null;
+      appendOnRetry = false;
+    }
   }
-  return { ...resource, load, retry: () => load(appendOnRetry) };
+  function enter() {
+    if (saved?.value && Date.now() - saved.value.readAt < freshFor) return;
+    return load();
+  }
+  return { ...resource, enter, load, retry: () => load(appendOnRetry) };
 }

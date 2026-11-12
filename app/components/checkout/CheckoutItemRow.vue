@@ -19,4 +19,4 @@ defineEmits<{ open: [] }>();
     <strong>{{ amount }}</strong>
   </button>
 </template>
-<style scoped src="./live-theme.css"></style>
+<style scoped lang="scss" src="./live-theme.scss"></style>

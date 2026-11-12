@@ -46,4 +46,4 @@ Expose headers X-Total-Count, X-Has-More; OPTIONS до Bearer-проверки. 
 - Проверить Telegram → создать код; MAX → принять; исходный аккаунт → проверить кандидата и подтвердить. Отдельно 410 и cancel. Cancel не unlink.
 - Проверить iOS/Android/Desktop WebView, BackButton, safe areas, клавиатуру, внешние ссылки, переходы и перезагрузку вложенного маршрута.
 
-Локальные проверки перечислены в VERIFICATION.md. Реальный авторизованный backend, его CORS и Telegram/MAX WebView пока не подтверждены.
+Прежние результаты локальных проверок собраны в [архиве](docs/archive/VERIFICATION.md). Реальный авторизованный backend, его CORS и Telegram/MAX WebView пока не подтверждены.

@@ -158,23 +158,23 @@ function sheet(type: "items") {
           class="card event-card event-link"
           @click="detail()"
         >
-          <div class="split">
+          <span class="split">
             <small>{{ presentation.lastEvent?.event.statusCode === order.statusCode ? "Последнее событие" : "Текущий статус" }}</small>
             <time v-if="presentation.lastEvent && presentation.lastEvent.event.statusCode === order.statusCode && homeEventTime(presentation.lastEvent.startedAt) !== '—'"
               :datetime="presentation.lastEvent.startedAt">{{ homeEventTime(presentation.lastEvent.startedAt) }}</time>
-          </div>
-          <p>{{ orderStatusLabel(order.statusCode) }}</p>
-          <div v-if="nextStep" class="client-next">
-            <div class="home-next-stage">
+          </span>
+          <span class="event-status">{{ orderStatusLabel(order.statusCode) }}</span>
+          <span v-if="nextStep" class="client-next">
+            <span class="home-next-stage">
               <small>Дальше</small>
               <strong>{{ nextStep.label }}</strong>
-            </div>
-            <div v-if="nextStep.workingDayValue" class="home-next-days"
+            </span>
+            <span v-if="nextStep.workingDayValue" class="home-next-days"
               :aria-label="`${nextStep.description} графика поставки`">
               <small>{{ nextStep.workingDayLabel }}</small>
               <b>{{ nextStep.workingDayValue }}</b>
-            </div>
-          </div>
+            </span>
+          </span>
         </button>
         <template v-if="activeOrders.length"
           ><div class="section-label split">
@@ -308,7 +308,7 @@ function sheet(type: "items") {
   line-height: 1.3;
   color: var(--muted);
 }
-.home-screen .event-card p {
+.home-screen .event-card :is(p, .event-status) {
   font-size: 16px;
   font-weight: 400;
   overflow-wrap: anywhere;
@@ -319,6 +319,7 @@ function sheet(type: "items") {
   gap: 12px;
   align-items: end;
 }
+.event-status { display: block; }
 .home-next-stage, .home-next-days {
   display: flex;
   flex-direction: column;

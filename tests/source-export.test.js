@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +34,11 @@ test("source ZIP includes runtime server/deploy files and omits local credential
     const required = [
       ".nvmrc",
       ".github/workflows/ci.yml",
+      ".run/MAJLIS Nuxt.run.xml",
+      ".run/MAJLIS API.run.xml",
+      ".run/MAJLIS Verify.run.xml",
+      "BROWSER_AUTH.md",
+      "docs/archive/README.md",
       "nuxt.config.ts",
       "package-lock.json",
       "server/routes/api/[...path].ts",
@@ -105,6 +116,63 @@ test("export filters nested private files and includes allowed untracked source"
       "integrations/telegram-widget/sender.mjs",
     ])
       assert.ok(paths.includes("majlis-client/" + name));
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+test("a folder without .git exports current sources and can be repackaged", () => {
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  const temp = mkdtempSync(join(tmpdir(), "majlis-no-git-"));
+  const pack = (cwd, name) => {
+    const zip = join(temp, name + ".zip");
+    execFileSync(process.execPath, ["scripts/package-frontend.mjs", zip], {
+      cwd,
+    });
+    const files = JSON.parse(
+      execFileSync("unzip", ["-p", zip, "majlis-client/SOURCE_MANIFEST.json"], {
+        encoding: "utf8",
+      }),
+    ).files;
+    return { zip, files };
+  };
+  try {
+    const seed = pack(root, "seed");
+    execFileSync("unzip", ["-q", seed.zip, "-d", temp]);
+    const cwd = join(temp, "majlis-client");
+    const manifest = join(cwd, "SOURCE_MANIFEST.json");
+    rmSync(manifest);
+    assert.deepEqual(pack(cwd, "without-manifest").files, seed.files);
+
+    writeFileSync(
+      manifest,
+      JSON.stringify({ files: [{ path: "obsolete.ts" }] }),
+    );
+    writeFileSync(join(cwd, "app/new-source.ts"), "export const value = 1;\n");
+    writeFileSync(join(cwd, "app/.gitignore"), "scratch.json\n");
+    writeFileSync(join(cwd, "app/scratch.json"), "{}");
+    writeFileSync(join(cwd, ".env"), "EXAMPLE=fixture\n");
+    const updated = pack(cwd, "updated");
+    assert.deepEqual(
+      updated.files.filter((f) => f.path !== "app/new-source.ts"),
+      seed.files,
+    );
+    assert.equal(
+      updated.files.find((f) => f.path === "app/new-source.ts")?.sha256,
+      createHash("sha256").update("export const value = 1;\n").digest("hex"),
+    );
+    const entries = execFileSync("unzip", ["-Z1", updated.zip], {
+      encoding: "utf8",
+    }).split("\n");
+    for (const path of [".env", "app/scratch.json", "obsolete.ts"])
+      assert.ok(!entries.includes("majlis-client/" + path));
+    assert.equal(existsSync(join(cwd, ".git")), false);
+    const unpacked = join(temp, "unpacked");
+    execFileSync("unzip", ["-q", updated.zip, "-d", unpacked]);
+    assert.deepEqual(
+      pack(join(unpacked, "majlis-client"), "repacked").files,
+      updated.files,
+    );
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }

@@ -20,7 +20,6 @@ import {
   splitMoneyLabel,
 } from "~/services/adapters/order.ts";
 import { checkoutDecision } from "~/services/checkout.ts";
-import { supplyDateParts } from "~/services/order-presentation.ts";
 import { paymentState } from "~/services/payments.ts";
 import { runPaymentCommand } from "~/services/payment-command.ts";
 import { orderEntryView, orderLocation } from "~/services/order-navigation.ts";
@@ -74,7 +73,6 @@ const priceExpiry = computed(() => {
   return raw && Number.isFinite(Date.parse(raw)) ? new Date(raw) : null;
 });
 const paid = computed(() => state.value.paid);
-const paidDate = computed(() => supplyDateParts(order.value));
 const pickup = ref<CdekPickupPoint | null>(null);
 const deliveryLabel = computed(() =>
   deliveryTitle(order.value, pickup.value?.address),
@@ -354,6 +352,10 @@ async function retryPayment() {
   );
   if (order.value) app.open("payment", { order: order.value });
 }
+function openRecipientCorrection() {
+  sheet.value = null;
+  if (order.value) app.open("correction", { order: order.value });
+}
 function backEvent(e: Event) {
   if (
     order.value?.source === "avito" &&
@@ -517,10 +519,10 @@ function product(i: OrderItem) {
           @click="sheet = 'after'"
         >
           <span class="buyer-icon"><Icon name="shield" /></span>
-          <div class="buyer-grow">
+          <span class="buyer-grow">
             <b>Что будет после оплаты</b
             ><small>Этапы выполнения заказа и связь с менеджером</small>
-          </div>
+          </span>
           <Icon name="arrow" />
         </button>
         <button class="buyer-textlink" @click="change('chat')">
@@ -772,10 +774,7 @@ function product(i: OrderItem) {
       <p class="buyer-sub">Для изменения данных свяжитесь с менеджером.</p>
       <button
         class="buyer-button buyer-primary"
-        @click="
-          sheet = null;
-          if (order) app.open('correction', { order });
-        "
+        @click="openRecipientCorrection"
       >
         Передать исправления менеджеру
       </button></template
@@ -810,7 +809,7 @@ function product(i: OrderItem) {
     >
   </BottomSheet>
 </template>
-<style scoped src="./live-theme.css"></style>
+<style scoped lang="scss" src="./live-theme.scss"></style>
 
 <style scoped>
 .buyer-phone.outcome-host {
