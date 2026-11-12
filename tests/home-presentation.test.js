@@ -18,6 +18,12 @@ test("supported home states keep their layouts; unapproved terminal codes remain
       kinds[i - 1],
     );
 });
+test("a completed order can be featured without forecasting a future arrival", () => {
+  const view = homePresentation({ statusCode: "completed", isCompleted: true });
+  assert.equal(view.kind, "received");
+  assert.equal(view.statusPill, "Получен");
+  assert.equal(view.next, null);
+});
 test("refund alone does not imply cancellation and payment never overrides delivered/completed status", () => {
   assert.equal(
     homePresentation({ paymentStatus: "refunded", isCompleted: false }).kind,

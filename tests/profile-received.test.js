@@ -4,9 +4,10 @@ import {
   receivedOrderPage,
   receivedDate,
 } from "../app/services/received-orders.ts";
-test("received excludes terminal orders without an actual delivery date", async () => {
+test("receipt is confirmed by the completed status or delivery date, never by cancellation alone", async () => {
   const rows = [
-    { id: "cancelled", delivery: null },
+    { id: "cancelled", statusCode: "cancelled", delivery: { deliveredAt: "2026-10-15T12:00:00Z" } },
+    { id: "manual", statusCode: "completed", delivery: null },
     { id: "bad", delivery: { deliveredAt: "invalid" } },
     { id: "received", delivery: { deliveredAt: "2026-10-15T12:00:00Z" } },
   ];
@@ -16,7 +17,7 @@ test("received excludes terminal orders without an actual delivery date", async 
   };
   assert.deepEqual(
     (await receivedOrderPage(service)).items.map((o) => o.id),
-    ["received"],
+    ["manual", "received"],
   );
   assert.equal(receivedDate(null), "");
   assert.equal(receivedDate("2026-10-15T22:00:00Z"), "16 октября");

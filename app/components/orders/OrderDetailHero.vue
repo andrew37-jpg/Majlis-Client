@@ -4,6 +4,7 @@ import type { Order } from "~/types/domain";
 import type { PropType } from "vue";
 import { computed } from "vue";
 import { detailPresentation } from "~/services/order-detail-presentation.ts";
+import { hasReceiptDate } from "~/services/receipt";
 import { orderArrival, supplyDateLabel } from "~/services/order-dates.ts";
 import { dateParts } from "~/services/order-presentation.ts";
 import {
@@ -74,7 +75,7 @@ const amount = computed(() =>
       <span v-else-if="view.kind === 'transit'"
         >{{ view.stage }}</span
       >
-      <span v-else-if="view.kind === 'received'">{{
+      <span v-else-if="view.kind === 'received' && hasReceiptDate(order.delivery?.deliveredAt)">{{
         eventDate(order.delivery?.deliveredAt)
       }}</span>
     </div>

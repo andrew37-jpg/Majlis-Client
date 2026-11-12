@@ -1,11 +1,11 @@
-import { hasReceiptDate } from "./receipt.ts";
+import { hasReceiptDate, isReceivedOrder } from "./receipt.ts";
 import type { OrdersReader } from "../types/domain";
 const receiptFormatter = new Intl.DateTimeFormat("ru-RU", {
   day: "numeric",
   month: "long",
   timeZone: "Europe/Moscow",
 });
-// Completed includes other terminal outcomes. Only actual delivery qualifies.
+// The completed list also includes cancellations.
 export async function receivedOrderPage(
   service: Pick<OrdersReader, "orders" | "order">,
   signal?: AbortSignal,
@@ -24,7 +24,7 @@ export async function receivedOrderPage(
       result.items.slice(i, i + 4).map((o) => service.order(o.id, signal)),
     );
     for (const order of details) {
-      if (hasReceiptDate(order.delivery?.deliveredAt) && !seen.has(order.id)) {
+      if (isReceivedOrder(order) && !seen.has(order.id)) {
         seen.add(order.id);
         items.push(order);
       }

@@ -50,6 +50,7 @@ const amount = computed(() =>
     <h1 v-else-if="view.kind === 'checking'" class="home-message">
       Проверяем<br />оплату
     </h1>
+    <h1 v-else-if="view.kind === 'received'" class="home-message">Получен</h1>
     <h1 v-else-if="view.kind === 'ready'" class="home-message">
       Можно<br />забирать
     </h1>
@@ -72,7 +73,7 @@ const amount = computed(() =>
         class="home-pill"
         :class="{
           'home-pill-green':
-            view.kind === 'ready',
+            view.kind === 'ready' || view.kind === 'received',
           'home-pill-payment': view.kind === 'payment',
         }"
         >{{

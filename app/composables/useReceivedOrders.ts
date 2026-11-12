@@ -31,7 +31,7 @@ export function useReceivedOrders(
     const result = {
       ...page, readAt: append && previous ? previous.readAt : Date.now(),
       items: [...items.values()].sort((a, b) =>
-        Date.parse(b.delivery?.deliveredAt || "") - Date.parse(a.delivery?.deliveredAt || "")),
+        (Date.parse(b.delivery?.deliveredAt || "") || 0) - (Date.parse(a.delivery?.deliveredAt || "") || 0)),
     };
     if (!saved) local = result;
     return result;

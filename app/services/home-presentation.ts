@@ -1,4 +1,4 @@
-import { hasReceiptDate } from "./receipt.ts";
+import { isReceivedOrder } from "./receipt.ts";
 import type { Order } from "../types/domain";
 import { orderPaymentAction } from "./order-navigation.ts";
 import { orderStatus, orderStatusLabel } from "./order-status.ts";
@@ -11,21 +11,13 @@ import { calendarDate, eventDate } from "./adapters/order.ts";
 export function homePresentation(order?: Order | null) {
   const progress = orderProgress(order);
   const payment = orderPaymentAction(order);
-  const cancelled =
-    orderStatus(order?.statusCode).kind === "cancelled";
-  const ready =
-    !hasReceiptDate(order?.delivery?.deliveredAt) &&
-    orderStatus(order?.statusCode).kind === "ready";
-  const kind =
-    payment === "check"
-      ? "checking"
-      : payment === "pay"
-        ? "payment"
-        : cancelled
-          ? "cancelled"
-          : ready
-            ? "ready"
-            : orderStatus(order?.statusCode).kind === "unknown" ? "unknown" : "transit";
+  const status = orderStatus(order?.statusCode);
+  const received = status.kind === "received" || (order?.isCompleted && isReceivedOrder(order));
+  const kind = received ? "received"
+    : payment === "check" ? "checking"
+    : payment === "pay" ? "payment"
+    : status.kind === "payment" ? "transit"
+    : status.kind;
   const step = progress.steps[progress.current];
   const lastEvent = statusHistoryRows(order?.statusHistory, order?.statusCode).at(-1);
   return {
@@ -33,10 +25,10 @@ export function homePresentation(order?: Order | null) {
     progress,
     lastEvent,
     eventLabel: orderStatusLabel(lastEvent?.event.statusCode || order?.statusCode),
-    statusPill: order?.statusCode === "confirmed" ? "Подтверждён"
+    statusPill: received ? "Получен" : order?.statusCode === "confirmed" ? "Подтверждён"
       : progress.current >= 0 ? "Поставка" : orderStatusLabel(order?.statusCode),
     step,
-    refunded: cancelled && paymentState(order).refunded,
+    refunded: kind === "cancelled" && paymentState(order).refunded,
     stage: progress.awaitingSupply
       ? "Подготовка к поставке" : order?.statusCode === "confirmed"
       ? `${progress.total} этапов поставки` : orderStageLabel(order),

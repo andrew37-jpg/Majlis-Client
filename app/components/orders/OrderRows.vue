@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { hasReceiptDate } from "~/services/receipt";
+import { hasReceiptDate, isReceivedOrder } from "~/services/receipt";
 import { orderDestination } from "~/services/order-destination.ts";
 import { orderArrival } from "~/services/order-dates.ts";
 import { computed, type PropType } from "vue";
@@ -10,13 +10,20 @@ import { eventDate, orderThumbnailItem } from "~/services/adapters/order.ts";
 const props = defineProps({ orders: Array as PropType<Order[]>, home: Boolean });
 defineEmits<{ "select": [order: Order] }>();
 const rows = computed(() => (props.orders || []).map(order => {
-  const delivered = hasReceiptDate(order.delivery?.deliveredAt);
+  const received = order.isCompleted && isReceivedOrder(order);
+  const deliveredAt = order.delivery?.deliveredAt;
+  const arrival = orderArrival(order);
+  let value = arrival.label;
+  if (order.isCompleted) {
+    value = props.home ? "" : order.statusName || "";
+    if (props.home && received && hasReceiptDate(deliveredAt)) value = eventDate(deliveredAt);
+  }
   const count = Number(order.quantityCount);
   return {
     order,
     thumbnail: orderThumbnailItem(order),
-    arrival: orderArrival(order),
-    status: props.home ? delivered ? "Получен" : orderStageLabel(order) : order.statusName,
+    arrival, value,
+    status: props.home ? received ? "Получен" : orderStageLabel(order) : order.statusName,
     count: Number.isSafeInteger(count) && count > 1 ? count : null,
   };
 }));
@@ -24,7 +31,7 @@ const rows = computed(() => (props.orders || []).map(order => {
 <template>
   <div class="card rows" :class="{ 'home-order-rows': home }">
     <button
-      v-for="{ order: o, thumbnail, status, count, arrival } in rows"
+      v-for="{ order: o, thumbnail, status, count, arrival, value } in rows"
       :key="o.id"
       class="row"
       :class="{ 'home-completed-row': home && o.isCompleted }"
@@ -40,13 +47,7 @@ const rows = computed(() => (props.orders || []).map(order => {
             status
           }}<template v-if="!home"> · {{ o.number }}</template></small
         ><span class="order-row-destination">{{ orderDestination(o).label }}</span></span
-      ><b class="row-value">{{
-        o.isCompleted
-          ? home && hasReceiptDate(o.delivery?.deliveredAt)
-            ? eventDate(o.delivery.deliveredAt)
-            : o.statusName
-          : arrival.label
-      }}<small v-if="!o.isCompleted && arrival.source === 'supply'" class="row-date-context">склад Москва</small></b>
+      ><b v-if="value" class="row-value">{{ value }}<small v-if="!o.isCompleted && arrival.source === 'supply'" class="row-date-context">склад Москва</small></b>
     </button>
   </div>
 </template>

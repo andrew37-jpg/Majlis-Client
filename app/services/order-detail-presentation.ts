@@ -1,4 +1,4 @@
-import { hasReceiptDate } from "./receipt.ts";
+import { isReceivedOrder } from "./receipt.ts";
 import { paymentState } from "./payments.ts";
 import { statusHistoryRows } from "./order-schedule.ts";
 import type { Order } from "../types/domain";
@@ -11,9 +11,8 @@ import {
 } from "./order-status.ts";
 export function detailPresentation(order?: Order | null) {
   const base = homePresentation(order);
-  const delivered = hasReceiptDate(order?.delivery?.deliveredAt);
   const payment = paymentState(order);
-  const kind = delivered ? "received" : base.kind;
+  const kind = isReceivedOrder(order) ? "received" : base.kind;
   const count =
     order?.quantityCount ??
     order?.items?.reduce(
@@ -24,7 +23,7 @@ export function detailPresentation(order?: Order | null) {
     ...base,
     kind,
     count,
-    next: order?.isCompleted || delivered ? null : base.next,
+    next: order?.isCompleted || kind === "received" ? null : base.next,
     showProgress: ["transit", "ready"].includes(kind),
     // The current DTO status is authoritative even when history is absent or lags.
     currentLabel: orderStatusLabel(order?.statusCode),

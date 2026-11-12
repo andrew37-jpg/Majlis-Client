@@ -25,7 +25,8 @@ export const orderStatuses: readonly OrderStatus[] = [
   { code: "awaiting_payment", name: "Ожидание оплаты", description: "Ожидаем подтверждение оплаты.", kind: "payment" },
   { code: "confirmed", name: "Заказ подтверждён", description: "Заказ принят к исполнению.", kind: "transit" },
   ...supplyStatuses,
-  // Post-Moscow delivery/pickup/receipt/cancellation codes are not approved yet.
+  { code: "completed", name: "Получен", description: "Заказ передан покупателю.", kind: "received" },
+  { code: "cancelled", name: "Отменён", description: "Заказ отменён.", kind: "cancelled" },
 ];
 const byCode = new Map(orderStatuses.map(status => [status.code, status]));
 const unknownStatus: OrderStatus = { code: "", name: "Статус уточняется", description: "", kind: "unknown" };
