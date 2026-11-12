@@ -8,7 +8,7 @@ defineProps<{
     today: boolean;
     delivery?: boolean;
   }[];
-  hasMore?: boolean;
+  hasMore: boolean;
 }>();
 defineEmits<{ shift: [delta: number]; select: [iso: string] }>();
 </script>
@@ -57,7 +57,7 @@ defineEmits<{ shift: [delta: number]; select: [iso: string] }>();
         · выделены ожидаемые поступления в Москву</span
       ></small
     >
-    <p v-if="hasMore !== false" class="muted">
+    <p v-if="hasMore" class="muted">
       Показаны даты первых 100 активных заказов.
     </p>
   </div>

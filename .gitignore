@@ -2,6 +2,10 @@ node_modules/
 dist/
 .venv/
 .idea/
+!/.idea/
+/.idea/*
+!/.idea/sqlDataSources.xml
+!/.idea/sqldialects.xml
 .env
 .env.*
 !.env.example

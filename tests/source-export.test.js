@@ -48,6 +48,7 @@ test("source ZIP includes runtime server/deploy files and omits local credential
       "integrations/telegram-widget/publish.mjs",
       "integrations/telegram-widget/order.html",
       "integrations/telegram-widget/order-card.ts",
+      "integrations/telegram-widget/schema.sql",
     ];
     for (const path of required) {
       assert.ok(paths.has(path), `Missing ${path}`);

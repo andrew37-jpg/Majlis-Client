@@ -4,7 +4,7 @@ import type {
   ClientCategory,
   ClientProfile,
   ClientOrderCounts,
-} from "../types/api";
+} from "~/types/api";
 import type { loadHomeOrders } from "./home-orders";
 import type { activeOrders } from "./active-orders";
 import type { receivedOrderPage } from "./received-orders";

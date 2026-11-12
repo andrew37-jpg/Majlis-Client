@@ -1,4 +1,4 @@
-import type { OrderMessage } from '../types/api';
+import type { OrderMessage } from '~/types/api';
 import type { ChatSendState } from '../types/domain';
 import type { ClientApi } from '../services/api/client';
 import { errorInfo } from '../utils/errors';
@@ -48,6 +48,7 @@ export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean;draftKe
     marking = false;
   const visible = () =>
     document.visibilityState === "visible" && !app.sheet && app.authorized;
+  const readFailure = "Не удалось отметить сообщения прочитанными.";
   async function markRead() {
     if (marking || !visible() || BigInt(seenSequence) <= BigInt(readSequence))
       return;
@@ -67,8 +68,10 @@ export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean;draftKe
         );
         if (!alive || version !== accessVersion) return;
         if (BigInt(target) > BigInt(readSequence)) {
-          if (BigInt(result.lastReadSequence) <= BigInt(readSequence))
-            throw new Error("Read cursor did not advance");
+          if (BigInt(result.lastReadSequence) <= BigInt(readSequence)) {
+            readError.value = readFailure;
+            return;
+          }
           readSequence = String(result.lastReadSequence);
           unread.value = String(result.unreadCount);
           readError.value = "";
@@ -76,7 +79,7 @@ export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean;draftKe
       }
     } catch (e) {
       if (alive && version === accessVersion && errorInfo(e).name !== "AbortError")
-        readError.value = "Не удалось отметить сообщения прочитанными.";
+        readError.value = readFailure;
     } finally {
       marking = false;
     }
@@ -117,10 +120,11 @@ export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean;draftKe
         );
         if (!alive) return;
         const next = String(page.nextAfter);
-        if (page.hasMore && BigInt(next) <= BigInt(cursor))
-          throw new Error(
-            "Сервер не продвинул курсор чата. Повторите загрузку.",
-          );
+        if (page.hasMore && BigInt(next) <= BigInt(cursor)) {
+          error.value = "Сервер не продвинул курсор чата. Повторите загрузку.";
+          haptics.play("error");
+          return;
+        }
         rows.value = mergeMessages(rows.value, page.items);
         cursor = next;
         canSend.value = page.canSend;
@@ -129,7 +133,7 @@ export function useOrderChat(props: {orderId:string;emptyPrompt?:boolean;draftKe
           unread.value = String(page.unreadCount);
         }
         hasMore.value = page.hasMore;
-      } while (hasMore.value && advance !== true && alive);
+      } while (hasMore.value && !advance && alive);
       await observeRows();
     } catch (e) {
       if (alive && errorInfo(e).name !== "AbortError") {

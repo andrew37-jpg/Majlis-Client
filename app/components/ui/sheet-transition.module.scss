@@ -1,0 +1,18 @@
+.sheetActive {
+  transition: opacity 380ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sheetActive > [role="dialog"] {
+  transition: transform 380ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sheetHidden {
+  opacity: 0;
+}
+.sheetHidden > [role="dialog"] {
+  transform: translateY(48px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheetActive,
+  .sheetActive > [role="dialog"] {
+    transition: none;
+  }
+}

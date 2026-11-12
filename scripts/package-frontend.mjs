@@ -22,12 +22,14 @@ if (!output || !output.endsWith(".zip"))
     "Укажите полный путь нового ZIP: npm run package:frontend -- /absolute/path/majlis-frontend.zip",
   );
 const dest = resolve(output);
-try {
-  await access(dest);
-  throw Error("Выходной файл уже существует. Выберите новое имя.");
-} catch (e) {
-  if (e.code !== "ENOENT") throw e;
-}
+const exists = await lstat(dest).then(
+  () => true,
+  (error) => {
+    if (error.code === "ENOENT") return false;
+    throw error;
+  },
+);
+if (exists) throw Error("Выходной файл уже существует. Выберите новое имя.");
 const temp = await mkdtemp(join(tmpdir(), "majlis-source-"));
 const target = join(temp, "majlis-client");
 const files = [];
@@ -108,7 +110,7 @@ async function sourcePaths() {
 }
 
 function allowed(path) {
-  if (rootFiles.includes(path) || runConfigs.includes(path)) return true;
+  if (path === "integrations/telegram-widget/schema.sql" || rootFiles.includes(path) || runConfigs.includes(path)) return true;
 
   const parts = path.split("/");
   return (
@@ -188,6 +190,7 @@ try {
     "deploy/deploy.py",
     "integrations/telegram-widget/publish.mjs",
     "integrations/telegram-widget/order-card.ts",
+    "integrations/telegram-widget/schema.sql",
     ".prettierrc.json",
     ".npmrc",
     "playwright.config.ts",

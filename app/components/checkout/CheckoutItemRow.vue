@@ -9,13 +9,13 @@ defineEmits<{ open: [] }>();
     <span class="buyer-thumb"
       ><ProductImage :image-url="i.imageUrl" :name="i.name"
     /></span>
-    <div class="buyer-grow">
+    <span class="buyer-grow">
       <b>{{ i.name }}</b
       ><small
         >{{ Object.values(i.attributes || {}).join(" · ") }} ·
         {{ i.quantity ?? "—" }} шт.</small
       >
-    </div>
+    </span>
     <strong>{{ amount }}</strong>
   </button>
 </template>

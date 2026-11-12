@@ -2,7 +2,7 @@ import { createCatalogReferenceData } from "../services/catalog-reference-data";
 import { createCatalogView } from "../services/tab-views";
 import type { Ref } from 'vue';
 import type { CatalogProps, CatalogProduct } from '../types/catalog';
-import type { ClientCategory } from '../types/api';
+import type { ClientCategory } from '~/types/api';
 import type { RouteLocationNormalizedLoaded } from 'vue-router';
 import { errorInfo } from '../utils/errors';
 import { ref, computed, watch, onScopeDispose } from "vue";

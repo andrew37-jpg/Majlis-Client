@@ -21,13 +21,13 @@ import { useRouter } from "#imports";
 import BottomSheet from "../ui/BottomSheet.vue";
 import Icon from "../ui/Icon.vue";
 import OrderRows from "../orders/OrderRows.vue";
-import { useApp } from "../../stores/app.ts";
+import { useApp } from "~/stores/app.ts";
 import { useService } from "~/composables/useService.ts";
 const { service } = useService();
-import { money, dateLabel } from "../../services/adapters/order.ts";
+import { money, dateLabel } from "~/services/adapters/order.ts";
 import { useSessionRequestSender } from "~/composables/useSessionRequestSender";
-import { copyText, openExternal } from "../../integrations/telegram/index.ts";
-import { calendarOrders, downloadCalendar } from "../../utils/calendar.ts";
+import { copyText, openExternal } from "~/integrations/telegram/index.ts";
+import { calendarOrders, downloadCalendar } from "~/utils/calendar.ts";
 const app = useApp(),
   router = useRouter(),
   paymentPanelKey = ref(0),
@@ -534,7 +534,7 @@ function exportCalendar() {
         </button>
       </div> </template
     ><template v-else-if="s.type === 'about'"
-      ><div class="card">
+      ><div class="card about-items">
         <div
           v-for="[label, text] in [
             ['Заказ', 'Менеджер собирает состав и присылает ссылку.'],
@@ -553,7 +553,9 @@ function exportCalendar() {
           <p class="muted">{{ text }}</p>
         </div>
       </div>
-      <button class="button" @click="close">Понятно</button></template
+      <button class="button about-close" @click="close">
+        Понятно
+      </button></template
     ><template v-else-if="s.type === 'catalog'"
       ><h3>{{ s.category }}</h3>
       <p>
@@ -748,5 +750,47 @@ form textarea:placeholder-shown {
 }
 .stage-option[aria-pressed="true"] {
   color: #c5ceff;
+}
+.card.about-items {
+  background: #0c0f22;
+  border: 0;
+  box-shadow: none;
+  border-radius: 26px;
+  padding: 0 16px;
+}
+.about-items .item {
+  padding: 14px 0;
+  border: 0;
+  border-bottom: 1px solid #ffffff16;
+}
+.about-items .item:last-child {
+  border-bottom: 0;
+}
+.about-items .item strong {
+  font-family: var(--body-faces), sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.about-items .item p {
+  font-family: var(--body-faces), sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: #90919f;
+  margin: 4px 0 0;
+}
+.button.about-close {
+  width: 100%;
+  min-height: 58px;
+  margin-top: 8px;
+  padding: 16px;
+  border: 0;
+  border-radius: 30px;
+  background: #232638;
+  color: white;
+  font:
+    600 16px Onest,
+    sans-serif;
 }
 </style>

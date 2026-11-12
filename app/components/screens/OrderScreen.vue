@@ -113,10 +113,8 @@ function manager() {
 <template>
   <section
     class="order-detail"
-    :class="[
-      { 'has-detail-action': !!presentation.action },
-      'detail-view-' + presentation.kind,
-    ]"
+    :class="'detail-view-' + presentation.kind"
+    :data-has-action="presentation.action ? '' : null"
   >
     <button
       class="detail-back"
@@ -213,8 +211,7 @@ function manager() {
             aria-controls="detail-timeline"
             @click="history = !history"
           >
-            {{ history ? "Скрыть этапы" : "Все этапы"
-            }}<Icon name="arrow" :class="{ rotated: history }" />
+            {{ history ? "Скрыть этапы" : "Все этапы" }}<Icon name="arrow" />
           </button>
         </section>
         <OrderDetailTimeline
@@ -249,7 +246,7 @@ function manager() {
             ><b v-if="order.total != null" class="detail-row-amount">{{
               money(order.total, order.currency)
             }}</b
-            ><Icon name="arrow" :class="{ rotated: items }" />
+            ><Icon name="arrow" />
           </button>
           <OrderDetailItems v-if="items" :order="order" @external="external" />
           <button class="detail-row" @click="open('payment')">
@@ -305,7 +302,7 @@ function manager() {
 .order-detail {
   padding: 0;
 }
-.has-detail-action {
+.order-detail[data-has-action] {
   padding-bottom: 110px;
 }
 .detail-back {
@@ -410,8 +407,8 @@ function manager() {
   width: 15px;
   height: 15px;
 }
-.detail-row svg.rotated,
-.detail-history-toggle svg.rotated {
+.detail-row[aria-expanded="true"] > svg,
+.detail-history-toggle[aria-expanded="true"] > svg {
   transform: rotate(90deg);
 }
 .detail-comment {
@@ -593,16 +590,4 @@ function manager() {
   margin-top: 28px;
 }
 </style>
-<style scoped>
-/* The supplied reference fades to the same blue-black as the page surface.
-   Blend the asset's opaque bottom into that surface without changing other routes. */
-:global(html[data-majlis-ui="client"] .app-frame:has(.order-detail)) {
-  background-image:
-    linear-gradient(180deg, transparent 480px, #040509 640px),
-    url("/design/background.png");
-  background-size:
-    100% 100%,
-    100% auto;
-  background-repeat: no-repeat;
-}
-</style>
+<style scoped></style>

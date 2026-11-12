@@ -1,8 +1,8 @@
 import { paymentState } from "../payments.ts";
 import { orderStatus } from "../order-status.ts";
-import type { Order } from "../../types/domain";
+import type { Order } from "~/types/domain";
 import { decimal, decimalMoney } from "../decimal.ts";
-import { isRecord } from "../../utils/errors";
+import { isRecord } from "~/utils/errors";
 export const numeric = (v: unknown) => {
   if (typeof v !== "number" && typeof v !== "string") return null;
   if (typeof v === "string" && !/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(v))

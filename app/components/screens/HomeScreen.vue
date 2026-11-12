@@ -297,9 +297,6 @@ function sheet(type: "items") {
 .home-screen .manager-avatar > span {
   font: 500 15px/1 var(--font);
 }
-.home-screen :deep(.client-progress .current) {
-  background: #fff;
-}
 </style>
 <style scoped>
 .home-screen .event-card > .split time {

@@ -105,14 +105,15 @@ export const useApp = defineStore("app", () => {
     clearSession();
     const current = generation;
     let restoringBrowserSession = !!browserSession;
+    if (configError) {
+      authStatus.value = "configuration";
+      authError.value = authNotice || configError;
+      return;
+    }
     authLoading.value = true;
     authError.value = "";
     authStatus.value = null;
     try {
-      if (configError) {
-        authStatus.value = "configuration";
-        throw new Error(configError);
-      }
       const raw = browserSession ? "" : readInitData(provider);
       const session = browserSession
         ? await browserSession.refresh()

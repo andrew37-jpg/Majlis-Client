@@ -176,4 +176,22 @@ main.app-sheet-depth {
 }
 </style>
 
+<style>
+/* The supplied reference fades to the same blue-black as the page surface.
+   Blend the asset's opaque bottom into that surface without changing other routes. */
+html[data-majlis-ui="client"] .app-frame:has(.order-detail) {
+  background-image:
+    linear-gradient(180deg, transparent 480px, #040509 640px),
+    url("/design/background.png");
+  background-size:
+    100% 100%,
+    100% auto;
+  background-repeat: no-repeat;
+}
+
+body:has([data-sheet-variant="reference"]) main.app-sheet-depth {
+  transform: none;
+  filter: none;
+}
+</style>
 <style lang="scss" src="~/styles/motion.scss"></style>

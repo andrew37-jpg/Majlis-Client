@@ -315,7 +315,14 @@ async function submitCheckout() {
 }
 </script>
 <template>
-  <section class="commerce" :class="'commerce-' + mode">
+  <section
+    class="commerce"
+    :class="{
+      'commerce-list': mode === 'list',
+      'commerce-product': mode === 'product',
+      'commerce-cart': mode === 'cart',
+    }"
+  >
     <div :inert="!!sheet">
       <template v-if="mode === 'list'">
         <div class="commerce-title">
@@ -717,6 +724,7 @@ async function submitCheckout() {
                 ? 'Оформление заказа'
                 : sheet
       "
+      data-catalog-sheet
       variant="reference"
       swipe
       @close="sheet = ''"

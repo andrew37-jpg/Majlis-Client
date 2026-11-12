@@ -3,7 +3,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#fff;color:#182032;font:15px system-ui,sans-serif}
 header{padding:20px;background:linear-gradient(115deg,#050609,#0b1737,#153e94,#102760);background-size:170% 100%;color:white;animation:light 14s ease-in-out infinite alternate}
-@keyframes light{from{background-position:0% 50%}to{background-position:100% 50%}}
+@keyframes light{from{background-position:0 50%}to{background-position:100% 50%}}
 @media(prefers-reduced-motion:reduce){header{animation:none}}
 .brand{letter-spacing:3px}header small{float:right;color:#dbe6ff}header p{margin:22px 0 5px;color:#cfdeff}h1{margin:0;font-size:26px;line-height:1.12}
 main{padding:16px}section{display:flex;gap:4px}section span{flex:1;border-top:4px solid #dce2ed;padding-top:6px;font-size:12px;color:#58647c}.done{border-color:#396cff;color:#194abb}#hint{margin:16px 0 0}#info{color:#4b5971;white-space:pre-line;overflow-wrap:anywhere;margin:5px 0 0}
@@ -26,7 +26,7 @@ function render() {
   data.steps.forEach((label, index) => {
     const step = document.createElement('span');
     step.textContent = label;
-    if (index <= data.stage) step.className = 'done';
+    if (index <= data.stage) step.classList.add('done');
     steps.appendChild(step);
   });
   revision = data.revision;

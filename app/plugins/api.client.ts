@@ -24,7 +24,8 @@ export default defineNuxtPlugin(async () => {
   const sdk = provider === 'max' ? window.WebApp : window.Telegram?.WebApp;
   const native = typeof sdk?.initData === 'string' && !!sdk.initData.trim();
   const unauthorized = () => window.dispatchEvent(new Event('majlis:unauthorized'));
-  const browserSession = native ? null : createBrowserSession({origin:config.apiBaseUrl, development:import.meta.dev, ngrokWarning:config.ngrokSkipWarning === true || String(config.ngrokSkipWarning) === 'true', onUnauthorized:unauthorized});
+  const ngrokWarning = String(config.ngrokSkipWarning) === 'true';
+  const browserSession = native ? null : createBrowserSession({origin:config.apiBaseUrl, development:import.meta.dev, ngrokWarning, onUnauthorized:unauthorized});
   // The public handoff must not consume auth errors or start an OIDC redirect.
   const isPublic = () => isPublicOrderRoute(location.pathname);
   const authNotice = browserSession && !isPublic() ? consumeAuthError(location,history) : '';
@@ -52,7 +53,7 @@ export default defineNuxtPlugin(async () => {
   }
   const http = browserSession || createHttp({
     baseUrl:config.apiBaseUrl, development:import.meta.dev,
-    ngrokWarning:config.ngrokSkipWarning === true || String(config.ngrokSkipWarning) === 'true',
+    ngrokWarning,
     onUnauthorized:unauthorized,
   });
   return {provide:{client:{

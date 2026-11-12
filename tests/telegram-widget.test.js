@@ -8,20 +8,20 @@ import { createSender } from "../integrations/telegram-widget/sender.mjs";
 test("pickup readiness edits the original chat card across process restarts", async () => {
   const dir = mkdtempSync(join(tmpdir(), "majlis-widget-"));
   const calls = [];
-  const config = {
+  const openSender = () => createSender({
     token: "1:test", origin: "https://example.test", database: join(dir, "orders.db"),
     transport: async (url, options) => {
       calls.push({ method: url.split("/").pop(), ...JSON.parse(options.body) });
       return Response.json({ ok: true, result: { message_id: calls.length + 40 } });
     },
-  };
+  });
   const event = { privateChatId: 12, revision: 1, order: { id: "11111111-1111-4111-8111-111111111111", number: "TEST-1",
     statusCode: "confirmed", delivery: { carrier: "office", address: "Тестовый пункт", phone: "SECRET" } } };
-  let sender = createSender(config);
+  let sender = openSender();
   try {
     assert.equal(await sender.publish(event), "sent");
     sender.close();
-    sender = createSender(config);
+    sender = openSender();
     assert.equal(await sender.publish(event), "unchanged");
     assert.equal(await sender.publish({ ...event, order: { ...event.order, id: "22222222-2222-4222-8222-222222222222" } }), "sent");
     assert.equal(await sender.publish({ ...event, revision: 2, fulfillment: { pickupReady: true } }), "updated");
@@ -50,20 +50,22 @@ test("lost first response cannot create a duplicate on replay", async () => {
   } finally { sender.close(); }
 });
 
-test("permission prompt only for a bound invitation; refusal leaves the order usable", async () => {
+test("permission prompt only for a bound invitation; refusal leaves the order usable", async (t) => {
   const { requestOrderChatAccess } = await import("../app/integrations/widget-write-access.ts");
-  let prompts = 0;
-  const sdk = { isVersionAtLeast: () => true, requestWriteAccess: cb => { prompts++; cb(false); } };
+  const sdk = {
+    isVersionAtLeast: () => true,
+    requestWriteAccess: t.mock.fn(callback => callback(false)),
+  };
   requestOrderChatAccess("", "a", sdk);
   requestOrderChatAccess("start_param=order_", "a", sdk);
   const raw = "start_param=order_fixture";
   requestOrderChatAccess(raw + "&user=" + encodeURIComponent('{"allows_write_to_pm":true}'), "a", sdk);
-  assert.equal(prompts, 0);
+  assert.equal(sdk.requestWriteAccess.mock.callCount(), 0);
   requestOrderChatAccess(raw, "a", sdk);
   requestOrderChatAccess(raw, "a", sdk);
-  assert.equal(prompts, 1);
+  assert.equal(sdk.requestWriteAccess.mock.callCount(), 1);
   requestOrderChatAccess(raw, "b", sdk);
-  assert.equal(prompts, 2);
+  assert.equal(sdk.requestWriteAccess.mock.callCount(), 2);
 });
 
 test("invalid order ID does not reserve a row; definite refusal permits a retry", async () => {
@@ -90,7 +92,7 @@ test("lost edit keeps the known message id and pending revision after restart", 
   const dir = mkdtempSync(join(tmpdir(), "widget-edit-"));
   const database = join(dir, "state.db");
   const calls = [];
-  const config = {
+  const openSender = () => createSender({
     token: "1:test",
     origin: "https://example.test",
     database,
@@ -99,18 +101,18 @@ test("lost edit keeps the known message id and pending revision after restart", 
       if (calls.length === 2) throw new Error("lost edit response");
       return Response.json({ ok: true, result: { message_id: 51 } });
     },
-  };
+  });
   const event = {
     privateChatId: 12,
     order: { id: "11111111-1111-4111-8111-111111111111" },
     revision: 1,
   };
-  let sender = createSender(config);
+  let sender = openSender();
   try {
     assert.equal(await sender.publish(event), "sent");
     await assert.rejects(sender.publish({ ...event, revision: 2 }), { code: "UNKNOWN" });
     sender.close();
-    sender = createSender(config);
+    sender = openSender();
     await assert.rejects(sender.publish({ ...event, revision: 3 }), { code: "PENDING" });
     assert.deepEqual(calls, ["sendWidget", "editMessageWidgetData"]);
     const db = new DatabaseSync(database);

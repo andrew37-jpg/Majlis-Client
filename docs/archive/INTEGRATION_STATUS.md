@@ -1,6 +1,6 @@
 # Поставка frontend — 24.10.2026
 
-Актуальный запрос для завершения интеграции: [BACKEND_HANDOFF.md](../BACKEND_HANDOFF.md). Новая проверка preflight: `npm run check:backend -- https://frontend.example.com`; это только GET/OPTIONS, не live E2E.
+Актуальный запрос для завершения интеграции: [BACKEND_HANDOFF.md](/docs/BACKEND_HANDOFF.md). Новая проверка preflight: `npm run check:backend -- https://frontend.example.com`; это только GET/OPTIONS, не live E2E.
 
 Подготовлена копия текущего Nuxt/Vue-проекта для WebStorm. В основе — нативный интерфейс оформления заказа; HTML-прототип с демонстрационными данными в runtime не импортируется. Исходные PNG/Figma-референсы не изменены.
 

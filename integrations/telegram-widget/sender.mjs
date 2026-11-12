@@ -8,10 +8,19 @@ export class WidgetError extends Error {
     this.code = code;
   }
 }
+const schema = readFileSync(new URL("./schema.sql", import.meta.url), "utf8");
 const html = readFileSync(new URL("./order.html", import.meta.url), "utf8");
 
 // One trusted server process submits one authoritative snapshot at a time.
 // A reservation survives restarts, including a lost answer to sendWidget.
+/**
+ * @param {{
+ *   token: string,
+ *   origin: string,
+ *   database: string,
+ *   transport?: (url: string, init: RequestInit & {body: string}) => Promise<Pick<Response, "ok" | "status" | "json">>
+ * }} options
+ */
 export function createSender({ token, origin, database, transport = fetch }) {
   const botId = /^(\d+):[\w-]+$/.exec(token)?.[1];
   if (!botId || !database)
@@ -20,12 +29,8 @@ export function createSender({ token, origin, database, transport = fetch }) {
       "Configure bot token and private database path",
     );
   const db = new DatabaseSync(database);
-  db.exec(`PRAGMA busy_timeout=5000;
-    CREATE TABLE IF NOT EXISTS order_widgets (
-      bot TEXT NOT NULL, chat INTEGER NOT NULL, order_id TEXT NOT NULL,
-      message INTEGER, revision INTEGER NOT NULL DEFAULT -1, pending INTEGER,
-      PRIMARY KEY (bot, chat, order_id)
-    )`);
+  db.exec("PRAGMA busy_timeout=5000");
+  db.exec(schema);
   async function publish({ privateChatId, order, revision, fulfillment }) {
     if (
       !Number.isSafeInteger(privateChatId) ||
@@ -56,23 +61,23 @@ export function createSender({ token, origin, database, transport = fetch }) {
           "SELECT * FROM order_widgets WHERE bot=? AND chat=? AND order_id=?",
         )
         .get(...key);
-      if (revision <= row.revision) {
-        db.exec("COMMIT");
-        return "unchanged";
+      if (revision > row.revision && row.pending === null) {
+        db.prepare(
+          "UPDATE order_widgets SET pending=? WHERE bot=? AND chat=? AND order_id=?",
+        ).run(revision, ...key);
       }
-      if (row.pending !== null)
-        throw new WidgetError(
-          "PENDING",
-          "Previous delivery pending; reconcile before retry",
-        );
-      db.prepare(
-        "UPDATE order_widgets SET pending=? WHERE bot=? AND chat=? AND order_id=?",
-      ).run(revision, ...key);
       db.exec("COMMIT");
     } catch (error) {
       db.exec("ROLLBACK");
       throw error;
     }
+
+    if (revision <= row.revision) return "unchanged";
+    if (row.pending !== null)
+      throw new WidgetError(
+        "PENDING",
+        "Previous delivery pending; reconcile before retry",
+      );
 
     const method = row.message ? "editMessageWidgetData" : "sendWidget";
     const payload = row.message

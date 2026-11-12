@@ -1,4 +1,4 @@
-import type { MiniAppSdk } from "../types/host";
+import type { MiniAppSdk } from "~/types/host";
 
 // Called only after the server accepts initData and returns the bound order.
 // This guard only controls the native prompt; it grants no server permissions.

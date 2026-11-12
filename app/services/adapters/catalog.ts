@@ -1,5 +1,5 @@
-import type { ClientProductDetails } from "../../types/api";
-import type { CatalogProduct } from "../../types/catalog";
+import type { ClientProductDetails } from "~/types/api";
+import type { CatalogProduct } from "~/types/catalog";
 import type { ClientApi, Query } from "../api/client";
 import { decimal } from "../decimal.ts";
 export function iphoneSeries(name: string) {
@@ -45,9 +45,9 @@ const swatches: Record<string,string> = {
   burgundy: "#753640", glacier: "#dbe7eb", silver: "#d8d9dc", black: "#292b30",
   "cosmic orange": "#e88940", "deep blue": "#34445e",
   white: "#f1f0ec", blue: "#a7c9df", pink: "#e6bdcc", green: "#a4bca7",
-  бордовый: "#753640", серебристый: "#d8d9dc", черный: "#292b30",
-  чёрный: "#292b30", белый: "#f1f0ec", голубой: "#a7c9df",
-  синий: "#34445e", оранжевый: "#e88940",
+  "бордовый": "#753640", "серебристый": "#d8d9dc", "черный": "#292b30",
+  "чёрный": "#292b30", "белый": "#f1f0ec", "голубой": "#a7c9df",
+  "синий": "#34445e", "оранжевый": "#e88940",
 };
 export function catalogSwatch(color: {name:string;hex?:string}) {
   return color.hex || swatches[String(color.name).trim().toLowerCase()] ||

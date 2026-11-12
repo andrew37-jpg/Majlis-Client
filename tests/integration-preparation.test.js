@@ -58,7 +58,7 @@ test("local README links point to shipped files", async () => {
   const {readFile,access} = await import("node:fs/promises");
   const readme = new URL("../README.md",import.meta.url);
   const text = await readFile(readme,"utf8");
-  for(const [,href] of text.matchAll(/\[[^\]]*\]\(([^)]+)\)/g)) {
+  for(const [,href] of text.matchAll(/\[[^\]]*]\(([^)]+)\)/g)) {
     if (!/^(?:[a-z]+:|#)/i.test(href)) await access(new URL(href.split("#")[0],readme));
   }
 });

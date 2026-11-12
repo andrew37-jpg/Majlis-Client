@@ -328,12 +328,13 @@ async function pay() {
     } else if (s.failed) {
       outcome.value = order.value?.payment?.status || "";
       view.value = "failed";
-    } else
-      throw new Error(
-        s.review
-          ? "Платёж требует проверки менеджером."
-          : "Оплата недоступна для текущего состояния заказа.",
-      );
+    } else {
+      error.value = s.review
+        ? "Платёж требует проверки менеджером."
+        : "Оплата недоступна для текущего состояния заказа.";
+      checked.value = false;
+      await refresh().catch(() => {});
+    }
   } catch (e) {
     if (errorInfo(e).name !== "AbortError") error.value = errorInfo(e).message;
     checked.value = false;
@@ -816,16 +817,12 @@ function product(i: OrderItem) {
   background: none;
   min-height: 0;
   padding: 0 16px;
-  font-family: var(--font);
+  font-family: var(--body-faces), sans-serif;
 }
 </style>
 <style scoped>
 .buyer-phone.outcome-host {
   margin-top: 0;
   padding-inline: 12px;
-}
-.buyer-phone.outcome-host > .order-outcome {
-  animation: none;
-  translate: none;
 }
 </style>

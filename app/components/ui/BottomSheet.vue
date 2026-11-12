@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import transitionStyles from "./sheet-transition.module.scss";
 import { ref, watch, onMounted, onBeforeUnmount, nextTick, useId } from "vue";
 import Icon from "./Icon.vue";
+defineOptions({ inheritAttrs: false });
 const props = defineProps({
   title: String,
   dirty: Boolean,
@@ -137,9 +139,19 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <Teleport to="body"
-    ><Transition name="buyer-sheet" appear
-      ><div class="sheet-overlay" @click.self="close">
+    ><Transition
+      :enter-active-class="transitionStyles.sheetActive"
+      :leave-active-class="transitionStyles.sheetActive"
+      :enter-from-class="transitionStyles.sheetHidden"
+      :leave-to-class="transitionStyles.sheetHidden"
+      appear
+      ><div
+        class="sheet-overlay"
+        :data-sheet-variant="variant"
+        @click.self="close"
+      >
         <section
+          v-bind="$attrs"
           ref="panel"
           tabindex="-1"
           class="sheet"
@@ -192,7 +204,7 @@ onBeforeUnmount(() => {
   display: contents;
 }
 .checkout-sheet {
-  font-family: var(--font);
+  font-family: var(--body-faces), sans-serif;
   padding: 18px 18px
     calc(22px + max(var(--safe-bottom), env(safe-area-inset-bottom)));
   border-radius: 32px 32px 24px 24px;
@@ -201,39 +213,14 @@ onBeforeUnmount(() => {
   overscroll-behavior: contain;
 }
 .checkout-sheet h2 {
-  font-family: var(--heading);
+  font-family: var(--heading-faces), sans-serif;
   font-weight: 500;
   font-size: 22px;
   line-height: 1.05;
   letter-spacing: -0.045em;
 }
-.buyer-sheet-enter-active,
-.buyer-sheet-leave-active {
-  transition: opacity 380ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.buyer-sheet-enter-active .sheet,
-.buyer-sheet-leave-active .sheet {
-  transition: transform 380ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.buyer-sheet-enter-from,
-.buyer-sheet-leave-to {
-  opacity: 0;
-}
-.buyer-sheet-enter-from .sheet,
-.buyer-sheet-leave-to .sheet {
-  transform: translateY(48px);
-}
-@media (prefers-reduced-motion: reduce) {
-  .buyer-sheet-enter-active,
-  .buyer-sheet-leave-active,
-  .buyer-sheet-enter-active .sheet,
-  .buyer-sheet-leave-active .sheet {
-    transition: none;
-  }
-}
-
 .sheet.reference-sheet {
-  font-family: var(--font);
+  font-family: var(--body-faces), sans-serif;
   padding: 33px 18px
     calc(42px + max(var(--safe-bottom), env(safe-area-inset-bottom)));
   margin: 0 10px 10px;
@@ -272,11 +259,7 @@ onBeforeUnmount(() => {
   z-index: 2;
 }
 
-:global(body:has(.reference-sheet) main.app-sheet-depth) {
-  transform: none;
-  filter: none;
-}
-:global(.sheet-overlay:has(.reference-sheet)) {
+[data-sheet-variant="reference"] {
   background: rgba(0, 0, 0, 0.45);
 }
 
@@ -299,7 +282,7 @@ onBeforeUnmount(() => {
   background: #505366;
 }
 .sheet.about-sheet h2 {
-  font-family: var(--heading);
+  font-family: var(--heading-faces), sans-serif;
   font-size: 23px;
   font-weight: 500;
   line-height: 1.2;
@@ -307,49 +290,6 @@ onBeforeUnmount(() => {
   margin: 0 0 14px;
   padding: 0;
 }
-.sheet.about-sheet :deep(.card) {
-  background: #0c0f22;
-  border: 0;
-  box-shadow: none;
-  border-radius: 26px;
-  padding: 0 16px;
-}
-.sheet.about-sheet :deep(.item) {
-  padding: 14px 0;
-  border: 0;
-  border-bottom: 1px solid #ffffff16;
-}
-.sheet.about-sheet :deep(.item:last-child) {
-  border-bottom: 0;
-}
-.sheet.about-sheet :deep(.item strong) {
-  font-family: var(--font);
-  font-size: 16px;
-  font-weight: 500;
-  line-height: 1.3;
-}
-.sheet.about-sheet :deep(.item p) {
-  font-family: var(--font);
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.45;
-  color: #90919f;
-  margin: 4px 0 0;
-}
-.sheet.about-sheet :deep(.sheet-content > .button) {
-  width: 100%;
-  min-height: 58px;
-  margin-top: 8px;
-  padding: 16px;
-  border: 0;
-  border-radius: 30px;
-  background: #232638;
-  color: white;
-  font:
-    600 16px Onest,
-    sans-serif;
-}
-
 .sheet.stages-sheet {
   width: min(100%, 440px);
   max-height: min(
