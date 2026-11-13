@@ -1,5 +1,5 @@
 import type { Order } from "../types/domain";
-import { confirmedDelivery, deliveryLabels, isMoscow } from "./delivery-method.ts";
+import { confirmedDelivery, deliveryLabels, pickupPointLocation, isMoscow } from "./delivery-method.ts";
 export { isMoscow } from "./delivery-method.ts";
 // Office address confirmed by the MAJLIS owner.
 export const OFFICE_ADDRESS = "Иваново, улица Зверева, дом 8";
@@ -16,8 +16,12 @@ export function deliveryTitle(order: Order | null | undefined, pickupAddress?: s
   const d = order?.delivery;
   if (method === "conflict") return deliveryLabels.conflict;
   if (method === "unknown") return d?.address?.trim() || "Способ получения не указан";
-  const pointAddress = method === "cdek" || method === "cdek_pickup" ? pickupAddress : undefined;
-  const place = pointAddress || d?.address || d?.pickupName || d?.pickupCode ||
+  if (method === "cdek_pickup") {
+    const place = pickupAddress?.trim() || pickupPointLocation(d);
+    return [deliveryLabels[method], place].filter(Boolean).join(" · ");
+  }
+  const pointAddress = method === "cdek" ? pickupAddress : undefined;
+  const place = pointAddress || d?.address || d?.pickupName ||
     (method === "ivanovo_office" ? OFFICE_ADDRESS : d?.city);
   return [deliveryLabels[method], place].filter(Boolean).join(" · ");
 }

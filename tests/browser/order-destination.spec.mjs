@@ -187,3 +187,53 @@ for (const [width, height] of [
     expect(errors).toEqual([]);
     expect(api.unknown).toEqual([]);
   });
+
+for (const [width, height] of [[375, 812], [768, 1024], [1440, 900]]) {
+  test(`pickup location from home to delivery at ${width}px`, async ({ page, context }, testInfo) => {
+    const api = await mockApi(context);
+    api.order.delivery = { carrier: "cdek", pickupCode: "RDN4" };
+    let lookups = 0;
+    const { promise: firstLookup, resolve: failFirstLookup } = Promise.withResolvers();
+    const address = "Тестовый город, Тестовая улица, 12";
+    await context.route("**/api/shipping/cdek/pickup-points/RDN4", async route => {
+      if (route.request().method() !== "GET") return route.fallback();
+      lookups++;
+      const headers = { "access-control-allow-origin": "http://127.0.0.1:5395", "access-control-allow-credentials": "true" };
+      if (lookups === 1) {
+        await firstLookup;
+        return route.fulfill({ status: 503, headers, json: {} });
+      }
+      return route.fulfill({ headers, json: {
+        code: "RDN4", city: "Тестовый город", address: "Тестовая улица, 12", addressFull: address,
+      } });
+    });
+
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await expect(page.locator(".order-destination strong")).toHaveText("Пункт выдачи СДЭК");
+    const row = page.locator(".home-order-rows .row").first();
+    await expect(row.locator(".order-row-destination")).toHaveText("Пункт выдачи СДЭК");
+    expect(lookups).toBe(0);
+    await page.screenshot({ path: testInfo.outputPath("home.png"), fullPage: true });
+    await row.click();
+    await page.getByRole("button", { name: /Доставка.*Пункт выдачи СДЭК/ }).click();
+
+    const point = page.getByRole("dialog").locator(".pickup-point");
+    try {
+      await expect(point.getByRole("status")).toHaveText("Загружаем адрес пункта…");
+    } finally {
+      failFirstLookup();
+    }
+    await expect(point.getByRole("alert")).toBeVisible();
+    await expect(point.getByText("Код пункта: RDN4", { exact: true })).toBeVisible();
+    await point.getByRole("button", { name: "Повторить загрузку адреса" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(point.getByText(address, { exact: true })).toBeVisible();
+    await expect(point.getByRole("alert")).toHaveCount(0);
+    expect(lookups).toBe(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath("delivery.png"), fullPage: true });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}

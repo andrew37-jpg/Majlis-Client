@@ -703,13 +703,7 @@ onBeforeUnmount(() => {
         <div class="av-card av-row">
           <span class="av-thumb"><Icon name="pin" /></span
           ><span class="av-grow"
-            ><b
-              >СДЭК ·
-              {{
-                savedPoint?.address ||
-                order.delivery?.address ||
-                order.delivery?.pickupCode
-              }}</b
+            ><b>{{ deliveryTitle(order, savedPoint?.address) }}</b
             ><small v-if="experience.successDelivery">{{
               experience.successDelivery
             }}</small></span

@@ -2,6 +2,7 @@ import { baseOrder } from "./fixtures/base-order.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { orderDestination } from "../app/services/order-destination.ts";
+import { deliveryTitle } from "../app/services/delivery-selection.ts";
 import { orderArrival } from "../app/services/order-dates.ts";
 test("destination is order-specific and never infers pickup readiness from Moscow", () => {
   assert.equal(
@@ -26,7 +27,7 @@ test("destination is order-specific and never infers pickup readiness from Mosco
       ...baseOrder,
       delivery: { city: "Казань", deliveryType: "cdek_pickup" },
     }).label,
-    "СДЭК · ПВЗ · Казань",
+    "Пункт выдачи СДЭК · Казань",
   );
   assert.equal(
     orderDestination({ ...baseOrder, delivery: { city: "Казань", carrier: "cdek" } }).label,
@@ -37,7 +38,7 @@ test("destination is order-specific and never infers pickup readiness from Mosco
       ...baseOrder,
       delivery: { city: "Казань", carrier: "cdek", pickupCode: "TEST" },
     }).label,
-    "СДЭК · ПВЗ · Казань",
+    "Пункт выдачи СДЭК · Казань",
   );
   const o = {
     ...baseOrder,
@@ -57,6 +58,21 @@ test("destination is order-specific and never infers pickup readiness from Mosco
   assert.equal(
     orderDestination({ ...baseOrder, delivery: { carrier: "cdek", pickupCode: "TEST" } })
       .label,
-    "СДЭК · ПВЗ · TEST",
+    "Пункт выдачи СДЭК",
   );
+});
+
+test("pickup summary uses the address or a readable location, never the point code", () => {
+  const delivery = { pickupCode: "RDN4", pickupName: "RDN4", city: "Иваново" };
+  for (const [overrides, expected] of [
+    [{ address: "ул. Тестовая, 1" }, "ул. Тестовая, 1"],
+    [{ pickupName: "У вокзала" }, "У вокзала"],
+    [{}, "Иваново"],
+    [{ city: " " }, ""],
+  ]) {
+    const order = { ...baseOrder, delivery: { ...delivery, ...overrides } };
+    const label = ["Пункт выдачи СДЭК", expected].filter(Boolean).join(" · ");
+    assert.equal(orderDestination(order).label, label);
+    assert.equal(deliveryTitle(order), label);
+  }
 });

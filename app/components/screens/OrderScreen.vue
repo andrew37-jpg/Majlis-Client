@@ -2,6 +2,7 @@
 import type { Order } from "~/types/domain";
 import { useOrderRefresh } from "~/composables/useOrderRefresh.ts";
 import UiInlineError from "~/components/ui/UiInlineError.vue";
+import { confirmedDelivery } from "~/services/delivery-method";
 import { orderDestination } from "~/services/order-destination.ts";
 import OrderDetailItems from "~/components/orders/OrderDetailItems.vue";
 import { errorInfo } from "~/utils/errors";
@@ -268,6 +269,7 @@ function manager() {
               ><small>{{
                 [
                   orderDestination(order).label,
+                  confirmedDelivery(order) !== "cdek_pickup" &&
                   order.delivery?.city &&
                   order.delivery?.pickupName !== order.delivery.city
                     ? order.delivery?.pickupName

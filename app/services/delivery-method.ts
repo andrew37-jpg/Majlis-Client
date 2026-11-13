@@ -40,8 +40,15 @@ export const deliveryLabels = {
   office: "Самовывоз",
   ivanovo_office: "Самовывоз",
   cdek: "СДЭК",
-  cdek_pickup: "СДЭК · ПВЗ",
+  cdek_pickup: "Пункт выдачи СДЭК",
   courier: "Курьер по Москве",
   unknown: "Получение",
   conflict: "Способ уточняется",
 } as const;
+
+export function pickupPointLocation(delivery: Order["delivery"]) {
+  const code = delivery?.pickupCode?.trim();
+  return [delivery?.address, delivery?.pickupName, delivery?.city]
+    .map((value) => value?.trim())
+    .find((value) => value && value !== code);
+}
