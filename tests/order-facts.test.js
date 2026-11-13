@@ -6,7 +6,6 @@ import {
   deliveryLabels,
 } from "../app/services/delivery-method.ts";
 import {
-  deliveryMode,
   deliveryTitle,
 } from "../app/services/delivery-selection.ts";
 import { orderDestination } from "../app/services/order-destination.ts";
@@ -16,27 +15,24 @@ import { paymentState } from "../app/services/payments.ts";
 import { receivedDate } from "../app/services/receipt.ts";
 
 test("one set of delivery facts for list, form, sheet and bot", () => {
-  for (const [delivery, kind, suggestion] of [
-    [{ city: "Иваново", carrier: "office" }, "office", "office"],
-    [{ city: "Москва", carrier: "office" }, "office", "office"],
+  for (const [delivery, kind] of [
+    [{ city: "Иваново", carrier: "office" }, "office"],
+    [{ city: "Москва", carrier: "office" }, "office"],
     [
       { city: "Москва", pickupCode: "PVZ", deliveryType: "cdek_pickup" },
       "cdek_pickup",
-      "cdek",
     ],
-    [{ city: "Москва" }, "unknown", "courier"],
-    [{ city: "Другой" }, "unknown", "cdek"],
-    [{}, "unknown", "cdek"],
-    [{ carrier: "office", method: "cdek_pickup" }, "conflict", null],
+    [{ city: "Москва" }, "unknown"],
+    [{ city: "Другой" }, "unknown"],
+    [{}, "unknown"],
+    [{ carrier: "office", method: "cdek_pickup" }, "conflict"],
     [
       { deliveryType: "ivanovo_office", method: "cdek_pickup" },
       "conflict",
-      null,
     ],
   ]) {
     const order = { ...baseOrder, delivery };
     assert.equal(confirmedDelivery(order), kind);
-    assert.equal(deliveryMode(order), suggestion);
     assert.equal(orderDestination(order).kind, deliveryLabels[kind]);
     assert.equal(
       JSON.parse(orderCardData(order, 1)).method,

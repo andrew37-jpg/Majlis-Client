@@ -124,7 +124,7 @@ test("validates fields inline, keeps contact on method change and removes courie
   await contact(page);
   const city = page.getByLabel("Город доставки");
   await methodPicker(page).click();
-  await expect(methodOption(page, "Курьером по Москве")).toBeDisabled();
+  await expect(methodOption(page, "Курьером по Москве")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(methodPicker(page)).toBeFocused();
   await city.fill("Москва");
@@ -132,9 +132,12 @@ test("validates fields inline, keeps contact on method change and removes courie
   await city.fill("Иваново");
   await expect(methodPicker(page)).toContainText("Выбрать способ");
   await methodPicker(page).click();
-  await expect(methodOption(page, "Курьером по Москве")).toBeDisabled();
-  await methodOption(page, "СДЭК").click();
-  await chooseMethod(page, "Самовывоз");
+  await expect(methodOption(page, "Курьером по Москве")).toHaveCount(0);
+  await expect(methodOption(page, "СДЭК")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toContainText(
+    "Иваново, ул. Зверева, д. 8",
+  );
+  await methodOption(page, "Самовывоз").click();
   await expect(page.getByLabel("ФИО получателя")).toHaveValue(
     "Тестовый Получатель",
   );
@@ -288,7 +291,7 @@ test("changing invitation discards contact and ignores the previous save respons
   const fixture = await invitationFixture(
     page,
     new Map([
-      [token, fixtureOrder("Москва")],
+      [token, fixtureOrder("Казань")],
       ["order_other", { id: secondId, city: "Иваново", delivery: null }],
     ]),
   );
@@ -324,7 +327,7 @@ test("a changed server city rejects the stale courier choice and preserves conta
   await expect(page.getByLabel("Город доставки")).toHaveValue("Иваново");
   await expect(methodPicker(page)).toContainText("Выбрать способ");
   await methodPicker(page).click();
-  await expect(methodOption(page, "Курьером по Москве")).toBeDisabled();
+  await expect(methodOption(page, "Курьером по Москве")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByLabel("ФИО получателя")).toHaveValue(
     "Тестовый Получатель",
@@ -631,4 +634,22 @@ test("public form respects reduced motion and permits keyboard focus", async ({
   await field.focus();
   await expect(field).toBeFocused();
   expect(api.calls).toEqual([]);
+});
+
+test("region invitation asks for address confirmation before offering CDEK", async ({
+  page,
+}) => {
+  const order = fixtureOrder("Московская область, г. Химки");
+  const fixture = await invitationFixture(page, new Map([[token, order]]));
+  await visitInvitation(page, entry);
+  await contact(page);
+  await expect(page.getByText(/до 30 км от МКАД/)).toBeVisible();
+  await expect(saveButton(page)).toBeDisabled();
+  await expect(methodPicker(page)).toHaveCount(0);
+  expect(fixture.saves).toEqual([]);
+  await page.getByLabel("Менеджер предложил доставку СДЭК").check();
+  await chooseMethod(page, "СДЭК");
+  await saveButton(page).click();
+  await expect(telegramLink(page)).toBeVisible();
+  expect(order.delivery.method).toBe("cdek");
 });

@@ -1,46 +1,55 @@
 <script setup lang="ts">
 import type { Order, DeliverySelection } from "~/types/domain";
-import type { PropType } from "vue";
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
+import { useRouter } from "#imports";
+import { useApp } from "~/stores/app";
 import CdekWidget from "./CdekWidget.vue";
+import DeliveryAreaNotice from "./DeliveryAreaNotice.vue";
+import { useDeliveryArea } from "~/composables/useDeliveryArea";
 import { canChangeDelivery } from "~/services/delivery.ts";
 import { confirmedDelivery } from "~/services/delivery-method";
-import { deliveryMode, OFFICE_ADDRESS } from "~/services/delivery-selection.ts";
-const props = defineProps({ order: {type: Object as PropType<Order>, required: true}, disabled: Boolean });
-const emit = defineEmits<{ "save": [delivery: DeliverySelection] }>();
-const method = ref(""),
-  showMap = ref(false),
-  draftPickup = ref("");
-watch(
-  () => [props.order?.id, props.order?.revision],
-  () => {
-    method.value =
-      confirmedDelivery(props.order) === "ivanovo_office"
-        ? "ivanovo_office"
-        : deliveryMode(props.order) === "courier"
-          ? "courier"
-          : "";
-    draftPickup.value = "";
-    showMap.value = false;
-  },
-  { immediate: true },
+import { OFFICE_ADDRESS } from "~/services/delivery-geography";
+const props = defineProps<{ order: Order; disabled?: boolean }>();
+const emit = defineEmits<{ save: [delivery: DeliverySelection] }>();
+const app = useApp();
+const router = useRouter();
+const enteredCity = ref("");
+const city = computed(
+  () => props.order.delivery?.city?.trim() || enteredCity.value.trim(),
 );
-watch(method, () => {
+const address = computed(() => props.order.delivery?.address);
+const { area, detected, inRegion, regionalCdek, available, reset } =
+  useDeliveryArea(city, address);
+const conflicting = computed(
+  () => confirmedDelivery(props.order) === "conflict",
+);
+const method = computed(() => (conflicting.value ? "" : available.value));
+const showMap = ref(false);
+const draftPickup = ref("");
+watch(
+  () => [props.order.id, props.order.revision],
+  () => {
+    enteredCity.value = "";
+    reset();
+    clearPoint();
+  },
+);
+function clearPoint() {
   draftPickup.value = "";
   showMap.value = false;
-});
+}
+watch([method, city], clearPoint, { flush: "sync" });
+function openOrderChat() {
+  app.sheet = null;
+  void router.push({ path: "/chats", query: { order: props.order.id } });
+}
 function save(code?: string) {
-  if (
-    props.disabled ||
-    !canChangeDelivery(props.order) ||
-    !["ivanovo_office", "cdek_pickup"].includes(method.value)
-  )
-    return;
-  emit("save", {
-    revision: props.order.revision,
-    method: method.value,
-    ...(method.value === "cdek_pickup" ? { pickupCode: code } : {}),
-  });
+  if (props.disabled || !canChangeDelivery(props.order)) return;
+  const revision = props.order.revision;
+  if (method.value === "pickup")
+    emit("save", { revision, method: "ivanovo_office" });
+  if (method.value === "cdek" && code)
+    emit("save", { revision, method: "cdek_pickup", pickupCode: code });
 }
 </script>
 <template>
@@ -53,28 +62,48 @@ function save(code?: string) {
       }}
     </h3>
     <fieldset :disabled="disabled">
-      <label class="choice"
-        ><input v-model="method" type="radio" value="ivanovo_office" />Бесплатно
-        в офисе MAJLIS — {{ OFFICE_ADDRESS }}</label
-      >
-      <label v-if="deliveryMode(order) === 'courier'" class="choice"
-        ><input v-model="method" type="radio" value="courier" />Курьер по
-        Москве</label
-      >
-      <p v-if="method === 'courier'" role="status" class="muted">
-        {{
-          order.delivery?.address ||
-          "Адрес курьера пока можно согласовать с менеджером. Сохранение адреса в приложении ещё недоступно."
-        }}
-      </p>
-      <label v-if="deliveryMode(order) !== 'courier'" class="choice"
-        ><input v-model="method" type="radio" value="cdek_pickup" />Пункт выдачи
-        СДЭК</label
-      >
-      <template v-if="method === 'cdek_pickup'">
+      <template v-if="!conflicting">
+        <label v-if="!order.delivery?.city?.trim()" class="city-field"
+          >Город доставки
+          <input
+            v-model="enteredCity"
+            autocomplete="address-level2"
+            placeholder="Введите город"
+          />
+        </label>
+        <DeliveryAreaNotice
+          v-model:in-region="inRegion"
+          v-model:regional-cdek="regionalCdek"
+          :detected="detected"
+          :area="area"
+        >
+          <button class="button" type="button" @click="openOrderChat">
+            Согласовать адрес с менеджером
+          </button>
+        </DeliveryAreaNotice>
+      </template>
+      <template v-if="conflicting || method === 'moscowCourier'">
         <p class="muted">
-          Выберите ПВЗ на карте. Расчёт СДЭК не добавляется к сумме оплаты
-          заказа.
+          {{
+            conflicting
+              ? "В заказе указаны разные способы получения. Уточните доставку у менеджера."
+              : "Курьер по Москве. Согласуйте точный адрес с менеджером в чате заказа."
+          }}
+        </p>
+        <p v-if="!conflicting && order.delivery?.address">
+          {{ order.delivery.address }}
+        </p>
+        <button class="button" type="button" @click="openOrderChat">
+          Согласовать адрес с менеджером
+        </button>
+      </template>
+      <p v-if="method === 'pickup'">
+        Самовывоз из офиса MAJLIS бесплатно · {{ OFFICE_ADDRESS }}
+      </p>
+      <template v-if="method === 'cdek'">
+        <p class="muted">
+          Доставка СДЭК. Выберите пункт выдачи на карте. Расчёт СДЭК не
+          добавляется к сумме оплаты заказа.
         </p>
         <button
           v-if="!showMap"
@@ -86,6 +115,7 @@ function save(code?: string) {
         </button>
         <CdekWidget
           v-if="showMap"
+          :city="city"
           :disabled="disabled"
           @choose="(code) => (draftPickup = code)"
         />
@@ -99,7 +129,7 @@ function save(code?: string) {
         </button>
       </template>
       <button
-        v-if="method === 'ivanovo_office'"
+        v-if="method === 'pickup'"
         type="button"
         class="button primary"
         :disabled="disabled"
@@ -112,6 +142,10 @@ function save(code?: string) {
   </section>
 </template>
 <style scoped>
+.city-field {
+  display: grid;
+  gap: 6px;
+}
 fieldset {
   border: 0;
   padding: 0;

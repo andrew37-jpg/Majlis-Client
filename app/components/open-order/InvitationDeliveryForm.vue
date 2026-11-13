@@ -16,7 +16,8 @@ import Icon from "~/components/ui/Icon.vue";
 import UiButton from "~/components/ui/UiButton.vue";
 import UiInlineError from "~/components/ui/UiInlineError.vue";
 import { useService } from "~/composables/useService";
-import { isMoscow } from "~/services/delivery-selection";
+import { useDeliveryArea } from "~/composables/useDeliveryArea";
+import DeliveryAreaNotice from "~/components/orders/DeliveryAreaNotice.vue";
 import { isId } from "~/services/api/params";
 import { isPublicOrderRoute } from "~/services/open-order";
 import { hasRecipientName, hasRecipientPhone } from "~/services/recipient";
@@ -53,11 +54,12 @@ const touched = reactive({
   city: false,
   method: false,
 });
-const courierAvailable = computed(() => isMoscow(city.value));
+const { area, detected, inRegion, regionalCdek, available } =
+  useDeliveryArea(city);
 watch(
-  courierAvailable,
-  (available) => {
-    if (!available && method.value === "moscowCourier") {
+  available,
+  (allowed) => {
+    if (method.value && method.value !== allowed) {
       method.value = "";
       touched.method = true;
     }
@@ -73,7 +75,7 @@ const errors = computed(() => ({
     : "Введите 10 цифр после +7.",
   city: city.value.trim() ? "" : "Укажите город доставки.",
   method:
-    method.value && (method.value !== "moscowCourier" || courierAvailable.value)
+    method.value && method.value === available.value
       ? ""
       : "Выберите доступный способ получения.",
 }));
@@ -267,20 +269,38 @@ async function submit() {
       <UiInlineError v-if="touched.city && errors.city" id="city-error">{{
         errors.city
       }}</UiInlineError>
+      <DeliveryAreaNotice
+        v-model:in-region="inRegion"
+        v-model:regional-cdek="regionalCdek"
+        :area="area"
+        :detected="detected"
+      >
+        <p>
+          Для согласования отправьте точный адрес менеджеру, который прислал
+          ссылку на заказ.
+        </p>
+      </DeliveryAreaNotice>
       <DeliveryPicker
+        v-if="area !== 'region' || regionalCdek"
         v-model="method"
         :city="city.trim()"
-        :courier-available="courierAvailable"
+        :available="available"
         :invalid="touched.method && !!errors.method"
       />
-      <UiInlineError v-if="touched.method && errors.method" id="method-error">{{
-        errors.method
-      }}</UiInlineError>
+      <UiInlineError
+        v-if="
+          (area !== 'region' || regionalCdek) && touched.method && errors.method
+        "
+        id="method-error"
+        >{{ errors.method }}</UiInlineError
+      >
       <UiInlineError v-if="error">{{ error }}</UiInlineError>
       <UiButton
         class="order-entry-action"
         type="submit"
-        :disabled="!adapter || phase === 'saving'"
+        :disabled="
+          !adapter || phase === 'saving' || (area === 'region' && !regionalCdek)
+        "
       >
         <Icon v-if="phase !== 'saving'" name="send" />
         {{
@@ -305,13 +325,13 @@ fieldset {
   display: grid;
   gap: 15px;
 }
-.fields > label {
+.fields > label:not(.area-choice) {
   display: grid;
   gap: 6px;
   font: 500 13px/1.45 var(--font);
   color: #d8deeb;
 }
-.fields > label input {
+.fields > label:not(.area-choice) input {
   box-sizing: border-box;
   width: 100%;
   min-height: var(--field-height);

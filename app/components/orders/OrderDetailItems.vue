@@ -40,7 +40,7 @@ defineEmits<{ external: [url: string] }>();
       </div>
     </div>
     <div class="split detail-delivery-amount">
-      <small>Доставка до {{ order.delivery?.carrier || "получателя" }}</small
+      <small>Стоимость доставки</small
       ><span>{{ money(order.deliveryAmount, order.currency) }}</span>
     </div>
   </div>

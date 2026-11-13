@@ -8,7 +8,7 @@ test("destination is order-specific and never infers pickup readiness from Mosco
   assert.equal(
     orderDestination({ ...baseOrder, delivery: { city: "Иваново", carrier: "office" } })
       .label,
-    "Самовывоз · Иваново",
+    "Самовывоз · Иваново, ул. Зверева, д. 8",
   );
   assert.equal(
     orderDestination({ ...baseOrder, delivery: { city: "Москва", carrier: "office" } }).label,
@@ -16,7 +16,7 @@ test("destination is order-specific and never infers pickup readiness from Mosco
   );
   assert.equal(
     orderDestination({ ...baseOrder, delivery: { city: "Москва" } }).label,
-    "Получение · Москва",
+    "Доступна доставка курьером по Москве",
   );
   assert.equal(
     orderDestination({ ...baseOrder, delivery: { method: "ivanovo_office" } }).city,

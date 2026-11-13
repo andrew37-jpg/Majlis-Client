@@ -10,7 +10,12 @@ import type { DeliverySelection } from "~/types/domain";
 import type { Order } from "~/types/domain";
 import type { ClientTracking } from "~/types/api";
 import { errorInfo } from "~/utils/errors";
-import { confirmedDelivery, deliveryLabels } from "~/services/delivery-method";
+import { orderDestination } from "~/services/order-destination";
+import {
+  confirmedDelivery,
+  deliveryLabels,
+  officeAddress,
+} from "~/services/delivery-method";
 import DeliverySelector from "../orders/DeliverySelector.vue";
 import { canChangeDelivery } from "~/services/delivery.ts";
 import PickupPoint from "../orders/PickupPoint.vue";
@@ -69,7 +74,9 @@ const deliveryFields = computed(() => {
       value:
         (key === "method"
           ? deliveryLabels[confirmedDelivery(order.value)]
-          : delivery?.[key]) || "Не указан",
+          : key === "address"
+            ? officeAddress(order.value) || delivery?.address
+            : delivery?.[key]) || "Не указан",
     }));
 });
 const titles: Record<string, string> = {
@@ -330,10 +337,8 @@ function exportCalendar() {
         <div class="row delivery-item">
           <span class="thumb delivery-icon"><Icon name="truck" /></span>
           <div class="row-content">
-            <strong
-              >Доставка до
-              {{ s.order.delivery?.carrier || "получателя" }}</strong
-            ><small>до пункта выдачи</small>
+            <strong>Получение заказа</strong>
+            <small>{{ orderDestination(s.order).label }}</small>
           </div>
           <b>{{ money(s.order.deliveryAmount, s.order.currency) }}</b>
         </div>

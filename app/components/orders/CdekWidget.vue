@@ -6,7 +6,7 @@ import { useRuntimeConfig } from "#imports";
 import { cdekWidgetOptions } from "~/services/delivery.ts";
 import { loadYandexMaps } from "~/services/yandex-maps.ts";
 const config = useRuntimeConfig().public;
-const props = defineProps({ disabled: Boolean });
+const props = defineProps<{ disabled?: boolean; city?: string }>();
 const emit = defineEmits<{ "choose": [code: string] }>();
 const rootId = `cdek-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 const loading = ref(false),
@@ -38,6 +38,7 @@ async function start() {
         clearTimeout(timer);
         loading.value = false;
       },
+      props.city,
     );
     const [{ default: Widget }] = await Promise.all([
       import("@cdek-it/widget"),

@@ -537,7 +537,10 @@ onBeforeUnmount(() => {
                 Ничего не нашли. Попробуйте улицу или станцию метро.
               </p>
             </div> </template
-          ><CdekWidget v-else @choose="(code) => (point = code)"
+          ><CdekWidget
+            v-else
+            :city="order.delivery?.city || experience.city || undefined"
+            @choose="(code) => (point = code)"
         /></template>
       </template>
       <template v-else-if="current === 'product'">

@@ -1,13 +1,6 @@
 import type { Order } from "../types/domain";
 
-export function isMoscow(city?: string | null) {
-  return (
-    (city || "")
-      .trim()
-      .toLowerCase()
-      .replace(/^г[.]?\s*/, "") === "москва"
-  );
-}
+import { deliveryArea, OFFICE_ADDRESS } from "./delivery-geography.ts";
 
 // Read only documented signals. A city helps choose options but does not assign a carrier.
 export function confirmedDelivery(order?: Order | null, moscowCourier = false) {
@@ -22,11 +15,12 @@ export function confirmedDelivery(order?: Order | null, moscowCourier = false) {
     methods.includes("cdek_pickup") ||
     (typeof d?.pickupCode === "string" && !!d.pickupCode.trim());
   const cdek = point || carrier === "cdek";
-  const courier = moscowCourier && isMoscow(city);
+  const area = deliveryArea(city, d?.address);
+  const courier = moscowCourier && (area === "moscow" || area === "region");
   if (
     (office && cdek) ||
     (courier && (office || cdek)) ||
-    (ivanovo && city && city.toLowerCase() !== "иваново") ||
+    (ivanovo && city && area !== "ivanovo") ||
     new Set(methods).size > 1
   )
     return "conflict";
@@ -34,7 +28,8 @@ export function confirmedDelivery(order?: Order | null, moscowCourier = false) {
   if (office) return "office";
   if (point) return "cdek_pickup";
   if (cdek) return "cdek";
-  return courier ? "courier" : "unknown";
+  if (courier) return area === "region" ? "region_courier" : "courier";
+  return "unknown";
 }
 export const deliveryLabels = {
   office: "Самовывоз",
@@ -42,6 +37,7 @@ export const deliveryLabels = {
   cdek: "СДЭК",
   cdek_pickup: "Пункт выдачи СДЭК",
   courier: "Курьер по Москве",
+  region_courier: "Курьер по Московской области",
   unknown: "Получение",
   conflict: "Способ уточняется",
 } as const;
@@ -51,4 +47,15 @@ export function pickupPointLocation(delivery: Order["delivery"]) {
   return [delivery?.address, delivery?.pickupName, delivery?.city]
     .map((value) => value?.trim())
     .find((value) => value && value !== code);
+}
+
+export function officeAddress(order?: Order | null) {
+  const method = confirmedDelivery(order);
+  if (
+    method === "ivanovo_office" ||
+    (method === "office" && deliveryArea(order?.delivery?.city) === "ivanovo")
+  ) {
+    return order?.delivery?.address?.trim() || OFFICE_ADDRESS;
+  }
+  return undefined;
 }

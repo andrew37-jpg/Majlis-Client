@@ -16,7 +16,7 @@ export function orderCardData(order: Order, revision: number, facts: Fulfillment
   const delivery = order.delivery;
   const kind = confirmedDelivery(order, facts.moscowCourier);
   const method = deliveryLabels[kind];
-  const courier = kind === "courier";
+  const courier = kind === "courier" || kind === "region_courier";
   const pickup = kind === "office" || kind === "ivanovo_office";
   const cdek = kind === "cdek" || kind === "cdek_pickup";
   const status = orderStatus(order.statusCode);

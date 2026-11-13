@@ -21,7 +21,7 @@ export function pickupCode(value: unknown) {
     throw new Error("Выберите пункт выдачи СДЭК на карте.");
   return value.trim();
 }
-export function cdekWidgetOptions(config: {apiBaseUrl: string; yandexMapsKey?: string}, root: string, onChoose: (code: string) => void, onReady: () => void) {
+export function cdekWidgetOptions(config: {apiBaseUrl: string; yandexMapsKey?: string}, root: string, onChoose: (code: string) => void, onReady: () => void, destination = "Москва") {
   if (configurationError(config.apiBaseUrl))
     throw new Error("Не настроен HTTPS-адрес API для СДЭК.");
   const base = new URL(config.apiBaseUrl);
@@ -34,7 +34,7 @@ export function cdekWidgetOptions(config: {apiBaseUrl: string; yandexMapsKey?: s
     apiKey: config.yandexMapsKey.trim(),
     servicePath: new URL("/api/shipping/cdek/widget", base).href,
     from: "Москва",
-    defaultLocation: "Москва",
+    defaultLocation: destination,
     popup: false,
     hideDeliveryOptions: { door: true },
     forceFilters: { type: "PVZ" as const },

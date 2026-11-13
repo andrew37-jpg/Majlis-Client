@@ -29,7 +29,7 @@ const {
           ><b>{{ money(item.lineAmount, order.currency) }}</b>
         </div>
         <div class="payment-line">
-          <span>Доставка до {{ order.delivery?.carrier || "получателя" }}</span
+          <span>Стоимость доставки</span
           ><b>{{ money(order.deliveryAmount, order.currency) }}</b>
         </div>
       </div>

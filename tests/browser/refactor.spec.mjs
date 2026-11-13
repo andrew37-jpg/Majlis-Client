@@ -67,7 +67,7 @@ for (const source of ["direct", "avito"])
         payment: null,
         paymentStatus: "unpaid",
         clientConfirmedAt: null,
-        delivery: { city: "Казань" },
+        delivery: { city: "Иваново" },
         requiresDeliverySelection: true,
       });
       let puts = 0;
@@ -95,7 +95,7 @@ for (const source of ["direct", "avito"])
         .getByRole("button", { name: /Способ получения не указан/ })
         .first()
         .click();
-      await page.getByRole("radio", { name: /Бесплатно/ }).check();
+      await expect(page.getByText(/Самовывоз из офиса MAJLIS/)).toContainText("Зверева, д. 8");
       const reads = api.reads;
       const save = page.getByRole("button", {
         name: "Получить в офисе Иваново",
@@ -220,7 +220,7 @@ for (const late of ["success", "forbidden"])
         statusCode: "awaiting_confirmation",
         requiresDeliverySelection: true,
         revision: 1,
-        delivery: { city: "Казань" },
+        delivery: { city: "Иваново" },
       });
       const path = "/orders/" + api.order.id;
       let started = false;
@@ -258,7 +258,7 @@ for (const late of ["success", "forbidden"])
       });
       await trigger.click();
       const dlg = page.getByRole("dialog");
-      await dlg.getByRole("radio", { name: /Бесплатно/ }).check();
+      await expect(dlg.getByText(/Самовывоз из офиса MAJLIS/)).toBeVisible();
       await dlg
         .getByRole("button", { name: "Получить в офисе Иваново" })
         .click();
@@ -304,7 +304,7 @@ for (const [delivery, label, checkoutLabel] of [
       await page.goto("/");
       await expect(
         page.locator(".home-order-rows .order-row-destination").first(),
-      ).toContainText(label);
+      ).toContainText(label === "Получение" ? (delivery.city === "Москва" ? "курьером по Москве" : "доставка СДЭК") : label);
       await page.goto("/orders/" + api.order.id + "?details=1");
       await page.locator(".detail-row").filter({ hasText: "Доставка" }).click();
       await expect(
@@ -319,3 +319,27 @@ for (const [delivery, label, checkoutLabel] of [
       ).toBeVisible();
     },
   );
+
+test("a Moscow region address goes to the current order chat without saving a courier", async ({ page, context }) => {
+  const api = await mockApi(context);
+  Object.assign(api.order, {
+    source: "direct", statusCode: "awaiting_confirmation", payment: null,
+    paymentStatus: "unpaid", clientConfirmedAt: null,
+    delivery: { city: "Химки" }, requiresDeliverySelection: true,
+  });
+  const writes = [];
+  page.on("request", request => {
+    if (request.method() === "PUT" && request.url().endsWith("/delivery")) writes.push(request);
+  });
+  await page.goto("/orders/" + api.order.id + "?checkout=1");
+  await page.getByRole("button", { name: /Способ получения не указан/ }).first().click();
+  await expect(page.getByRole("button", { name: "Открыть карту СДЭК" })).toBeVisible();
+  await page.getByLabel("Мой адрес в Московской области").check();
+  await expect(page.getByText(/до 30 км от МКАД/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Открыть карту СДЭК" })).toHaveCount(0);
+  await page.getByLabel("Менеджер предложил доставку СДЭК").check();
+  await expect(page.getByRole("button", { name: "Открыть карту СДЭК" })).toBeVisible();
+  await page.getByRole("button", { name: "Согласовать адрес с менеджером" }).click();
+  await expect(page).toHaveURL(url => url.pathname === "/chats" && url.searchParams.get("order") === api.order.id);
+  expect(writes).toEqual([]);
+});

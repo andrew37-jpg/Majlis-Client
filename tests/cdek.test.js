@@ -46,12 +46,14 @@ test("widget uses public backend bridge, PVZ only, and forwards only office poin
     "map-root",
     (code) => codes.push(code),
     () => {},
+    "Казань",
   );
   assert.equal(
     options.servicePath,
     "https://api.example.test/api/shipping/cdek/widget",
   );
   assert.equal(options.from, "Москва");
+  assert.equal(options.defaultLocation, "Казань");
   assert.equal(options.root, "map-root");
   assert.deepEqual(options.hideDeliveryOptions, { door: true });
   assert.deepEqual(options.forceFilters, { type: "PVZ" });

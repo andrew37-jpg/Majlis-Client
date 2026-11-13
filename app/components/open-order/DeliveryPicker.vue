@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId } from "vue";
+import { OFFICE_ADDRESS } from "~/services/delivery-geography";
 import Icon from "~/components/ui/Icon.vue";
 import type { InvitationMethod } from "~/types/invitation-delivery";
 
 const choice = defineModel<InvitationMethod | "">({ required: true });
 const props = defineProps<{
   city: string;
-  courierAvailable: boolean;
+  available: InvitationMethod | "";
   invalid: boolean;
 }>();
 const items = [
@@ -20,7 +21,7 @@ const items = [
     value: "pickup",
     title: "Самовывоз",
     icon: "bag",
-    detail: "Забрать заказ лично",
+    detail: OFFICE_ADDRESS,
   },
   {
     value: "moscowCourier",
@@ -29,6 +30,9 @@ const items = [
     detail: "Доставка по адресу в Москве",
   },
 ] as const;
+const options = computed(() =>
+  items.filter((item) => item.value === props.available),
+);
 const current = computed(() =>
   items.find((item) => item.value === choice.value),
 );
@@ -59,7 +63,7 @@ function didClose() {
   trigger.value?.focus({ preventScroll: true });
 }
 function choose(value: InvitationMethod) {
-  if (value === "moscowCourier" && !props.courierAvailable) return;
+  if (value !== props.available) return;
   choice.value = value;
   dialog.value?.close();
 }
@@ -111,7 +115,7 @@ onBeforeUnmount(unlock);
           <div>
             <h2 :id="id + '-title'">Как получить заказ?</h2>
             <p v-if="city" class="locality"><Icon name="pin" />{{ city }}</p>
-            <p v-else class="prompt">Выберите удобный способ получения.</p>
+            <p v-else class="prompt">Сначала укажите город доставки.</p>
           </div>
           <button
             class="close"
@@ -124,31 +128,24 @@ onBeforeUnmount(unlock);
         </header>
         <div class="options" role="group" aria-label="Способы получения">
           <button
-            v-for="item in items"
+            v-for="item in options"
             :key="item.value"
             type="button"
             :aria-label="item.title"
             :aria-describedby="id + '-' + item.value"
             class="option"
             :aria-pressed="choice === item.value"
-            :disabled="item.value === 'moscowCourier' && !courierAvailable"
             @click="choose(item.value)"
           >
             <span class="tile"><Icon :name="item.icon" /></span>
             <span
               ><strong>{{ item.title }}</strong
               ><small :id="id + '-' + item.value">{{
-                item.value === "moscowCourier" && !courierAvailable
-                  ? city
-                    ? "Доступно только в Москве"
-                    : "Сначала укажите Москву в поле города"
-                  : item.detail
+                item.detail
               }}</small></span
             >
             <span class="marker" aria-hidden="true"
-              ><Icon v-if="choice === item.value" name="check" /><Icon
-                v-else-if="item.value === 'moscowCourier' && !courierAvailable"
-                name="lock"
+              ><Icon v-if="choice === item.value" name="check"
             /></span>
           </button>
         </div>
