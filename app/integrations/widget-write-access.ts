@@ -1,18 +1,28 @@
 import type { MiniAppSdk } from "~/types/host";
 
-// Called only after the server accepts initData and returns the bound order.
-// This guard only controls the native prompt; it grants no server permissions.
-let promptedUser: string | undefined;
-export function requestOrderChatAccess(raw: string, userId: string, sdk?: MiniAppSdk) {
-  const params = new URLSearchParams(raw);
-  const invite = params.get("start_param") || "";
-  if (!invite.startsWith("order_") || invite.length <= 6 || !userId || promptedUser === userId) return;
+// The native prompt controls consent. Only the API session determines the destination.
+export function requestOrderChatAccess(
+  raw: string,
+  sdk?: MiniAppSdk,
+): Promise<boolean> {
   try {
-    if (!sdk?.isVersionAtLeast?.("6.9") || !sdk.requestWriteAccess) return;
-    if (JSON.parse(params.get("user") || "{}")?.allows_write_to_pm === true) return;
-    promptedUser = userId;
-    sdk.requestWriteAccess(() => {});
+    const user = JSON.parse(new URLSearchParams(raw).get("user") || "{}");
+    if (user?.allows_write_to_pm === true) return Promise.resolve(true);
+    if (!sdk?.isVersionAtLeast?.("6.9") || !sdk.requestWriteAccess)
+      return Promise.resolve(false);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(false), 30000);
+      try {
+        sdk.requestWriteAccess!((allowed) => {
+          clearTimeout(timer);
+          resolve(allowed === true);
+        });
+      } catch {
+        clearTimeout(timer);
+        resolve(false);
+      }
+    });
   } catch {
-    // Older or interrupted hosts must still open the order.
+    return Promise.resolve(false);
   }
 }

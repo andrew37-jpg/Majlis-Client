@@ -10,10 +10,15 @@
         "NUXT_PUBLIC_API_BASE_URL": "${CLIENT_API_BASE_URL:-https://client.inside-test.ru}",
         "NUXT_PUBLIC_MESSENGER": "telegram",
         "NUXT_PUBLIC_ORDER_DRAFT_HANDOFF": "${NUXT_PUBLIC_ORDER_DRAFT_HANDOFF:-true}",
-        "NUXT_PUBLIC_ORDER_WIDGET_ENABLED": "${NUXT_PUBLIC_ORDER_WIDGET_ENABLED:-false}",
+        "MAJLIS_WIDGET_BOT_TOKEN": "${TELEGRAM_CLIENT_BOT_TOKEN:-}",
+        "MAJLIS_WIDGET_API_ORIGIN": "http://majlis-api:8080",
+        "MAJLIS_WIDGET_DB": "/app/widget-data/orders.sqlite",
+        "MAJLIS_CLIENT_ORIGIN": "https://${CLIENT_DOMAIN}",
+        "NUXT_PUBLIC_ORDER_WIDGET_ENABLED": "${NUXT_PUBLIC_ORDER_WIDGET_ENABLED:-true}",
         "NUXT_PUBLIC_TELEGRAM_CLIENT_BOT_USERNAME": "${NUXT_PUBLIC_TELEGRAM_CLIENT_BOT_USERNAME:-majlis_client_dev_bot}",
         "NUXT_PUBLIC_YANDEX_MAPS_KEY": "${CLIENT_YANDEX_MAPS_KEY:-}"
       },
+      "volumes": ["client_widgets:/app/widget-data"],
       "networks": {
         "proxy": {
           "aliases": [
@@ -69,6 +74,7 @@
       }
     }
   },
+  "volumes": { "client_widgets": {} },
   "networks": {
     "proxy": {
       "external": true,

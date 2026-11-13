@@ -50,22 +50,13 @@ test("lost first response cannot create a duplicate on replay", async () => {
   } finally { sender.close(); }
 });
 
-test("permission prompt only for a bound invitation; refusal leaves the order usable", async (t) => {
-  const { requestOrderChatAccess } = await import("../app/integrations/widget-write-access.ts");
-  const sdk = {
-    isVersionAtLeast: () => true,
-    requestWriteAccess: t.mock.fn(callback => callback(false)),
-  };
-  requestOrderChatAccess("", "a", sdk);
-  requestOrderChatAccess("start_param=order_", "a", sdk);
-  const raw = "start_param=order_fixture";
-  requestOrderChatAccess(raw + "&user=" + encodeURIComponent('{"allows_write_to_pm":true}'), "a", sdk);
-  assert.equal(sdk.requestWriteAccess.mock.callCount(), 0);
-  requestOrderChatAccess(raw, "a", sdk);
-  requestOrderChatAccess(raw, "a", sdk);
-  assert.equal(sdk.requestWriteAccess.mock.callCount(), 1);
-  requestOrderChatAccess(raw, "b", sdk);
-  assert.equal(sdk.requestWriteAccess.mock.callCount(), 2);
+test("a regular bot launch can grant access; refusal or a missing SDK never sends cards", async () => {
+  const {requestOrderChatAccess} = await import("../app/integrations/widget-write-access.ts");
+  const granted = "user=" + encodeURIComponent(JSON.stringify({allows_write_to_pm:true}));
+  assert.equal(await requestOrderChatAccess(granted), true);
+  assert.equal(await requestOrderChatAccess(""), false);
+  for (const value of [true,false])
+    assert.equal(await requestOrderChatAccess("", {isVersionAtLeast:()=>true,requestWriteAccess:cb=>cb(value)}),value);
 });
 
 test("invalid order ID does not reserve a row; definite refusal permits a retry", async () => {

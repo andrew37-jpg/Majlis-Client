@@ -219,6 +219,10 @@ function openDeliveryDay(iso: string) { app.open('day', { date: iso, orders: del
       </button>
     </ResourceState>
     <div class="section-label">Заказы</div>
+    <template v-if="app.widgetsEnabled">
+      <button class="button" :disabled="app.widgetsBusy" @click="app.syncWidgets()">{{ app.widgetsBusy ? "Обновляем карточки…" : "Обновить карточки в Telegram" }}</button>
+      <p v-if="app.widgetsNotice" class="muted" role="status">{{ app.widgetsNotice }}</p>
+    </template>
     <UiActionRow class="card row full profile-bind" @click="app.open('bind')">
       <span class="thumb"><Icon name="link" /></span>
       <span class="row-content"

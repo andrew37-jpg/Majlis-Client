@@ -22,7 +22,7 @@ export function orderCardData(order: Order, revision: number, facts: Fulfillment
   const status = orderStatus(order.statusCode);
   const steps = ["Подготовка", pickup ? "Готов к выдаче" : "Доставка", "Получен"];
   const data = {
-    revision, number: order.number || "", method, steps,
+    revision, number: order.number || "", title: (order.previewName || order.items?.[0]?.name || "").slice(0, 70), method, steps,
     status: status.name,
     stage: status.kind === "unknown" ? -1 : 0,
     hint: "Подробности — в карточке заказа.",
@@ -48,8 +48,21 @@ export function orderCardData(order: Order, revision: number, facts: Fulfillment
     if (courier) data.info = facts.courierInterval || "";
   }
 
-  const payload = JSON.stringify(data);
-  if (new TextEncoder().encode(payload).length > 1024) throw new Error("Widget chat_data exceeds 1024 bytes");
+  const encoder = new TextEncoder();
+  let payload = JSON.stringify(data);
+  for (const field of ["info", "title", "number"] as const) {
+    if (encoder.encode(payload).length <= 1024) break;
+    const chars = Array.from(data[field]);
+    let low = 0, high = chars.length;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      data[field] = chars.slice(0, mid).join("") + "…";
+      if (encoder.encode(JSON.stringify(data)).length > 1024) high = mid - 1;
+      else low = mid;
+    }
+    data[field] = low ? chars.slice(0, low).join("") + "…" : "";
+    payload = JSON.stringify(data);
+  }
   return payload;
 }
 

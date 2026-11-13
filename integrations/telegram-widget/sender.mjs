@@ -3,9 +3,10 @@ import { DatabaseSync } from "node:sqlite";
 import { orderCardData, orderWidgetMessage } from "./order-card.ts";
 
 export class WidgetError extends Error {
-  constructor(code, message) {
+  constructor(code, message, status = undefined) {
     super(message);
     this.code = code;
+    this.status = status;
   }
 }
 const schema = readFileSync(new URL("./schema.sql", import.meta.url), "utf8");
@@ -31,7 +32,7 @@ export function createSender({ token, origin, database, transport = fetch }) {
   const db = new DatabaseSync(database);
   db.exec("PRAGMA busy_timeout=5000");
   db.exec(schema);
-  async function publish({ privateChatId, order, revision, fulfillment }) {
+  async function publish({ privateChatId, order, revision, fulfillment }, beforeSend = () => {}) {
     if (
       !Number.isSafeInteger(privateChatId) ||
       privateChatId <= 0 ||
@@ -86,6 +87,7 @@ export function createSender({ token, origin, database, transport = fetch }) {
     // Never retry an ambiguous delivery automatically. Telegram has no client send id.
     let response, result;
     try {
+      await beforeSend();
       response = await transport(
         "https://api.telegram.org/bot" + token + "/" + method,
         {
@@ -115,6 +117,7 @@ export function createSender({ token, origin, database, transport = fetch }) {
         throw new WidgetError(
           "REJECTED",
           "Telegram rejected " + method + " (HTTP " + response.status + ")",
+          response.status,
         );
       }
       throw new WidgetError(

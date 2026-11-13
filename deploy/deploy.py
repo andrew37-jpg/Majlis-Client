@@ -127,7 +127,7 @@ def merged_stack(content, variables):
         project = json.loads(run(["docker", "compose", "--project-name", STACK,
                                   "-f", str(previous), "config", "--no-interpolate", "--format", "json"]))
         override = json.loads(OVERRIDE.read_text())
-        for section in ("services", "networks"):
+        for section in ("services", "networks", "volumes"):
             project.setdefault(section, {}).update(override[section])
         project.pop("name", None)
         project["version"] = "3.8"

@@ -44,7 +44,7 @@ import { computed, ref, shallowRef } from "vue";
 import { createTabViews } from "../services/tab-views";
 import { useService } from "../composables/useService.ts";
 import { useRouter } from "#imports";
-import { requestOrderChatAccess } from "../integrations/widget-write-access";
+import { useCabinetWidgets } from "../composables/useCabinetWidgets";
 import { readInitData, provider } from "../integrations/messenger.ts";
 export const useApp = defineStore("app", () => {
   const {
@@ -56,6 +56,7 @@ export const useApp = defineStore("app", () => {
   } = useService();
   const router = useRouter();
   const haptics = useHaptics();
+  const widgets = useCabinetWidgets();
   const tabViews = shallowRef(createTabViews());
   const authorized = ref(false),
     authError = ref(""),
@@ -83,6 +84,7 @@ export const useApp = defineStore("app", () => {
   let noticeTimer: ReturnType<typeof setTimeout> | undefined,
     generation = 0;
   function clearSession() {
+    widgets.reset();
     haptics.reset();
     ++generation;
     service.clearSession();
@@ -142,10 +144,10 @@ export const useApp = defineStore("app", () => {
       if (
         orderWidgetEnabled &&
         provider === "telegram" &&
-        session.orderId &&
-        session.user?.id
+        !browserSession &&
+        session.accessToken
       )
-        requestOrderChatAccess(raw, session.user.id, window.Telegram?.WebApp);
+        widgets.start(session.accessToken, raw, window.Telegram?.WebApp);
       if (authNotice) notify(authNotice, 6000);
     } catch (e) {
       if (current === generation) {
@@ -247,6 +249,10 @@ export const useApp = defineStore("app", () => {
     status,
     sessionVersion,
     logoutLoading,
+    widgetsEnabled: widgets.enabled,
+    widgetsBusy: widgets.busy,
+    widgetsNotice: widgets.message,
+    syncWidgets: widgets.sync,
     configError,
     login,
     notify,
