@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   telegramOrderLink,
+  copiedOrderInvitation,
   isPublicOrderRoute,
 } from "../app/services/open-order.ts";
 
@@ -75,4 +76,23 @@ test("public route exception does not exempt other routes", () => {
     "/OPEN-ORDER",
   ])
     assert.equal(isPublicOrderRoute(path), false);
+});
+
+test("only a personal manager link from this site or the configured bot can start the form", () => {
+  const origin = "https://client.example.test";
+  const suffix = "?startapp=order_a%2Bb%26c";
+  for (const base of [origin + "/open-order", "https://t.me/" + bot])
+    assert.equal(
+      copiedOrderInvitation(base + suffix, origin, bot),
+      "order_a+b&c",
+    );
+  for (const link of [
+    "invalid",
+    "https://outside.example/open-order" + suffix,
+    "https://t.me/another_bot" + suffix,
+    "https://t.me/" + bot + "?startapp=order_a&startapp=order_b",
+    origin + "/open-order?draft=1",
+    origin + "/orders/44" + suffix,
+  ])
+    assert.equal(copiedOrderInvitation(link, origin, bot), null);
 });

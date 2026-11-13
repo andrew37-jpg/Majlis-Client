@@ -38,6 +38,7 @@ const props = defineProps<{
 }>();
 const { invitationDelivery: adapter } = useService();
 const route = useRoute();
+const initialDraftQuery = route.query.draft;
 const controller = new AbortController();
 onScopeDispose(() => controller.abort());
 
@@ -92,7 +93,7 @@ function stillHere() {
     !controller.signal.aborted &&
     isPublicOrderRoute(route.path) &&
     (route.query.startapp ?? "") === props.startapp &&
-    (route.query.draft === "1") === props.draftMode
+    route.query.draft === initialDraftQuery
   );
 }
 
@@ -179,11 +180,15 @@ async function saveDraft(delivery: InvitationDelivery) {
     );
     hasDraft.value = true;
     draftNotice.value = "Черновик сохранён в этой вкладке.";
+    if (props.telegramHref) {
+      phase.value = "saved";
+      await openTelegram();
+    }
   } catch {
     error.value =
       "Браузер не сохранил черновик. Разрешите хранение данных и попробуйте ещё раз.";
   } finally {
-    if (stillHere()) phase.value = "editing";
+    if (stillHere() && phase.value === "saving") phase.value = "editing";
   }
 }
 
@@ -281,6 +286,10 @@ async function submit() {
   lastAttempt = undefined;
   phase.value = "saved";
   recipient.value = phone.value = "";
+  await openTelegram();
+}
+
+async function openTelegram() {
   await nextTick();
   if (stillHere()) {
     try {
@@ -307,7 +316,13 @@ async function submit() {
     <p>Запросите новую персональную ссылку у менеджера.</p>
   </template>
   <template v-else-if="phase === 'saved'">
-    <p role="status">Данные для доставки сохранены.</p>
+    <p role="status">
+      {{
+        draftMode
+          ? "Черновик сохранён в этой вкладке. Если Telegram не открылся, нажмите кнопку ниже."
+          : "Данные для доставки сохранены."
+      }}
+    </p>
     <a
       class="order-entry-action"
       :href="telegramHref"
@@ -409,7 +424,7 @@ async function submit() {
         {{
           phase === "saving"
             ? "Сохраняем…"
-            : draftMode
+            : draftMode && !telegramHref
               ? "Сохранить черновик"
               : "Сохранить и открыть в Telegram"
         }}

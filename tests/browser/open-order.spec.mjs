@@ -735,3 +735,69 @@ test("a failed local draft save preserves the form and supports retry without a 
   expect(api.calls).toEqual([]);
   expect(telegramRequests).toEqual([]);
 });
+
+test("manager invitation on staging saves locally and hands the unchanged invitation to the matching Mini App order", async ({
+  page,
+  context,
+}) => {
+  await context.route("http://127.0.0.1:5395/open-order**", async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    expect(body).toContain("orderDraftHandoff:false");
+    await route.fulfill({
+      response,
+      body: body.replace("orderDraftHandoff:false", "orderDraftHandoff:true"),
+    });
+  });
+  await publicPage(page, "/open-order?from=manager");
+  const managerLink = new URL("https://t.me/majlis_test_bot");
+  managerLink.searchParams.set("startapp", token);
+  await page.getByLabel("Ссылка от менеджера").fill(managerLink.href);
+  await page.getByRole("button", { name: "Перейти к форме" }).click();
+  await expect(saveButton(page)).toBeVisible();
+  await saveButton(page).click();
+  await expect(page.getByLabel("ФИО получателя")).toBeFocused();
+  expect(telegramRequests).toHaveLength(0);
+  await contact(page);
+  await page.getByLabel("Город доставки").fill("Иваново");
+  await chooseMethod(page, "Самовывоз");
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith("majlis:delivery-draft:")) {
+        Storage.prototype.setItem = set;
+        throw new DOMException("Test quota", "QuotaExceededError");
+      }
+      return set.call(this, key, value);
+    };
+  });
+  await saveButton(page).click();
+  await expect(page.getByRole("alert")).toContainText("Браузер не сохранил");
+  expect(telegramRequests).toHaveLength(0);
+  await saveButton(page).click();
+  await expect.poll(() => telegramRequests.length).toBe(1);
+  const sent = new URL(telegramRequests[0].url());
+  expect(sent.origin + sent.pathname).toBe("https://t.me/majlis_test_bot");
+  expect([...sent.searchParams]).toEqual([
+    ["startapp", token],
+    ["mode", "fullscreen"],
+  ]);
+  await expect(telegramLink(page)).toHaveAttribute("href", sent.href);
+  expect(telegramRequests[0].headers().referer).toBeUndefined();
+  await page.reload();
+  await expect(page.getByLabel("Номер телефона")).toHaveValue("9000000000");
+  await expect(methodPicker(page)).toContainText("Самовывоз");
+  expect(telegramRequests).toHaveLength(1);
+  expect(api.calls).toEqual([]);
+  const raw = new URLSearchParams({
+    start_param: sent.searchParams.get("startapp"),
+    hash: "fixture-signature",
+  }).toString();
+  api.loginOrderId = api.order.id;
+  await context.addInitScript((initData) => {
+    window.Telegram = { WebApp: { initData, isVersionAtLeast: () => false } };
+  }, raw);
+  await page.goto("/");
+  await expect(page).toHaveURL(new RegExp("/orders/" + api.order.id + "$"));
+  expect(api.loginBodies).toEqual([{ initData: raw }]);
+});

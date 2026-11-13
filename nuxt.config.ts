@@ -44,6 +44,7 @@ export default defineNuxtConfig({
     apiUpstream: process.env.NUXT_API_UPSTREAM || process.env.NUXT_PUBLIC_API_BASE_URL || "",
     public: {
       orderWidgetEnabled: false,
+      orderDraftHandoff: false,
       telegramClientBotUsername: process.env.NUXT_PUBLIC_TELEGRAM_CLIENT_BOT_USERNAME || "",
       yandexMapsKey: process.env.NUXT_PUBLIC_YANDEX_MAPS_KEY || "",
       supportUrl: process.env.NUXT_PUBLIC_SUPPORT_URL || "",

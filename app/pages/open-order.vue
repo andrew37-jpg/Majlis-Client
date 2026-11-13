@@ -2,20 +2,38 @@
 import { computed } from "vue";
 import SplashBackdrop from "~/components/ui/SplashBackdrop.vue";
 import { definePageMeta, useHead, useRoute, useRuntimeConfig } from "#imports";
-import { isOrderInvitation, telegramOrderLink } from "~/services/open-order.ts";
+import { useService } from "~/composables/useService";
+import ManagerInvitationEntry from "~/components/open-order/ManagerInvitationEntry.vue";
+import { telegramOrderLink } from "~/services/open-order.ts";
 import InvitationDeliveryForm from "~/components/open-order/InvitationDeliveryForm.vue";
 
 definePageMeta({ layout: false });
 const route = useRoute();
 const config = useRuntimeConfig();
+const client = useService();
+const testHandoff = String(config.public.orderDraftHandoff) === "true";
 const link = computed(() => {
   const token = route.query.startapp;
+  const preview = route.query.draft === "1";
+  if (token === undefined && preview)
+    return { kind: "draft" as const, startapp: "", href: "" };
+  if (token === undefined && testHandoff && route.query.from === "manager")
+    return { kind: "paste" as const };
+  const result = telegramOrderLink(
+    token,
+    config.public.telegramClientBotUsername,
+  );
   if (
-    route.query.draft === "1" &&
-    (token === undefined || isOrderInvitation(token))
-  )
-    return { kind: "draft" as const, startapp: token ?? "", href: "" };
-  return telegramOrderLink(token, config.public.telegramClientBotUsername);
+    result.kind === "ready" &&
+    (preview || (testHandoff && !client.invitationDelivery))
+  ) {
+    return {
+      ...result,
+      kind: "draft" as const,
+      href: testHandoff ? result.href : "",
+    };
+  }
+  return result;
 });
 useHead({
   title: "Данные для доставки · MAJLIS",
@@ -49,7 +67,9 @@ useHead({
         </div>
         <div class="intro-copy">
           <h1 id="order-entry-title">Данные для доставки</h1>
-          <p v-if="link.kind === 'ready'">
+          <p
+            v-if="link.kind === 'ready' || (link.kind === 'draft' && link.href)"
+          >
             После сохранения вы&nbsp;откроете заказ в&nbsp;Telegram.
           </p>
         </div>
@@ -61,6 +81,10 @@ useHead({
           :draft-mode="link.kind === 'draft'"
           :startapp="link.startapp"
           :telegram-href="link.href"
+        />
+        <ManagerInvitationEntry
+          v-else-if="link.kind === 'paste'"
+          :username="config.public.telegramClientBotUsername"
         />
         <template v-else-if="link.kind === 'invalid'">
           <p class="order-entry-error" role="alert">Некорректная ссылка</p>

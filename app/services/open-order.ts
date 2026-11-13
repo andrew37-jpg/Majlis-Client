@@ -33,3 +33,31 @@ export function telegramOrderLink(
   url.searchParams.set("mode", "fullscreen");
   return { kind: "ready", startapp, href: url.href };
 }
+
+// Accept invitations copied from the manager. Only the token is forwarded.
+export function copiedOrderInvitation(
+  value: string,
+  origin: string,
+  username: string,
+) {
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    return null;
+  }
+  const tokens = url.searchParams.getAll("startapp");
+  if (
+    tokens.length !== 1 ||
+    !isOrderInvitation(tokens[0]) ||
+    url.username ||
+    url.password
+  )
+    return null;
+  const ownForm = url.origin === origin && isPublicOrderRoute(url.pathname);
+  const bot =
+    url.origin === "https://t.me" &&
+    url.pathname.replace(/\/$/, "").toLowerCase() ===
+      "/" + username.toLowerCase();
+  return ownForm || bot ? tokens[0] : null;
+}
