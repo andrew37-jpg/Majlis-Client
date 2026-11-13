@@ -19,6 +19,10 @@ import { useService } from "~/composables/useService";
 import { useDeliveryArea } from "~/composables/useDeliveryArea";
 import DeliveryAreaNotice from "~/components/orders/DeliveryAreaNotice.vue";
 import { isId } from "~/services/api/params";
+import {
+  invitationDraftKey,
+  readInvitationDraft,
+} from "~/services/invitation-draft";
 import { isPublicOrderRoute } from "~/services/open-order";
 import { hasRecipientName, hasRecipientPhone } from "~/services/recipient";
 import type {
@@ -27,7 +31,11 @@ import type {
   InvitationMethod,
 } from "~/types/invitation-delivery";
 
-const props = defineProps<{ startapp: string; telegramHref: string }>();
+const props = defineProps<{
+  startapp: string;
+  telegramHref: string;
+  draftMode: boolean;
+}>();
 const { invitationDelivery: adapter } = useService();
 const route = useRoute();
 const controller = new AbortController();
@@ -40,7 +48,7 @@ type Phase =
   | "editing"
   | "saving"
   | "saved";
-const phase = ref<Phase>(adapter ? "loading" : "editing");
+const phase = ref<Phase>(props.draftMode || adapter ? "loading" : "editing");
 const context = ref<InvitationContext | null>(null);
 const recipient = ref("");
 const phone = ref("");
@@ -83,7 +91,8 @@ function stillHere() {
   return (
     !controller.signal.aborted &&
     isPublicOrderRoute(route.path) &&
-    route.query.startapp === props.startapp
+    (route.query.startapp ?? "") === props.startapp &&
+    (route.query.draft === "1") === props.draftMode
   );
 }
 
@@ -117,11 +126,95 @@ async function resolveInvitation() {
     if (stillHere()) phase.value = "loadError";
   }
 }
-onMounted(resolveInvitation);
+const draftNotice = ref("");
+const hasDraft = ref(false);
+let storageKey: string | undefined;
+
+onMounted(async () => {
+  if (!props.draftMode) return resolveInvitation();
+  try {
+    storageKey = await invitationDraftKey(props.startapp);
+    if (!stillHere()) return;
+    const saved = readInvitationDraft(window.sessionStorage, storageKey);
+    if (saved) {
+      recipient.value = saved.recipientName;
+      phone.value = saved.phone.slice(2);
+      city.value = saved.city;
+      inRegion.value = saved.inRegion;
+      regionalCdek.value = saved.regionalCdek;
+      if (available.value === saved.method) method.value = saved.method;
+      hasDraft.value = true;
+      draftNotice.value = "Открыт сохранённый черновик.";
+    }
+  } catch {
+    error.value =
+      "Не удалось прочитать черновик в этой вкладке. Проверьте доступ к хранилищу браузера.";
+  } finally {
+    if (stillHere()) phase.value = "editing";
+  }
+});
+
+watch(
+  [recipient, phone, city, method, inRegion, regionalCdek],
+  () => {
+    draftNotice.value = "";
+  },
+  { flush: "sync" },
+);
+
+async function saveDraft(delivery: InvitationDelivery) {
+  error.value = "";
+  draftNotice.value = "";
+  phase.value = "saving";
+  try {
+    storageKey ??= await invitationDraftKey(props.startapp);
+    if (!stillHere()) return;
+    window.sessionStorage.setItem(
+      storageKey,
+      JSON.stringify({
+        ...delivery,
+        inRegion: inRegion.value,
+        regionalCdek: regionalCdek.value,
+      }),
+    );
+    hasDraft.value = true;
+    draftNotice.value = "Черновик сохранён в этой вкладке.";
+  } catch {
+    error.value =
+      "Браузер не сохранил черновик. Разрешите хранение данных и попробуйте ещё раз.";
+  } finally {
+    if (stillHere()) phase.value = "editing";
+  }
+}
+
+function deleteDraft() {
+  if (!storageKey) return;
+  try {
+    window.sessionStorage.removeItem(storageKey);
+    hasDraft.value = false;
+    recipient.value = phone.value = city.value = method.value = "";
+    inRegion.value = regionalCdek.value = false;
+    Object.assign(touched, {
+      recipient: false,
+      phone: false,
+      city: false,
+      method: false,
+    });
+    error.value = "";
+    draftNotice.value = "Черновик удалён.";
+  } catch {
+    error.value =
+      "Не удалось удалить черновик. Проверьте доступ к хранилищу браузера.";
+  }
+}
 
 let lastAttempt: { draft: InvitationDelivery; key: string } | undefined;
 async function submit() {
-  if (phase.value !== "editing" || !adapter || !context.value) return;
+  if (
+    phase.value !== "editing" ||
+    (!props.draftMode && (!adapter || !context.value))
+  )
+    return;
   Object.assign(touched, {
     recipient: true,
     phone: true,
@@ -136,9 +229,11 @@ async function submit() {
   const delivery: InvitationDelivery = {
     recipientName: recipient.value.trim(),
     phone: "+7" + phone.value,
-    city: context.value.city || city.value.trim(),
+    city: context.value?.city || city.value.trim(),
     method: method.value,
   };
+  if (props.draftMode) return saveDraft(delivery);
+  if (!adapter || !context.value) return;
   const orderId = context.value.orderId;
   phase.value = "saving";
   error.value = "";
@@ -198,7 +293,9 @@ async function submit() {
 </script>
 
 <template>
-  <p v-if="phase === 'loading'" role="status">Проверяем ссылку…</p>
+  <p v-if="phase === 'loading'" role="status">
+    {{ draftMode ? "Открываем черновик…" : "Проверяем ссылку…" }}
+  </p>
   <template v-else-if="phase === 'loadError'">
     <UiInlineError>Не удалось проверить ссылку на заказ.</UiInlineError>
     <UiButton class="order-entry-action" @click="resolveInvitation"
@@ -220,7 +317,11 @@ async function submit() {
     >
   </template>
   <form v-else ref="form" novalidate @submit.prevent="submit">
-    <p v-if="!adapter" class="availability" role="status">
+    <p v-if="draftMode" class="availability">
+      Тестовый черновик хранится только в этой вкладке. Используйте вымышленные
+      данные. Менеджер их не увидит.
+    </p>
+    <p v-else-if="!adapter" class="availability" role="status">
       Сохранение данных временно недоступно. Вернитесь к этой ссылке позже.
     </p>
     <fieldset :disabled="phase === 'saving'" class="fields">
@@ -299,14 +400,28 @@ async function submit() {
         class="order-entry-action"
         type="submit"
         :disabled="
-          !adapter || phase === 'saving' || (area === 'region' && !regionalCdek)
+          (!adapter && !draftMode) ||
+          phase === 'saving' ||
+          (area === 'region' && !regionalCdek)
         "
       >
-        <Icon v-if="phase !== 'saving'" name="send" />
+        <Icon v-if="!draftMode && phase !== 'saving'" name="send" />
         {{
-          phase === "saving" ? "Сохраняем…" : "Сохранить и открыть в Telegram"
+          phase === "saving"
+            ? "Сохраняем…"
+            : draftMode
+              ? "Сохранить черновик"
+              : "Сохранить и открыть в Telegram"
         }}
       </UiButton>
+      <p v-if="draftMode && draftNotice" role="status">{{ draftNotice }}</p>
+      <UiButton
+        v-if="draftMode && hasDraft"
+        class="draft-clear"
+        type="button"
+        @click="deleteDraft"
+        >Удалить черновик</UiButton
+      >
     </fieldset>
   </form>
 </template>
@@ -341,6 +456,15 @@ fieldset {
   background: var(--well);
   color: var(--ink);
   font: 420 16px/1.35 var(--font);
+}
+.draft-clear {
+  min-height: 44px;
+  color: var(--secondary);
+  font: inherit;
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
 }
 input::placeholder {
   color: var(--placeholder);

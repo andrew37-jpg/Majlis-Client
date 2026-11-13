@@ -2,18 +2,21 @@
 import { computed } from "vue";
 import SplashBackdrop from "~/components/ui/SplashBackdrop.vue";
 import { definePageMeta, useHead, useRoute, useRuntimeConfig } from "#imports";
-import { telegramOrderLink } from "~/services/open-order.ts";
+import { isOrderInvitation, telegramOrderLink } from "~/services/open-order.ts";
 import InvitationDeliveryForm from "~/components/open-order/InvitationDeliveryForm.vue";
 
 definePageMeta({ layout: false });
 const route = useRoute();
 const config = useRuntimeConfig();
-const link = computed(() =>
-  telegramOrderLink(
-    route.query.startapp,
-    config.public.telegramClientBotUsername,
-  ),
-);
+const link = computed(() => {
+  const token = route.query.startapp;
+  if (
+    route.query.draft === "1" &&
+    (token === undefined || isOrderInvitation(token))
+  )
+    return { kind: "draft" as const, startapp: token ?? "", href: "" };
+  return telegramOrderLink(token, config.public.telegramClientBotUsername);
+});
 useHead({
   title: "Данные для доставки · MAJLIS",
   htmlAttrs: { "data-majlis-public": "open-order" },
@@ -53,8 +56,9 @@ useHead({
       </header>
       <div class="form-surface">
         <InvitationDeliveryForm
-          v-if="link.kind === 'ready'"
-          :key="link.startapp"
+          v-if="link.kind === 'ready' || link.kind === 'draft'"
+          :key="link.kind + link.startapp"
+          :draft-mode="link.kind === 'draft'"
           :startapp="link.startapp"
           :telegram-href="link.href"
         />

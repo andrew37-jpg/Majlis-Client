@@ -8,18 +8,19 @@ export type OrderLink =
   | { kind: "invalid" }
   | { kind: "unavailable" };
 
+export function isOrderInvitation(value: unknown): value is string {
+  return (
+    typeof value === "string" && value.startsWith("order_") && value.length > 6
+  );
+}
+
 export function telegramOrderLink(
   startapp: unknown,
   username: unknown,
 ): OrderLink {
   // The saved API contract documents order_…, but no token alphabet or length.
   // Keep the opaque suffix intact. Only the backend validates ownership/expiry.
-  if (
-    typeof startapp !== "string" ||
-    !startapp.startsWith("order_") ||
-    startapp.length === 6
-  )
-    return { kind: "invalid" };
+  if (!isOrderInvitation(startapp)) return { kind: "invalid" };
   // Telegram bot username syntax; no @, URL, whitespace or path is accepted.
   if (
     typeof username !== "string" ||

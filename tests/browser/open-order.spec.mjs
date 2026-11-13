@@ -653,3 +653,85 @@ test("region invitation asks for address confirmation before offering CDEK", asy
   await expect(telegramLink(page)).toBeVisible();
   expect(order.delivery.method).toBe("cdek");
 });
+
+test("browser draft validates, survives reload, stays scoped to the link and can be removed", async ({
+  page,
+}) => {
+  const demo = "/open-order?draft=1";
+  const save = page.getByRole("button", { name: "Сохранить черновик" });
+  await publicPage(page, demo);
+  await expect(page.getByText(/только в этой вкладке/)).toBeVisible();
+  await save.click();
+  await expect(page.getByLabel("ФИО получателя")).toBeFocused();
+  await contact(page);
+  await page.getByLabel("Город доставки").fill("Иваново");
+  await chooseMethod(page, "Самовывоз");
+  await save.click();
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(
+    "Черновик сохранён в этой вкладке.",
+  );
+  await publicPage(page, entry + "&draft=1");
+  await expect(page.getByLabel("ФИО получателя")).toBeEmpty();
+  await publicPage(page, demo);
+  await expect(page.getByLabel("ФИО получателя")).toHaveValue(
+    "Тестовый Получатель",
+  );
+  await expect(page.getByLabel("Номер телефона")).toHaveValue("9000000000");
+  await expect(page.getByLabel("Город доставки")).toHaveValue("Иваново");
+  await expect(methodPicker(page)).toContainText("Самовывоз");
+  await page.getByLabel("ФИО получателя").fill("Изменённый Получатель");
+  await save.click();
+  await page.reload();
+  await expect(page.getByLabel("ФИО получателя")).toHaveValue(
+    "Изменённый Получатель",
+  );
+  await page.getByRole("button", { name: "Удалить черновик" }).click();
+  await expect(page.getByRole("main").getByRole("status")).toHaveText(
+    "Черновик удалён.",
+  );
+  await page.reload();
+  await expect(page.getByLabel("ФИО получателя")).toBeEmpty();
+  expect(telegramRequests).toEqual([]);
+  expect(api.calls).toEqual([]);
+});
+
+test("a failed local draft save preserves the form and supports retry without a backend", async ({
+  page,
+}) => {
+  await publicPage(page, entry + "&draft=1");
+  await contact(page);
+  await page.getByLabel("Город доставки").fill("Химки");
+  await page.getByLabel("Мой адрес в Московской области").check();
+  await page.getByLabel("Менеджер предложил доставку СДЭК").check();
+  await chooseMethod(page, "СДЭК");
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith("majlis:delivery-draft:")) {
+        Storage.prototype.setItem = set;
+        throw new DOMException("Test quota", "QuotaExceededError");
+      }
+      return set.call(this, key, value);
+    };
+  });
+  const save = page.getByRole("button", { name: "Сохранить черновик" });
+  await save.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Браузер не сохранил черновик",
+  );
+  await expect(page.getByLabel("ФИО получателя")).toHaveValue(
+    "Тестовый Получатель",
+  );
+  await save.click();
+  await page.reload();
+  await expect(page.getByLabel("Мой адрес в Московской области")).toBeChecked();
+  await expect(
+    page.getByLabel("Менеджер предложил доставку СДЭК"),
+  ).toBeChecked();
+  await expect(methodPicker(page)).toContainText("СДЭК");
+  await publicPage(page, entry);
+  await expect(saveButton(page)).toBeDisabled();
+  await expect(page.getByLabel("ФИО получателя")).toBeEmpty();
+  expect(api.calls).toEqual([]);
+  expect(telegramRequests).toEqual([]);
+});
