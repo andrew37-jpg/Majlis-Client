@@ -30,7 +30,7 @@ async function maxChannelDifference(page, first, second) {
   );
 }
 
-const cards = (page) => page.locator(".commerce-card[role=button]");
+const cards = (page) => page.getByRole("link").and(page.locator(".commerce-card"));
 const tab = (page, path) =>
   page.locator('nav.bottom-nav a[href="' + path + '"]');
 const filter = (page, name) => page.getByRole("button", { name, exact: true });

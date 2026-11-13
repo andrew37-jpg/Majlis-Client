@@ -15,26 +15,27 @@ export function useOrders(app: {scope:string;q:string;status:string}, service: O
   const images = useOrderImages(service, rows);
   const { data, error, loading, load: loadResource, cancel } = useResource(
     async (signal, append = false) => {
+      const pageOffset = append ? offset.value : 0;
       const page = await service.orders(
         {
           scope: app.scope,
           q: app.q,
           status: app.status,
           limit: 20,
-          offset: append === true ? offset.value : 0,
+          offset: pageOffset,
         },
         signal,
       );
       const items = page.items.map(adaptOrder);
-      return { ...page, items, append: append === true };
+      return { ...page, items, append, nextOffset: pageOffset + items.length };
     },
   );
   watch(data, (v) => {
     if (v) {
-      rows.value = v.append
-        ? [...rows.value, ...v.items]
-        : v.items;
-      offset.value = rows.value.length;
+      const byId = new Map((v.append ? rows.value : []).map(order => [order.id, order]));
+      for (const order of v.items) byId.set(order.id, order);
+      rows.value = [...byId.values()];
+      offset.value = v.nextOffset;
       images.load(v.items);
     }
   });

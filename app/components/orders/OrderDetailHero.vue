@@ -4,15 +4,15 @@ import type { Order } from "~/types/domain";
 import type { PropType } from "vue";
 import { computed } from "vue";
 import { detailPresentation } from "~/services/order-detail-presentation.ts";
-import { hasReceiptDate } from "~/services/receipt";
+import { receivedDate } from "~/services/receipt";
 import { orderArrival, supplyDateLabel } from "~/services/order-dates.ts";
 import { dateParts } from "~/services/order-presentation.ts";
 import {
   money,
   splitMoneyLabel,
-  eventDate,
 } from "~/services/adapters/order.ts";
 const props = defineProps({ order: {type: Object as PropType<Order>, required: true} });
+const receiptDate = computed(() => receivedDate(props.order.delivery?.deliveredAt, "short"));
 const view = computed(() => detailPresentation(props.order));
 const arrival = computed(() => orderArrival(props.order));
 const date = computed(() => ({ ...dateParts(arrival.value.from, arrival.value.to), label: arrival.value.label }));
@@ -75,9 +75,7 @@ const amount = computed(() =>
       <span v-else-if="view.kind === 'transit'"
         >{{ view.stage }}</span
       >
-      <span v-else-if="view.kind === 'received' && hasReceiptDate(order.delivery?.deliveredAt)">{{
-        eventDate(order.delivery?.deliveredAt)
-      }}</span>
+      <span v-else-if="view.kind === 'received' && receiptDate">{{ receiptDate }}</span>
     </div>
   </header>
 </template>

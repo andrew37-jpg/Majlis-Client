@@ -42,7 +42,7 @@ export function createChatTimeline() {
         dayLabel:
           dayOverride || (valid ? day.format(timestamp) : "Дата не указана"),
         timeLabel:
-          timeOverride || (valid ? time.format(timestamp) : "Invalid Date"),
+          timeOverride || (valid ? time.format(timestamp) : "Время не указано"),
       };
       labels.set(message, cached);
     }

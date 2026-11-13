@@ -68,6 +68,9 @@ export function createApi(http: HttpTransport, provider = "telegram") {
       typeof value.authorName !== "string"
     )
       throw new ApiError(502, "Некорректное сообщение чата.");
+    // Keep readable messages even if the API omitted or damaged their timestamp.
+    if (typeof value.createdAt !== "string" || !Number.isFinite(Date.parse(value.createdAt)))
+      return { ...value, createdAt: "" };
     return value;
   };
   function requestDetails(row: API.ClientRequestDetails, orderId: string) {
@@ -249,8 +252,7 @@ export function createApi(http: HttpTransport, provider = "telegram") {
       sequence(page.nextAfter);
       sequence(page.lastReadSequence);
       sequence(page.unreadCount);
-      for (const m of page.items) message(m, id);
-      return page;
+      return { ...page, items: page.items.map((item) => message(item, id)) };
     },
     sendMessage: async (id: string, text: string, key: string, signal?: AbortSignal) => {
       if (typeof text !== "string" || !text.trim())

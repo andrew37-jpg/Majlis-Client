@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { hasReceiptDate, isReceivedOrder } from "~/services/receipt";
+import { receivedDate, isReceivedOrder } from "~/services/receipt";
 import { orderDestination } from "~/services/order-destination.ts";
 import { orderArrival } from "~/services/order-dates.ts";
 import { computed, type PropType } from "vue";
 import { orderStageLabel } from "~/services/order-presentation.ts";
 import type { Order } from "~/types/domain";
 import ProductThumb from "./ProductThumb.vue";
-import { eventDate, orderThumbnailItem } from "~/services/adapters/order.ts";
+import { orderThumbnailItem } from "~/services/adapters/order.ts";
 const props = defineProps({ orders: Array as PropType<Order[]>, home: Boolean });
 defineEmits<{ "select": [order: Order] }>();
 const rows = computed(() => (props.orders || []).map(order => {
@@ -16,7 +16,7 @@ const rows = computed(() => (props.orders || []).map(order => {
   let value = arrival.label;
   if (order.isCompleted) {
     value = props.home ? "" : order.statusName || "";
-    if (props.home && received && hasReceiptDate(deliveredAt)) value = eventDate(deliveredAt);
+    if (props.home && received) value = receivedDate(deliveredAt, "short");
   }
   const count = Number(order.quantityCount);
   return {
@@ -39,7 +39,7 @@ const rows = computed(() => (props.orders || []).map(order => {
     >
       <span v-if="home" class="home-thumb-wrap">
         <ProductThumb class="home-row-thumbnail" :name="thumbnail?.name || o.previewName" :image-url="thumbnail?.imageUrl" />
-        <small v-if="home && count" class="home-quantity" :aria-label="`Товаров: ${count}`">{{ count }}</small>
+        <small v-if="home && count" class="home-quantity"><span class="sr-only">Товаров: </span>{{ count }}</small>
       </span><ProductThumb v-else :name="thumbnail?.name || o.previewName" :image-url="thumbnail?.imageUrl" /><span class="row-content"
         ><strong>{{ o.previewName || o.number }}</strong
         ><small

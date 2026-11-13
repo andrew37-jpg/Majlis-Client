@@ -155,8 +155,9 @@ test("calendar export rejects invalid/reversed/received dates and folds UTF-8 li
     assert.ok(new TextEncoder().encode(line).length <= 75);
 });
 test("supply progress uses the approved stages and only observed transitions", () => {
-  assert.deepEqual(orderProgress({}).steps, []);
+  assert.deepEqual(orderProgress({ id: waiting.id }).steps, []);
   const p = orderProgress({
+    id: waiting.id,
     statusCode: "received_us",
     statusHistory: [
       { statusCode: "purchased_us", changedAt: "2026-10-23T10:00:00Z" },
@@ -213,6 +214,7 @@ test("server review and refund prohibit both confirmation and new payment creati
 import { canChangeDelivery } from "../app/services/delivery.ts";
 test("stale awaiting_confirmation does not unlock delivery after confirmed payment facts", () => {
   const editable = {
+    id: waiting.id,
     statusCode: "awaiting_confirmation",
     clientConfirmedAt: null,
     isCompleted: false,

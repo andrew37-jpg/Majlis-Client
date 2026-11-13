@@ -334,6 +334,7 @@
 .chat-context-facts small {
   font-size: 11px !important;
 }
+.reader-compose textarea:focus-visible,
 .chat-reader button:focus-visible {
   outline: 2px solid #aab5ff;
   outline-offset: 2px;

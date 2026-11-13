@@ -1,42 +1,46 @@
+import { baseOrder } from "./fixtures/base-order.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { orderDestination } from "../app/services/order-destination.ts";
 import { orderArrival } from "../app/services/order-dates.ts";
 test("destination is order-specific and never infers pickup readiness from Moscow", () => {
   assert.equal(
-    orderDestination({ delivery: { city: "Иваново", carrier: "office" } })
+    orderDestination({ ...baseOrder, delivery: { city: "Иваново", carrier: "office" } })
       .label,
     "Самовывоз · Иваново",
   );
   assert.equal(
-    orderDestination({ delivery: { city: "Москва", carrier: "office" } }).label,
+    orderDestination({ ...baseOrder, delivery: { city: "Москва", carrier: "office" } }).label,
     "Самовывоз · Москва",
   );
   assert.equal(
-    orderDestination({ delivery: { city: "Москва" } }).label,
+    orderDestination({ ...baseOrder, delivery: { city: "Москва" } }).label,
     "Получение · Москва",
   );
   assert.equal(
-    orderDestination({ delivery: { method: "ivanovo_office" } }).city,
+    orderDestination({ ...baseOrder, delivery: { method: "ivanovo_office" } }).city,
     "Иваново",
   );
   assert.equal(
     orderDestination({
+      ...baseOrder,
       delivery: { city: "Казань", deliveryType: "cdek_pickup" },
     }).label,
     "СДЭК · ПВЗ · Казань",
   );
   assert.equal(
-    orderDestination({ delivery: { city: "Казань", carrier: "cdek" } }).label,
+    orderDestination({ ...baseOrder, delivery: { city: "Казань", carrier: "cdek" } }).label,
     "СДЭК · Казань",
   );
   assert.equal(
     orderDestination({
+      ...baseOrder,
       delivery: { city: "Казань", carrier: "cdek", pickupCode: "TEST" },
     }).label,
     "СДЭК · ПВЗ · Казань",
   );
   const o = {
+    ...baseOrder,
     expectedFrom: "2026-12-03",
     delivery: { city: "Иваново", carrier: "office" },
   };
@@ -51,7 +55,7 @@ test("destination is order-specific and never infers pickup readiness from Mosco
     "delivery",
   );
   assert.equal(
-    orderDestination({ delivery: { carrier: "cdek", pickupCode: "TEST" } })
+    orderDestination({ ...baseOrder, delivery: { carrier: "cdek", pickupCode: "TEST" } })
       .label,
     "СДЭК · ПВЗ · TEST",
   );

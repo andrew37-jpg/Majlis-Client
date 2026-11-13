@@ -170,6 +170,7 @@ test("duplicate press is blocked while submitting", async () => {
 });
 test("numeric strings, nulls, unknown statuses and independent payment status", () => {
   const o = adaptOrder({
+    id,
     total: "120000.50",
     itemCount: "2",
     quantityCount: "4",
@@ -186,7 +187,7 @@ test("numeric strings, nulls, unknown statuses and independent payment status", 
   assert.equal(o.paymentStatus, "awaiting_review");
   assert.equal(o.delivery, null);
   assert.equal(o.statusName, "Статус уточняется");
-  assert.equal(adaptOrder({ total: null }).total, null);
+  assert.equal(adaptOrder({ id, total: null }).total, null);
   assert.equal(money(null), "—");
 });
 test("calendar dates retain day and ICS end is exclusive", () => {

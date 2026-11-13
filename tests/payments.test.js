@@ -35,7 +35,7 @@ test('payment errors propagate without automatic POST retry or fake success', as
     await assert.rejects(api.preparePayment(id,1));
   }
 });
-const order={statusCode:'awaiting_payment',clientConfirmedAt:'2026-10-22T00:00:00Z',payment:{status:'pending',checkoutUrl:'https://checkout.example.test/pay',expiresAt:'2099-01-01',requiresReview:false}};
+const order={ id, statusCode:'awaiting_payment',clientConfirmedAt:'2026-10-22T00:00:00Z',payment:{status:'pending',checkoutUrl:'https://checkout.example.test/pay',expiresAt:'2099-01-01',requiresReview:false}};
 test('review, creating, confirmed and expired links cannot open checkout',()=>{
   assert.equal(paymentState(order).checkoutUrl,'https://checkout.example.test/pay');
   for(const patch of [{requiresReview:true},{status:'creating'},{confirmedAt:'2026-10-22T00:00:00Z'},{status:'failed'},{expiresAt:'2000-01-01'},{expiresAt:'invalid'},{checkoutUrl:'javascript:alert(1)'},{checkoutUrl:'http://checkout.example.test'},{checkoutUrl:'https://user:pass@example.test'}])
@@ -44,6 +44,6 @@ test('review, creating, confirmed and expired links cannot open checkout',()=>{
     assert.equal(paymentState({...order,payment:{...order.payment,...patch}}).canPrepare,false);
   assert.equal(paymentState({...order,payment:{...order.payment,status:'failed'}}).canPrepare,true);
   assert.equal(paymentState({...order,statusCode:'unknown'}).canPrepare,false);
-  assert.equal(paymentState({statusCode:'awaiting_confirmation'}).canConfirm,true);
-  assert.equal(paymentState({statusCode:'awaiting_confirmation',clientConfirmedAt:'2026-10-22'}).canConfirm,false);
+  assert.equal(paymentState({ id, statusCode:'awaiting_confirmation'}).canConfirm,true);
+  assert.equal(paymentState({ id, statusCode:'awaiting_confirmation',clientConfirmedAt:'2026-10-22'}).canConfirm,false);
 });

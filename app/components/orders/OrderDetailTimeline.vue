@@ -35,9 +35,10 @@ const hasPlanned = computed(() =>
         <time v-if="step.startedAt" :datetime="step.startedAt">{{
           step.date
         }}</time>
-        <span v-else class="detail-step-date" aria-label="Дата пока не указана"
-          >—</span
-        >
+        <span v-else class="detail-step-date">
+          <span aria-hidden="true">—</span>
+          <span class="sr-only">Дата пока не указана</span>
+        </span>
       </li>
     </ol>
     <p v-else class="muted">Опубликованных этапов пока нет.</p>

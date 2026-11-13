@@ -1,7 +1,7 @@
 import type { Order } from "../../app/types/domain";
 import { orderStatus } from "../../app/services/order-status.ts";
 import { confirmedDelivery, deliveryLabels } from "../../app/services/delivery-method.ts";
-import { hasReceiptDate } from "../../app/services/receipt.ts";
+import { isReceivedOrder } from "../../app/services/receipt.ts";
 import { isId } from "../../app/services/api/params.ts";
 
 // These are confirmed fulfillment facts supplied by the sender, not API status codes.
@@ -19,20 +19,35 @@ export function orderCardData(order: Order, revision: number, facts: Fulfillment
   const courier = kind === "courier";
   const pickup = kind === "office" || kind === "ivanovo_office";
   const cdek = kind === "cdek" || kind === "cdek_pickup";
-  const received = hasReceiptDate(delivery?.deliveredAt);
-  const ready = pickup && facts.pickupReady === true;
   const status = orderStatus(order.statusCode);
+  const steps = ["Подготовка", pickup ? "Готов к выдаче" : "Доставка", "Получен"];
   const data = {
-    revision, number: order.number || "", method,
-    status: received ? "Заказ получен" : ready ? "Готов к выдаче" : status.name,
-    steps: pickup ? ["Подготовка", "Готов к выдаче", "Получен"] : ["Подготовка", "Доставка", "Получен"],
-    stage: received ? 2 : ready || (!pickup && delivery?.shippedAt) ? 1 : status.kind === "unknown" ? -1 : 0,
-    hint: received ? "Детали доступны в заказе." : ready ? "Можно приехать за заказом." :
-      pickup && status.kind === "transit" ? "Дождитесь готовности к выдаче." : "Подробности — в карточке заказа.",
-    info: received ? "" : ready ? [delivery?.address, facts.pickupHours].filter(Boolean).join("\n") :
-      cdek ? [delivery?.pickupName || delivery?.pickupCode, delivery?.trackingNumber].filter(Boolean).join("\n") :
-      courier ? facts.courierInterval : "",
+    revision, number: order.number || "", method, steps,
+    status: status.name,
+    stage: status.kind === "unknown" ? -1 : 0,
+    hint: "Подробности — в карточке заказа.",
+    info: "",
   };
+
+  if (status.kind === "cancelled") {
+    data.steps = [];
+    data.stage = -1;
+  } else if (isReceivedOrder(order)) {
+    data.status = "Заказ получен";
+    data.stage = 2;
+    data.hint = "Детали доступны в заказе.";
+  } else if (pickup && facts.pickupReady === true) {
+    data.status = "Готов к выдаче";
+    data.stage = 1;
+    data.hint = "Можно приехать за заказом.";
+    data.info = [delivery?.address, facts.pickupHours].filter(Boolean).join("\n");
+  } else {
+    if (!pickup && delivery?.shippedAt) data.stage = 1;
+    if (pickup && status.kind === "transit") data.hint = "Дождитесь готовности к выдаче.";
+    if (cdek) data.info = [delivery?.pickupName || delivery?.pickupCode, delivery?.trackingNumber].filter(Boolean).join("\n");
+    if (courier) data.info = facts.courierInterval || "";
+  }
+
   const payload = JSON.stringify(data);
   if (new TextEncoder().encode(payload).length > 1024) throw new Error("Widget chat_data exceeds 1024 bytes");
   return payload;

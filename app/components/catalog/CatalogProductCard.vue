@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NuxtLink } from "#components";
 import type { CatalogProduct } from "~/types/catalog";
 import ProductImage from "~/components/orders/ProductImage.vue";
 defineProps<{
@@ -7,17 +8,15 @@ defineProps<{
   cardPrice: (p: CatalogProduct) => string | undefined;
   catalogSwatch: (c: CatalogProduct["colors"][number]) => string;
 }>();
-defineEmits<{ open: [product: CatalogProduct] }>();
+defineEmits<{ select: [product: CatalogProduct] }>();
 </script>
 <template>
-  <article
+  <NuxtLink
     class="commerce-card"
-    tabindex="0"
-    role="button"
+    :to="{ path: '/catalog', query: { product: p.id } }"
+    aria-current-value="false"
     :aria-label="p.name"
-    @keydown.enter.self="$emit('open', p)"
-    @keydown.space.prevent.self="$emit('open', p)"
-    @click="$emit('open', p)"
+    @click.left.exact="$emit('select', p)"
   >
     <ProductImage v-if="remoteSource" :image-url="p.image" :name="p.name" /><img
       v-else
@@ -39,5 +38,5 @@ defineEmits<{ open: [product: CatalogProduct] }>();
         />
       </div>
     </div>
-  </article>
+  </NuxtLink>
 </template>

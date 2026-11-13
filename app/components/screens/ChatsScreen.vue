@@ -183,10 +183,12 @@ function open(order: Order) {
         }}</strong
         ><small>{{ selectedOrder.number }}</small></span
       ><span class="chat-context-facts"
-        ><b
-          :title="selectedOrder.statusName"
-          :aria-label="selectedOrder.statusName"
-          >{{ orderStatusLabel(selectedOrder.statusCode) }}</b
+        ><b :title="selectedOrder.statusName" aria-hidden="true">{{
+          orderStatusLabel(selectedOrder.statusCode)
+        }}</b>
+        <span class="sr-only">{{
+          selectedOrder.statusName || orderStatusLabel(selectedOrder.statusCode)
+        }}</span
         ><small>{{
           supplyDateParts(selectedOrder).days
             ? supplyDateParts(selectedOrder).days +

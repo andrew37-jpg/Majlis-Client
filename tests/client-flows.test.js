@@ -82,6 +82,7 @@ test("delivery sends PUT with current revision, strips pickup fields for office 
   assert.equal(call.body.revision, "2");
   assert.equal(
     paymentState({
+      id,
       statusCode: "awaiting_confirmation",
       requiresDeliverySelection: true,
     }).canConfirm,

@@ -80,7 +80,7 @@ const {
         <strong>{{ m.authorName }}</strong>
         <p>{{ m.text }}</p>
         <small
-          >{{ new Date(m.createdAt).toLocaleString("ru-RU") }} ·
+          >{{ m.createdAt ? new Date(m.createdAt).toLocaleString("ru-RU") : "Время не указано" }} ·
           {{ m.status === "sent" ? "Сохранено в чате" : m.status }}</small
         >
         <span

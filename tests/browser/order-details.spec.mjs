@@ -57,10 +57,12 @@ for (const [width, height] of [
     );
     await expect(timeline.locator('[data-source="plan"]')).toHaveCount(9);
     await expect(timeline.locator('[data-source="plan"] time')).toHaveCount(0);
-    await expect(page.locator(".detail-next-plan")).toHaveAttribute(
-      "aria-label",
-      "Рабочие дни 2–3 от начала поставки",
+    await expect(page.locator(".detail-next-plan")).toMatchAriaSnapshot(
+      "- text: Рабочие дни 2–3 от начала поставки",
     );
+    await expect(
+      timeline.locator('[data-source="plan"]').first(),
+    ).toContainText("Дата пока не указана");
     await expect(page.locator(".detail-row-amount")).toContainText("118");
     await expect(page.locator(".detail-count")).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);

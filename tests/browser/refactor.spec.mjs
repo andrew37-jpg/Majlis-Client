@@ -30,11 +30,22 @@ test("Telegram widget URL opens the server order selected by id", async ({
     "html",
     "{}",
   ).reply_markup.inline_keyboard[0][0].web_app;
+  // Only the entry read succeeds. A later 503 must leave the order on screen.
+  let reads = 0;
+  await context.route("**/api/client/orders/" + api.order.id, (route) => {
+    reads++;
+    return reads === 1 ? route.fallback() : route.fulfill({ status: 503, headers, json: {} });
+  });
+  await page.clock.install();
   await page.goto(new URL(url).pathname);
-  await expect(page.locator(".detail-number")).toContainText(api.order.number);
-  expect(
-    api.calls.some((c) => c.path === "/api/client/orders/" + api.order.id),
-  ).toBe(true);
+  const number = page.locator(".detail-number");
+  await expect(number).toContainText(api.order.number);
+  expect(reads).toBe(1);
+
+  await page.clock.fastForward(31_000);
+  await expect(page.getByText("Не удалось обновить заказ.", { exact: false })).toBeVisible();
+  expect(reads).toBe(2);
+  await expect(number).toContainText(api.order.number);
 });
 
 const headers = {

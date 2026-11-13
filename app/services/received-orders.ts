@@ -1,10 +1,6 @@
-import { hasReceiptDate, isReceivedOrder } from "./receipt.ts";
+import { isReceivedOrder } from "./receipt.ts";
 import type { OrdersReader } from "../types/domain";
-const receiptFormatter = new Intl.DateTimeFormat("ru-RU", {
-  day: "numeric",
-  month: "long",
-  timeZone: "Europe/Moscow",
-});
+export { receivedDate } from "./receipt.ts";
 // The completed list also includes cancellations.
 export async function receivedOrderPage(
   service: Pick<OrdersReader, "orders" | "order">,
@@ -36,7 +32,4 @@ export async function receivedOrderPage(
     hasMore: result.hasMore ?? result.items.length === 20,
     nextOffset: offset + result.items.length,
   };
-}
-export function receivedDate(value: unknown) {
-  return hasReceiptDate(value) ? receiptFormatter.format(new Date(value)) : "";
 }

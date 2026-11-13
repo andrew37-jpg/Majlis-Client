@@ -1,3 +1,4 @@
+import { baseOrder } from "./fixtures/base-order.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -9,6 +10,7 @@ import {
 } from "../app/services/order-navigation.ts";
 import { statusHistoryRows } from "../app/services/order-schedule.ts";
 const waiting = {
+  ...baseOrder,
   statusCode: "awaiting_confirmation",
   requiresDeliverySelection: true,
 };
@@ -16,6 +18,7 @@ test("home payment starts checkout even before delivery is selected; no terminal
   assert.equal(orderPaymentAction(waiting), "pay");
   assert.equal(
     orderPaymentAction({
+      ...baseOrder,
       statusCode: "awaiting_payment",
       clientConfirmedAt: "2026-10-25",
     }),
@@ -29,7 +32,7 @@ test("home payment starts checkout even before delivery is selected; no terminal
     { payment: { confirmedAt: "2026-10-25" } },
   ])
     assert.equal(orderPaymentAction({ ...waiting, ...patch }), null);
-  assert.equal(orderPaymentAction({ statusCode: "awaiting_payment" }), null);
+  assert.equal(orderPaymentAction({ ...baseOrder, statusCode: "awaiting_payment" }), null);
 });
 test("creating payment resumes verification instead of preparing a second transaction", () => {
   assert.equal(
@@ -83,6 +86,7 @@ import { paymentState } from "../app/services/payments.ts";
 test("cancelled and expired payments discard old checkout links while allowing server retry", () => {
   for (const status of ["cancelled", "canceled", "expired"]) {
     const state = paymentState({
+      ...baseOrder,
       statusCode: "awaiting_payment",
       clientConfirmedAt: "2026-10-25",
       payment: {

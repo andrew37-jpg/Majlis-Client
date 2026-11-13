@@ -1,3 +1,4 @@
+import { baseOrder } from "./fixtures/base-order.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { homePresentation } from "../app/services/home-presentation.ts";
@@ -19,18 +20,19 @@ test("supported home states keep their layouts; unapproved terminal codes remain
     );
 });
 test("a completed order can be featured without forecasting a future arrival", () => {
-  const view = homePresentation({ statusCode: "completed", isCompleted: true });
+  const view = homePresentation({ ...baseOrder, statusCode: "completed", isCompleted: true });
   assert.equal(view.kind, "received");
   assert.equal(view.statusPill, "Получен");
   assert.equal(view.next, null);
 });
 test("refund alone does not imply cancellation and payment never overrides delivered/completed status", () => {
   assert.equal(
-    homePresentation({ paymentStatus: "refunded", isCompleted: false }).kind,
+    homePresentation({ ...baseOrder, paymentStatus: "refunded", isCompleted: false }).kind,
     "unknown",
   );
   assert.notEqual(
     homePresentation({
+      ...baseOrder,
       isCompleted: true,
       statusCode: "awaiting_payment",
       payment: { status: "pending" },
@@ -46,6 +48,7 @@ test("no delay or on-time claim is derived without stage baseline dates", () => 
 test("tracking number alone cannot make the order ready for pickup", () => {
   assert.equal(
     homePresentation({
+      ...baseOrder,
       statusCode: "departed_us",
       delivery: { trackingNumber: "123" },
     }).kind,
@@ -53,6 +56,7 @@ test("tracking number alone cannot make the order ready for pickup", () => {
   );
   assert.equal(
     homePresentation({
+      ...baseOrder,
       statusCode: "departed_us",
       delivery: { deliveredAt: "2026-10-15T12:00:00Z" },
     }).kind,

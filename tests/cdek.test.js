@@ -9,6 +9,7 @@ import {
 const id = "10000000-0000-4000-8000-000000000001";
 test("delivery editing depends on confirmation state, not source or required-selection flag", () => {
   const order = {
+    id,
     statusCode: "awaiting_confirmation",
     clientConfirmedAt: null,
     isCompleted: false,
@@ -170,11 +171,12 @@ test("mandatory delivery selection is independent from edit availability", async
     "../app/services/delivery.ts"
   );
   assert.equal(
-    requiresDeliveryChoice({ requiresDeliverySelection: false }),
+    requiresDeliveryChoice({ id, requiresDeliverySelection: false }),
     false,
   );
   assert.equal(
     requiresDeliveryChoice({
+      id,
       requiresDeliverySelection: true,
       delivery: { pickupCode: "MSK1", address: "Адрес" },
     }),
@@ -183,12 +185,13 @@ test("mandatory delivery selection is independent from edit availability", async
   for (const value of ["", "   ", null, 12])
     assert.equal(
       requiresDeliveryChoice({
+        id,
         delivery: { pickupCode: value, address: value },
       }),
       true,
     );
   assert.equal(
-    requiresDeliveryChoice({ clientConfirmedAt: "2026-10-27T08:00:00Z" }),
+    requiresDeliveryChoice({ id, clientConfirmedAt: "2026-10-27T08:00:00Z" }),
     false,
   );
 });

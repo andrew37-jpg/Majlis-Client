@@ -1,3 +1,4 @@
+import { baseOrder } from "./fixtures/base-order.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -50,8 +51,8 @@ test("timeline consists only of actual statusHistory transitions", () => {
   );
 });
 test("missing statusHistory never creates fictional events", () => {
-  assert.deepEqual(detailTimeline({}), []);
-  assert.deepEqual(detailTimeline({ statusHistory: [] }), []);
+  assert.deepEqual(detailTimeline(baseOrder), []);
+  assert.deepEqual(detailTimeline({ ...baseOrder, statusHistory: [] }), []);
 });
 test("count badge uses provided quantities without assuming two items for every product", () => {
   assert.equal(
@@ -63,7 +64,10 @@ test("count badge uses provided quantities without assuming two items for every 
     1,
   );
   assert.equal(
-    detailPresentation({ items: [{ quantity: 3 }, { quantity: 2 }] }).count,
+    detailPresentation({
+      ...baseOrder,
+      items: [{ quantity: 3 }, { quantity: 2 }],
+    }).count,
     5,
   );
 });
@@ -74,6 +78,7 @@ const transition = (statusCode, changedAt = "2026-11-03T10:00:00Z") => ({
 });
 test("tracking separates actual transitions, current status and undated future stages", () => {
   const order = {
+    ...baseOrder,
     statusCode: "purchased_us",
     paymentStatus: "paid",
     statusHistory: [transition("purchased_us")],
@@ -99,6 +104,7 @@ test("tracking separates actual transitions, current status and undated future s
 });
 test("missing history shows current DTO status without inventing its date or skipped events", () => {
   const order = {
+    ...baseOrder,
     statusCode: "departed_us",
     paymentStatus: "paid",
     statusHistory: [],
@@ -120,6 +126,7 @@ test("tracking preserves repeated transitions and unknown events on a return to 
     transition("received_us"),
   ];
   const rows = detailTrackingRows({
+    ...baseOrder,
     statusCode: "received_us",
     paymentStatus: "paid",
     statusHistory,
@@ -137,6 +144,7 @@ test("tracking preserves repeated transitions and unknown events on a return to 
 });
 test("confirmation, unknown, completed and delivered orders do not gain fabricated delivery stages", () => {
   const pending = detailTrackingRows({
+    ...baseOrder,
     statusCode: "confirmed",
     paymentStatus: "paid",
   });
@@ -149,6 +157,7 @@ test("confirmation, unknown, completed and delivered orders do not gain fabricat
     { delivery: { deliveredAt: "2026-11-04T10:00:00Z" } },
   ]) {
     const order = {
+      ...baseOrder,
       statusCode: "received_us",
       paymentStatus: "paid",
       statusHistory: [transition("received_us")],
@@ -160,13 +169,17 @@ test("confirmation, unknown, completed and delivered orders do not gain fabricat
     if (!extra.statusCode) assert.equal(detailPresentation(order).next, null);
   }
   assert.equal(
-    detailTrackingRows({ statusCode: "received_moscow", paymentStatus: "paid" })
-      .length,
+    detailTrackingRows({
+      ...baseOrder,
+      statusCode: "received_moscow",
+      paymentStatus: "paid",
+    }).length,
     1,
   );
 });
 test("stale history cannot put a different transition date next to the current status", () => {
   const order = {
+    ...baseOrder,
     statusCode: "received_us",
     paymentStatus: "paid",
     statusHistory: [transition("purchased_us")],

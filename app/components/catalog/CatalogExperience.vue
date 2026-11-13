@@ -202,9 +202,12 @@ watch(
   },
 );
 let listPath = "/catalog";
-async function openProduct(p: CatalogProduct) {
+function rememberProduct(p: CatalogProduct) {
   if (mode.value === "list") listPath = route.fullPath;
   clickedProduct.value = p;
+}
+async function openProduct(p: CatalogProduct) {
+  rememberProduct(p);
   await router.push({ path: "/catalog", query: { product: p.id } });
 }
 async function back() {
@@ -417,7 +420,7 @@ async function submitCheckout() {
               :remote-source="!!remoteSource"
               :card-price="cardPrice"
               :catalog-swatch="catalogSwatch"
-              @open="openProduct"
+              @select="rememberProduct"
             />
           </div>
           <div

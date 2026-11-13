@@ -129,9 +129,9 @@ test("unknown and malformed numeric/date fields do not produce fake values", () 
     assert.equal(money(v, "RUB"), "—");
   assert.equal(eventDate("invalid"), "—");
   assert.equal(dateRange("2026-02-30", null), "Срок уточняется");
-  assert.equal(adaptOrder({}).items, undefined);
-  assert.equal(adaptOrder({}).statusHistory, null);
-  assert.throws(() => adaptOrder({ items: {} }));
+  assert.equal(adaptOrder({ id }).items, undefined);
+  assert.equal(adaptOrder({ id }).statusHistory, null);
+  assert.throws(() => adaptOrder({ id, items: {} }));
 });
 test("production sources cannot import fixtures or contain legacy demo identity/product data", async () => {
   async function scan(dir) {

@@ -1,3 +1,4 @@
+import { baseOrder } from "./fixtures/base-order.js";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { effectScope } from 'vue';
@@ -5,7 +6,7 @@ import { useResource } from '../app/composables/useResource.ts';
 import { orderArrival } from '../app/services/order-dates.ts';
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 test('arrival distinguishes buyer delivery from Moscow and respects pending plan', () => {
- const o={expectedFrom:'2026-12-03',expectedTo:'2026-12-03',delivery:{city:'Иваново'}};
+ const o={ ...baseOrder, expectedFrom:'2026-12-03',expectedTo:'2026-12-03',delivery:{city:'Иваново'}};
  assert.equal(orderArrival(o).label,'3 дек'); assert.equal(orderArrival(o).caption,'плановое поступление в Москву');
  const buyer={...o,delivery:{city:'Иваново',expectedFrom:'2026-12-05',expectedTo:'2026-12-07'}};
  assert.equal(orderArrival(buyer).label,'5–7 дек'); assert.match(orderArrival(buyer).caption,/Иваново/);

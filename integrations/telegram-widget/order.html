@@ -18,17 +18,19 @@ function render() {
   try { data = JSON.parse(widget.chatData); } catch { return; }
   if (!data || !Number.isSafeInteger(data.revision) || data.revision <= revision ||
       typeof data.status !== 'string' || !Array.isArray(data.steps)) return;
+
+  const steps = document.createDocumentFragment();
+  for (const [index, label] of data.steps.entries()) {
+    if (typeof label !== 'string') return;
+    const step = document.createElement('span');
+    step.textContent = String(label);
+    if (index <= data.stage) step.classList.add('done');
+    steps.appendChild(step);
+  }
   for (const field of ['number','method','status','hint','info']) {
     document.getElementById(field).textContent = data[field] || '';
   }
-  const steps = document.getElementById('steps');
-  steps.textContent = '';
-  data.steps.forEach((label, index) => {
-    const step = document.createElement('span');
-    step.textContent = label;
-    if (index <= data.stage) step.classList.add('done');
-    steps.appendChild(step);
-  });
+  document.getElementById('steps').replaceChildren(steps);
   revision = data.revision;
 }
 if (widget) {

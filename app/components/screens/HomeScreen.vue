@@ -169,10 +169,9 @@ function sheet(type: "items") {
               <small>Дальше</small>
               <strong>{{ nextStep.label }}</strong>
             </span>
-            <span v-if="nextStep.workingDayValue" class="home-next-days"
-              :aria-label="`${nextStep.description} графика поставки`">
+            <span v-if="nextStep.workingDayValue" class="home-next-days">
               <small>{{ nextStep.workingDayLabel }}</small>
-              <b>{{ nextStep.workingDayValue }}</b>
+              <b>{{ nextStep.workingDayValue }}<span class="sr-only"> графика поставки</span></b>
             </span>
           </span>
         </button>

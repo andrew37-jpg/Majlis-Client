@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Order } from "~/types/domain";
 import { useOrderRefresh } from "~/composables/useOrderRefresh.ts";
 import UiInlineError from "~/components/ui/UiInlineError.vue";
 import { orderDestination } from "~/services/order-destination.ts";
@@ -19,6 +20,9 @@ import { adaptOrder, money, eventDate } from "~/services/adapters/order.ts";
 import { copyText, openExternal } from "~/integrations/telegram/index.ts";
 import ResourceState from "~/components/ui/ResourceState.vue";
 import Icon from "~/components/ui/Icon.vue";
+const props = defineProps<{
+  takeEntryOrder: (id: string) => Order | undefined;
+}>();
 const route = useRoute(),
   router = useRouter(),
   app = useApp(),
@@ -44,7 +48,9 @@ watch(
       app.views["order:" + route.params.id]?.history ||
       false;
     items.value = app.views["order:" + route.params.id]?.items || false;
-    load();
+    const entry = props.takeEntryOrder(String(route.params.id));
+    if (entry) accept(adaptOrder(entry));
+    else load();
   },
   { immediate: true },
 );
@@ -168,7 +174,7 @@ function manager() {
           <div v-if="next" class="detail-next">
             <div class="split detail-next-caption">
               <small>Дальше</small>
-              <small v-if="next.workingDayValue"
+              <small v-if="next.workingDayValue" aria-hidden="true"
                 >{{ next.workingDayLabel }} поставки</small
               >
             </div>
@@ -176,12 +182,11 @@ function manager() {
               <span class="detail-next-name" :title="next.name">{{
                 next.label
               }}</span>
-              <span
-                v-if="next.workingDayValue"
-                class="detail-next-plan"
-                :aria-label="next.description + ' от начала поставки'"
-              >
-                <strong>{{ next.workingDayValue }}</strong>
+              <span v-if="next.workingDayValue" class="detail-next-plan">
+                <strong aria-hidden="true">{{ next.workingDayValue }}</strong>
+                <span class="sr-only"
+                  >{{ next.description }} от начала поставки</span
+                >
               </span>
             </div>
           </div>

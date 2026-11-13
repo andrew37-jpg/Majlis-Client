@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createApi } from "../app/services/api/client.ts";
 import { adaptOrder } from "../app/services/adapters/order.ts";
 import { assertOrderData } from "../app/services/api/order-validation.ts";
-import { orderStatuses, supplyStatuses, orderStatus } from "../app/services/order-status.ts";
+import { orderStatuses, supplyStatuses } from "../app/services/order-status.ts";
 import { homePresentation } from "../app/services/home-presentation.ts";
 import { detailTimeline } from "../app/services/order-detail-presentation.ts";
 import { orderProgress, supplyDateParts } from "../app/services/order-presentation.ts";
