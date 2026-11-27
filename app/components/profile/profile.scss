@@ -1,0 +1,62 @@
+.profile-about {
+  width: 100%;
+  text-align: left;
+  min-height: 76px;
+  padding: 16px 20px;
+}
+.profile-about > svg {
+  flex-shrink: 0;
+  color: #858894;
+}
+
+.profile-settings {
+  padding: 0 15px;
+}
+.profile-settings .row {
+  padding: 13px 0 !important;
+  min-height: 64px;
+}
+.profile-screen .profile-settings .switch {
+  width: 42px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  box-sizing: border-box;
+  flex: 0 0 42px;
+  align-self: center;
+  margin-left: auto;
+  cursor: pointer;
+}
+.profile-screen .profile-settings .switch::after {
+  width: 20px;
+  height: 20px;
+  top: 3px;
+  left: 3px;
+}
+.profile-screen .profile-settings .switch.on::after {
+  transform: translateX(16px);
+}
+.profile-screen .profile-settings .switch::before {
+  content: "";
+  position: absolute;
+  inset: -9px -1px;
+}
+.profile-settings .switch:focus-visible {
+  outline: 2px solid #aeb8ff;
+  outline-offset: 4px;
+}
+.profile-screen .calendar {
+  padding-top: 12px;
+  padding-bottom: 10px;
+}
+.profile-screen .calendar-grid {
+  margin-bottom: 8px;
+}
+.calendar-heading button {
+  opacity: 1;
+  width: 44px !important;
+  min-height: 44px;
+  flex-shrink: 0;
+  padding: 0;
+}

@@ -1,0 +1,51 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  receivedOrderPage,
+  receivedDate,
+} from "../app/services/received-orders.ts";
+test("receipt is confirmed by the completed status or delivery date, never by cancellation alone", async () => {
+  const rows = [
+    { id: "cancelled", statusCode: "cancelled", delivery: { deliveredAt: "2026-10-15T12:00:00Z" } },
+    { id: "manual", statusCode: "completed", delivery: null },
+    { id: "bad", delivery: { deliveredAt: "invalid" } },
+    { id: "received", delivery: { deliveredAt: "2026-10-15T12:00:00Z" } },
+  ];
+  const service = {
+    orders: async () => ({ items: rows, hasMore: false }),
+    order: async (id) => rows.find((o) => o.id === id),
+  };
+  assert.deepEqual(
+    (await receivedOrderPage(service)).items.map((o) => o.id),
+    ["manual", "received"],
+  );
+  assert.equal(receivedDate(null), "");
+  assert.equal(receivedDate("2026-10-15T22:00:00Z"), "16 октября");
+});
+test("a details failure is not presented as an empty received list", async () => {
+  await assert.rejects(
+    receivedOrderPage({
+      orders: async () => ({ items: [{ id: "x" }], hasMore: false }),
+      order: async () => {
+        throw Error("503");
+      },
+    }),
+    /503/,
+  );
+});
+test("aborted received load performs no requests", async () => {
+  const c = new AbortController();
+  c.abort();
+  await assert.rejects(
+    receivedOrderPage(
+      { orders: () => assert.fail("request after abort") },
+      c.signal,
+    ),
+    { name: "AbortError" },
+  );
+});
+import { orderLocation, orderBackLocation } from "../app/services/order-navigation.ts";
+test("received order returns to profile; unknown origins cannot redirect", () => {
+  assert.equal(orderBackLocation(orderLocation("order", "details", "profile").query), "/profile");
+  assert.equal(orderBackLocation({from:"https://example.com"}), "/orders");
+});

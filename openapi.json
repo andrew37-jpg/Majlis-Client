@@ -1,0 +1,3999 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Majlis Client API",
+    "description": "API клиентского приложения в Telegram и MAX. Оба мессенджера используют одни методы.\nНиже описаны запросы, параметры, тела ответов и коды ошибок.\nВ разделе каждого метода доступны примеры кода и отправка запроса к текущему серверу.\n\n## Начало работы\n\n1. Получите исходную строку `initData` из SDK клиентского Telegram-бота или MAX.\n2. Выполните `POST /api/auth/client/telegram` или `POST /api/auth/client/max`:\n\n```json\n{ \"initData\": \"исходная подписанная строка SDK\" }\n```\n\n3. Сохраните `accessToken` из ответа в памяти приложения.\n4. Введите его в поле Bearer авторизации этой страницы. В приложении передавайте\n   заголовок `Authorization: Bearer <accessToken>`.\n\nСессия по умолчанию действует 8 часов. При `401` откройте Mini App заново и повторите вход\nсо свежими данными. При `503` проверьте токен бота на сервере.\nНастоящие токены и `initData` не передавайте в URL и не сохраняйте в журнале браузера.\n\n## Каталог товаров\n\nGET `/api/client/products?limit=20&offset=0&sort=catalog` — каталог;\nGET `/api/client/products/{id}` — товар по UUID;\nGET `/api/client/categories` — категории для фильтра categoryId.\nНужна клиентская сессия Telegram или MAX; наличие заказов не требуется.\nТолько published и категории visible=true. Товары без категории также видны.\nЧерновики, архив и товары скрытых категорий недоступны даже по прямому UUID.\nСписок поддерживает q, categoryId, sort и возвращает items, totalCount, limit, offset, hasMore.\nПо умолчанию sort=catalog; доступны created_desc, price_asc, price_desc.\nЦена памяти из options.memory заменяет базовый unitPrice, цвет цену не меняет.\npriceOnRequest=true требует согласования цены с менеджером.\nИзображения получайте по contentUrl/thumbnailUrl с bearer или через временную ссылку /url.\nПримеры запросов, ответов и ошибок указаны в методах раздела Catalog.\nКорзина и создание заказа клиентом пока не реализованы.\n\n## Заказы и доступ\n\nДля главного экрана используйте `GET /api/client/orders/summary` и\n`GET /api/client/orders?scope=active&limit=20&offset=0`.\n`scope=completed` включает завершённые и отменённые заказы.\n`status` фильтрует по коду из `/api/client/order-statuses`, `q` ищет часть номера или названия товара.\nСписок — JSON-массив. Число результатов и наличие следующей страницы передаются\nв заголовках `X-Total-Count` и `X-Has-More`.\n\nВ пути карточки передавайте UUID `id`, а не номер вида `MJL-000123`.\nКлиент видит только опубликованные собственные и подтверждённо связанные заказы.\nЧужой, неопубликованный и несуществующий заказ возвращают `404`.\nВнутренние заметки и служебный аудит скрыты.\nПри входе по персональной ссылке передавайте исходную initData с подписанным start_param=order_…\nв обычный `POST /api/auth/client/telegram`. Дополнительные поля тела не нужны.\nСервер регистрирует пользователя при необходимости, привязывает заказ и возвращает orderId вместе с сессией.\nПо orderId загрузите карточку. Без start_param остаётся обычный вход и список заказов.\nПовторная ссылка открывает заказ владельцу; чужая, отозванная или неизвестная возвращает 404.\nПосле привязки заказ виден в кабинете до оплаты, в том числе связанному MAX.\nСтатус awaiting_confirmation означает «Ожидает подтверждения».\nИсправления можно запросить через обращения.\n\n## Проверка заказа и оплата\n\n1. Загрузите карточку и покажите получателя, город, товары и сумму.\n2. При requiresDeliverySelection=true предложите ПВЗ СДЭК или офис в Иваново.\n   PUT /api/client/orders/{id}/delivery: revision, method=cdek_pickup, pickupCode.\n   Для офиса method=ivanovo_office, pickupCode не нужен. Выбор доступен всем заказам до clientConfirmedAt.\n   Адрес ПВЗ: GET /api/shipping/cdek/pickup-points/{code} с bearer.\n   Виджет: servicePath=/api/shipping/cdek/widget, без bearer; ключ Яндекс.Карт нужен отдельно.\n   В заказе city/address/pickupName ПВЗ равны null. При сбое СДЭК — 503, заказ не меняется.\n   Кнопка Далее вызывает POST /api/client/orders/{id}/confirm с новой revision.\n3. Ответ содержит clientConfirmedAt и payment; этап — awaiting_payment.\n4. Кнопка Оплатить открывает payment.checkoutUrl. Сумма — только товары; доставку оплачивают отдельно в СДЭК.\n5. Оба результата Platega возвращают в Telegram Main Mini App клиентского бота.\n   URL строится сервером: https://t.me/<bot>?startapp=checkout_<UUID без дефисов>.\n   Передайте свежую подписанную initData в POST /api/auth/client/telegram и загрузите orderId из ответа.\n   Сервер проверяет доступ к опубликованному заказу; ссылка не привязывает владельца и не меняет оплату.\n   Перечитывайте карточку раз в 3–5 секунд, пока она открыта.\n6. paymentStatus=paid означает оплату; сервер сам переводит заказ в confirmed.\n\nВозврат с платёжной страницы не подтверждает оплату.\nДля возврата нужен TELEGRAM_CLIENT_BOT_USERNAME и настроенная Main Mini App; отдельные URL возврата не задаются.\nclientConfirmedAt означает проверку данных, confirmedAt — начало исполнения после оплаты.\npayment=null до первой попытки. Статусы payment: creating, pending, succeeded, failed, cancelled, expired, refunded.\ncheckoutUrl=null, если ссылка истекла, оплата недоступна или требуется проверка.\nПри requiresReview=true скройте оплату и предложите обратиться к менеджеру.\nПосле failed/cancelled/expired запросите POST /api/client/orders/{id}/payment с текущей revision.\nИстечение времени ссылки само по себе не разрешает новый платёж до подтверждения Platega.\nПовтор confirm с исходной revision принятого подтверждения безопасен. Другие старые версии дают 409.\nОшибка создания может вернуть 200 с failed/provider_rejected или creating/creation_unknown; читайте тело.\n503 при отключённой Platega не меняет заказ. total=subtotal; старое deliveryAmount в оплату не входит.\n\nСуммы передаются в валюте `currency`. Даты событий — ISO 8601 UTC, сроки — `YYYY-MM-DD`.\n`itemCount` — число позиций, `quantityCount` — количество единиц товара.\n`photoKey` — ключ файла. Позиции каталога содержат `imageId` и `imageUrl` для чтения через API с bearer-токеном.\n`selectedOptions` позиции содержит сохранённые memory и color. Изменения каталога их и цену заказа не меняют.\nСтатус оплаты не зависит от этапа заказа. Отслеживание доступно при `available=true`;\nссылка может отсутствовать даже при наличии номера.\n\n## Обращения к менеджеру\n\n`POST /api/client/orders/{id}/requests` требует заголовок `Idempotency-Key` с новым UUID:\n\n```json\n{ \"type\": \"data_correction\", \"message\": \"Исправьте номер дома в адресе\" }\n```\n\nТип `contact_manager` означает просьбу связаться с клиентом; сообщение можно пропустить.\nДля `data_correction` нужен непустой текст. Максимум — 2000 символов.\nОбращение не изменяет заказ. Оно сохраняется для обработки менеджером;\nавтоматическая отправка в бот пока не подключена.\nПри сетевом повторе сохраняйте UUID и тело: первый запрос возвращает `201`, повтор — `200`,\nизменённое тело с тем же UUID — `409`. Лимит — 10 запросов в минуту на внешний аккаунт.\n\n## Связывание Telegram и MAX\n\nСоздайте код через `POST /api/client/account-links`. В другом мессенджере вызовите\n`/accept` с `linkToken`. В первом подтвердите `/confirm` с `candidateIdentityId`.\nКод действует 10 минут. Только после финального подтверждения оба аккаунта видят общие заказы.\nСовпадение имён, телефонов или числовых ID не связывает аккаунты автоматически.\n\n## Подключение браузера\n\nНа сервере задайте `FRONTEND_ALLOWED_ORIGINS` в `.env`: адреса frontend через запятую,\nнапример `http://localhost:5173,https://frontend.example.com`. Пути и `*` запрещены.\nПри работе через ngrok можно добавить заголовок `ngrok-skip-browser-warning: 1`.\nВсе ответы `/api` имеют `Cache-Control: no-store`.\n\nОшибки: `400` — неверные поля; `401` — нужна авторизация; `403` — неверный кабинет;\n`404` — объект недоступен; `409` — конфликт; `410` — код связывания истёк;\n`429` — превышен лимит; `503` при входе — не настроен бот.",
+    "version": "1.0"
+  },
+  "servers": [
+    {
+      "url": "http://whats-vaccine-harmony-dean.trycloudflare.com/"
+    }
+  ],
+  "paths": {
+    "/api/client/profile": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "summary": "Получить профиль клиента",
+        "description": "user описывает текущую сессию, accounts — собственный и подтверждённо связанный аккаунт. Профили Telegram и MAX могут различаться.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientProfile"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/order-statuses": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Получить справочник клиентских этапов",
+        "description": "Только видимые клиенту code, name, description, route и isTerminal. Используйте code для фильтра status. Внутренние этапы и шаблоны уведомлений исключены.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClientOrderStatus"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/shipping/cdek/pickup-points/{code}": {
+      "get": {
+        "tags": [
+          "Delivery"
+        ],
+        "summary": "Получить актуальный адрес ПВЗ по коду",
+        "description": "Для клиента и менеджера. Возвращает code, city, address, addressFull, workTime и координаты. Кеш до часа. Неизвестный или недоступный для выдачи ПВЗ — 404; СДЭК отключён или недоступен — 503.",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CdekPickupPoint"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/shipping/cdek/widget": {
+      "get": {
+        "tags": [
+          "Delivery"
+        ],
+        "summary": "Серверный обработчик официального виджета СДЭК",
+        "description": "Укажите URL в servicePath. action=offices или byCoordinate возвращает только ПВЗ с выдачей. action=calculate: POST application/json для расчёта тарифов. Произвольные методы API СДЭК недоступны. Без bearer; лимит 60 запросов в минуту на IP. Ошибки параметров — 400, сбой СДЭК — 503.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonElement"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Delivery"
+        ],
+        "summary": "Серверный обработчик официального виджета СДЭК",
+        "description": "Укажите URL в servicePath. action=offices или byCoordinate возвращает только ПВЗ с выдачей. action=calculate: POST application/json для расчёта тарифов. Произвольные методы API СДЭК недоступны. Без bearer; лимит 60 запросов в минуту на IP. Ошибки параметров — 400, сбой СДЭК — 503.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JsonElement"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/auth/{audience}/{provider}": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Войти через Telegram или MAX",
+        "description": "Передайте исходную подписанную строку initData из SDK. Для клиента: audience=client, provider=telegram или max. При запуске Telegram по ссылке заказа initData содержит start_param=order_…: сервер атомарно находит/создаёт пользователя, привязывает свободный заказ и выдаёт сессию с orderId. Повторный вход по ссылке разрешён только владельцу; чужая, отозванная или неизвестная ссылка — 404 без создания сессии. Без start_param — обычный вход. Коды из неподписанных полей тела не применяются. Возврат из Platega: подписанный start_param=checkout_<UUID без дефисов>. API проверяет доступ владельца или связанного аккаунта и возвращает orderId без привязки и изменения заказа. Неизвестный или чужой заказ — 404. Ссылки заказа и возврата принимаются только клиентским Telegram-ботом. Менеджер: audience=manager, provider=telegram; нужен активный аккаунт менеджера с привязанным Telegram. Неизвестные менеджеры не регистрируются. Данные разных ботов несовместимы.",
+        "parameters": [
+          {
+            "name": "audience",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MiniAppLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Получить текущую сессию",
+        "description": "Возвращает внутренний UUID, профиль мессенджера, кабинет и актуальные права текущей сессии.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Выйти из текущей сессии",
+        "description": "Отзывает только переданный bearer-токен. Другие сессии сохраняются. Успешный ответ не содержит тела.",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/orders": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Получить список заказов",
+        "description": "scope: all (по умолчанию), active, completed. status: видимый код этапа. q: часть номера или названия товара, до 100 символов; % и _ — буквальные символы. limit: 1–100, по умолчанию 20. offset: от 0. Новые заказы первыми. Ответ — массив; X-Total-Count и X-Has-More содержат метаданные страницы. Превью берётся из первой позиции.",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClientOrderSummary"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/orders/summary": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Получить счётчики заказов",
+        "description": "total — все доступные заказы; active — активные; completed — завершённые и отменённые. Счётчики не зависят от фильтров списка. Архив менеджера не скрывает заказ клиента.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientOrderCounts"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/orders/{id}": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Получить карточку заказа",
+        "description": "Передайте UUID заказа в id. Ответ содержит товары, фиксированные attributes, выбранные selectedOptions (memory/color), суммы, получателя, доставку и опубликованную историю. Цена и параметры — снимок при добавлении товара. Внутренние заметки и служебные данные исключены. Чужой и неопубликованный заказ возвращают 404.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientOrderDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/orders/{id}/delivery": {
+      "put": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Выбрать получение заказа перед оплатой",
+        "description": "Любой доступный клиенту заказ в awaiting_confirmation, до clientConfirmedAt, кроме архивного. revision — из GET заказа. method=cdek_pickup: обязателен только pickupCode из выбранного ПВЗ. Код проверяется через СДЭК. Город, адрес и название ПВЗ не сохраняются. Недоступный код — 400, сбой СДЭК — 503 без изменения заказа. method=ivanovo_office: бесплатное получение в офисе MAJLIS в Иваново, поля ПВЗ не нужны. СДЭК оплачивается отдельно перевозчику; сумма заказа не меняется. Ответ содержит новую revision и requiresDeliverySelection=false. После выбора вызывайте POST /confirm с новой revision. Чужой заказ — 404, устаревшая версия или запрещённое состояние — 409.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectClientDeliveryCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientOrderDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/orders/{id}/tracking": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Получить данные отслеживания",
+        "description": "available=true при наличии трек-номера. url может быть null; выдаются только абсолютные HTTP(S)-ссылки без учётных данных. История событий СДЭК доступна в events после подключения синхронизации.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientTracking"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/orders/{id}/confirm": {
+      "post": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Подтвердить данные заказа и подготовить оплату",
+        "description": "Кнопка Далее после проверки получателя, доставки и товаров. Для ПВЗ достаточно pickupCode. Передайте revision из GET заказа. Сохраняет clientConfirmedAt, переводит awaiting_confirmation → awaiting_payment и создаёт ссылку Platega на сумму товаров. Ответ — актуальная карточка с payment. Повтор с исходной revision подтверждения безопасен и не создаёт второй платёж. payment.status=creating означает обработку; failed — доступен POST /payment; requiresReview=true — нужна помощь менеджера. При Platega:Enabled=false оплата сразу подтверждается локально, заказ переходит в confirmed без checkoutUrl. Чужой или неопубликованный заказ — 404.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderRevision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientOrderDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/orders/{id}/payment": {
+      "post": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Получить или повторно создать ссылку оплаты",
+        "description": "Только после подтверждения данных клиентом. Передайте текущую revision. Существующий активный платёж переиспользуется. После подтверждённой отмены/истечения/отказа создаётся новая попытка. Истечение checkoutUrl по времени само по себе не разрешает новую попытку: дождитесь сверки статуса. При creating или requiresReview повторный запрос Platega не отправляется. При Platega:Enabled=false новый платёж сразу подтверждается локально. Ответ — карточка заказа.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderRevision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientOrderDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/accounts": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Получить связанные аккаунты",
+        "description": "Возвращает текущий и подтверждённо связанный аккаунт Telegram/MAX. Незавершённая заявка не открывает доступ к заказам.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LinkedAccount"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/account-links": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Создать код связывания аккаунтов",
+        "description": "Шаг 1: вызовите в исходном мессенджере без тела. linkToken выдаётся только при создании и действует 10 минут. Новый код отменяет прежнюю незавершённую заявку. Передайте код в другой мессенджер.",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedAccountLink"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/account-links/accept": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Принять код в другом мессенджере",
+        "description": "Шаг 2: войдите в другом мессенджере и передайте linkToken в теле. Кандидат закрепляется за заявкой. Доступ к общим заказам появится только после подтверждения в исходном аккаунте.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptLinkCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountLinkView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/account-links/{id}": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Получить состояние связывания",
+        "description": "Доступно участникам заявки. Возвращает статус, срок, исходный аккаунт и кандидата. Одноразовый код в ответ не входит.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountLinkView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/account-links/{id}/confirm": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Подтвердить связь в исходном аккаунте",
+        "description": "Шаг 3: проверьте профиль кандидата и передайте candidateIdentityId из ответа accept. Подтвердить может только исходный аккаунт. После успеха оба аккаунта видят общие заказы; роли и владельцы сохраняются.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmLinkCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountLinkView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/account-links/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Отменить незавершённое связывание",
+        "description": "Любой участник может отменить заявку до подтверждения. Подтверждённая связь этим методом не удаляется.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountLinkView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/orders/{id}/requests": {
+      "post": {
+        "tags": [
+          "Requests"
+        ],
+        "summary": "Создать обращение по заказу",
+        "description": "Idempotency-Key — новый ненулевой UUID; при сетевом повторе сохраните ключ и тело. type: contact_manager (по умолчанию) или data_correction. message — до 2000 символов; для data_correction обязателен. Пустой объект создаёт просьбу связаться с клиентом. Первый запрос: 201; повтор: 200; иные данные с прежним ключом: 409. Лимит — 10 запросов в минуту. Заказ не меняется; отправка в бот пока не подключена.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateClientRequestCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRequestDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientRequestDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "Requests"
+        ],
+        "summary": "Получить обращения по заказу",
+        "description": "Новые обращения первыми. limit: 1–100 (по умолчанию 20); offset: от 0. Связанные аккаунты видят один список. status: open или resolved; resolvedAt — дата закрытия менеджером.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClientRequestDetails"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/products": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Получить каталог товаров для клиента",
+        "description": "Только published и товары без категории или с visible=true у категории. limit: 1–100 (20), offset: от 0 (0). q: часть названия, артикула или slug, до 100 символов; %, _ и обратная косая черта ищутся буквально. categoryId: UUID категории. sort: catalog (по умолчанию), created_desc, price_asc, price_desc. При сортировке по цене используется базовый unitPrice, priceOnRequest идёт последним. Ответ: items, totalCount, limit, offset, hasMore. Скрытая или неизвестная категория даёт пустую страницу. status не является фильтром клиента.\n\nПример запроса (BASE_URL — адрес API, TOKEN — accessToken клиента):\n```sh\ncurl --fail-with-body -H \"Authorization: Bearer $TOKEN\" \"$BASE_URL/api/client/products?limit=20&offset=0\"\n```\n401: токен отсутствует или истёк; 403: сессия менеджера. Оба ответа без тела. Некорректный тип параметра (например, limit=abc или неверный UUID): 400 без тела.\nПример ошибки: запрос без Authorization возвращает 401 без тела.\nПример ошибки: GET /api/client/products?limit=0 → 400 (пример тела ниже).",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "example": 20
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "example": 0
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "Смартфон"
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "22222222-2222-4222-8222-222222222222"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "catalog"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientProductPage"
+                },
+                "examples": {
+                  "page": {
+                    "summary": "Первая страница",
+                    "value": {
+                      "items": [
+                        {
+                          "id": "11111111-1111-4111-8111-111111111111",
+                          "sku": "PHONE-001",
+                          "name": "Смартфон",
+                          "description": "Новый смартфон",
+                          "unitPrice": 80000,
+                          "currency": "RUB",
+                          "categoryId": "22222222-2222-4222-8222-222222222222",
+                          "categoryName": "Смартфоны",
+                          "slug": "smartphone",
+                          "priceOnRequest": false,
+                          "priceLabel": null,
+                          "sortOrder": 10,
+                          "options": {
+                            "memory": [
+                              {
+                                "value": "256 GB",
+                                "unitPrice": 80000
+                              },
+                              {
+                                "value": "512 GB",
+                                "unitPrice": 95000
+                              }
+                            ],
+                            "color": [
+                              "Синий",
+                              "Чёрный"
+                            ]
+                          },
+                          "selectableVariants": [
+                            "С зарядным устройством"
+                          ],
+                          "attributes": {
+                            "Экран": "6.3 дюйма"
+                          },
+                          "images": [
+                            {
+                              "id": "33333333-3333-4333-8333-333333333333",
+                              "position": 1,
+                              "width": 1200,
+                              "height": 1200,
+                              "byteSize": 45000,
+                              "contentType": "image/webp",
+                              "contentUrl": "/api/media/images/33333333-3333-4333-8333-333333333333/content",
+                              "thumbnailUrl": "/api/media/images/33333333-3333-4333-8333-333333333333/content?variant=thumbnail"
+                            }
+                          ]
+                        }
+                      ],
+                      "totalCount": 1,
+                      "limit": 20,
+                      "offset": 0,
+                      "hasMore": false
+                    }
+                  },
+                  "empty": {
+                    "summary": "Нет доступных результатов",
+                    "value": {
+                      "items": [ ],
+                      "totalCount": 0,
+                      "limit": 20,
+                      "offset": 0,
+                      "hasMore": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "examples": {
+                  "invalidQuery": {
+                    "summary": "Нарушены ограничения параметров",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "One or more validation errors occurred.",
+                      "status": 400,
+                      "errors": {
+                        "query": [
+                          "Проверьте limit (1–100), offset (от 0), q (до 100 символов), categoryId и sort."
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/products/{id}": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Получить товар для клиента",
+        "description": "id — UUID товара. Неизвестный, черновой, архивный товар и товар скрытой категории возвращают одинаковый 404 с code=product_not_found. Карточка содержит цены, характеристики, параметры выбора и готовые изображения. options.memory[].unitPrice заменяет базовую цену; цвет цену не меняет. При priceOnRequest=true цену согласуют с менеджером. contentUrl/thumbnailUrl загружайте через fetch с bearer-токеном и Blob URL.\n\nПример запроса (BASE_URL — адрес API, TOKEN — accessToken клиента):\n```sh\ncurl --fail-with-body -H \"Authorization: Bearer $TOKEN\" \"$BASE_URL/api/client/products/11111111-1111-4111-8111-111111111111\"\n```\n401: токен отсутствует или истёк; 403: сессия менеджера. Оба ответа без тела. Некорректный тип параметра (например, limit=abc или неверный UUID): 400 без тела.\nПример ошибки: запрос без Authorization возвращает 401 без тела.\nНеизвестный UUID: GET /api/client/products/99999999-9999-4999-8999-999999999999 → 404 (пример тела ниже).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "11111111-1111-4111-8111-111111111111"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientProductDetails"
+                },
+                "examples": {
+                  "product": {
+                    "summary": "Опубликованный товар",
+                    "value": {
+                      "id": "11111111-1111-4111-8111-111111111111",
+                      "sku": "PHONE-001",
+                      "name": "Смартфон",
+                      "description": "Новый смартфон",
+                      "unitPrice": 80000,
+                      "currency": "RUB",
+                      "categoryId": "22222222-2222-4222-8222-222222222222",
+                      "categoryName": "Смартфоны",
+                      "slug": "smartphone",
+                      "priceOnRequest": false,
+                      "priceLabel": null,
+                      "sortOrder": 10,
+                      "options": {
+                        "memory": [
+                          {
+                            "value": "256 GB",
+                            "unitPrice": 80000
+                          },
+                          {
+                            "value": "512 GB",
+                            "unitPrice": 95000
+                          }
+                        ],
+                        "color": [
+                          "Синий",
+                          "Чёрный"
+                        ]
+                      },
+                      "selectableVariants": [
+                        "С зарядным устройством"
+                      ],
+                      "attributes": {
+                        "Экран": "6.3 дюйма"
+                      },
+                      "images": [
+                        {
+                          "id": "33333333-3333-4333-8333-333333333333",
+                          "position": 1,
+                          "width": 1200,
+                          "height": 1200,
+                          "byteSize": 45000,
+                          "contentType": "image/webp",
+                          "contentUrl": "/api/media/images/33333333-3333-4333-8333-333333333333/content",
+                          "thumbnailUrl": "/api/media/images/33333333-3333-4333-8333-333333333333/content?variant=thumbnail"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "unavailable": {
+                    "summary": "Неизвестный или недоступный товар",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Товар недоступен.",
+                      "status": 404,
+                      "code": "product_not_found"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/categories": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Получить категории каталога для клиента",
+        "description": "Только visible=true, включая пустые категории. Порядок: sortOrder, name, id. limit: 1–100 (20), offset: от 0 (0), q: часть названия до 100 символов. Ответ: items, totalCount, limit, offset, hasMore. Передайте id категории в categoryId списка товаров.\n\nПример запроса (BASE_URL — адрес API, TOKEN — accessToken клиента):\n```sh\ncurl --fail-with-body -H \"Authorization: Bearer $TOKEN\" \"$BASE_URL/api/client/categories?limit=20&offset=0\"\n```\n401: токен отсутствует или истёк; 403: сессия менеджера. Оба ответа без тела. Некорректный тип параметра (например, limit=abc или неверный UUID): 400 без тела.\nПример ошибки: запрос без Authorization возвращает 401 без тела.\nПример ошибки: GET /api/client/categories?limit=0 → 400 (пример тела ниже).",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "example": 20
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            },
+            "example": 0
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            },
+            "example": "Смартфон"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientCategoryPage"
+                },
+                "examples": {
+                  "page": {
+                    "summary": "Первая страница",
+                    "value": {
+                      "items": [
+                        {
+                          "id": "22222222-2222-4222-8222-222222222222",
+                          "name": "Смартфоны",
+                          "description": null,
+                          "slug": "smartphones",
+                          "sortOrder": 10
+                        }
+                      ],
+                      "totalCount": 1,
+                      "limit": 20,
+                      "offset": 0,
+                      "hasMore": false
+                    }
+                  },
+                  "empty": {
+                    "summary": "Нет доступных результатов",
+                    "value": {
+                      "items": [ ],
+                      "totalCount": 0,
+                      "limit": 20,
+                      "offset": 0,
+                      "hasMore": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                },
+                "examples": {
+                  "invalidQuery": {
+                    "summary": "Нарушены ограничения параметров",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "One or more validation errors occurred.",
+                      "status": 400,
+                      "errors": {
+                        "query": [
+                          "Проверьте limit (1–100), offset (от 0), q (до 100 символов), categoryId и sort."
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/orders/{id}/chat/messages": {
+      "get": {
+        "tags": [
+          "Order chat"
+        ],
+        "summary": "Прочитать чат заказа",
+        "description": "Порядок sequence ASC. after=0, limit=50 по умолчанию. Для продолжения передайте nextAfter; при hasMore=true сразу получите следующую страницу. Иначе опрашивайте раз в 3–5 секунд. Чтение не отмечает сообщения прочитанными. unreadCount и lastReadSequence персональны для пользователя. Клиент видит только опубликованные собственные и связанные заказы; недоступный заказ — 404. Менеджеры видят все заказы. canSend=false до публикации и после завершения/отмены/архива.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderChatPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Order chat"
+        ],
+        "summary": "Отправить сообщение в чат заказа",
+        "description": "Только text; пробелы по краям удаляются. Автор и роль берутся из сессии. status=sent означает сохранение и доступность в приложении; доставка в Telegram/MAX и вложения не предусмотрены. Первый запрос — 201, повтор того же ключа/текста этим автором в этом заказе — 200, иной текст — 409. Повтор принятого сообщения работает и после закрытия. Чат не меняет revision заказа. Новый ключ создаёт новое сообщение.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendOrderMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderMessage"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderMessage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/client/orders/{id}/chat/read": {
+      "put": {
+        "tags": [
+          "Order chat"
+        ],
+        "summary": "Отметить чат прочитанным до сообщения включительно",
+        "description": "throughSequence: sequence реально прочитанного сообщения этого заказа или 0. Курсор только растёт; повтор безопасен. Более новые сообщения остаются непрочитанными. Счётчик учитывает сообщения противоположной роли; сообщения коллег не увеличивают счётчик менеджера.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkOrderChatRead"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderChatReadState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/media/images/{id}/content": {
+      "get": {
+        "tags": [
+          "Images"
+        ],
+        "summary": "Прочитать изображение через API",
+        "description": "variant: original (по умолчанию) или thumbnail. Требуется bearer-токен. Менеджер видит изображения каталога; клиент — готовые изображения опубликованных товаров видимых категорий или без категории, а также изображения в доступных опубликованных заказах. Для img загрузите файл через fetch с Authorization и создайте Blob URL. Метод работает без публикации S3.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/media/images/{id}/url": {
+      "get": {
+        "tags": [
+          "Images"
+        ],
+        "summary": "Получить временную ссылку на изображение",
+        "description": "Ссылка действует 5 минут. Доступ проверяется перед выдачей. URL можно передать в img без bearer-токена; храните его как временный секрет. Для удалённого frontend нужен доступный Storage PublicEndpoint с HTTPS. При единственном туннеле API используйте метод content.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "variant",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "403": {
+            "description": "Нет доступа к этому кабинету"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AcceptLinkCommand": {
+        "required": [
+          "linkToken"
+        ],
+        "type": "object",
+        "properties": {
+          "linkToken": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AccountLinkView": {
+        "required": [
+          "id",
+          "status",
+          "expiresAt",
+          "source",
+          "candidate"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "$ref": "#/components/schemas/LinkedAccount"
+          },
+          "candidate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LinkedAccount"
+              }
+            ]
+          }
+        }
+      },
+      "CdekPickupPoint": {
+        "required": [
+          "code",
+          "city",
+          "address",
+          "addressFull",
+          "workTime",
+          "longitude",
+          "latitude"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "addressFull": {
+            "type": "string"
+          },
+          "workTime": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "longitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "latitude": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "ClientCategory": {
+        "required": [
+          "id",
+          "name",
+          "description",
+          "slug",
+          "sortOrder"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ClientCategoryPage": {
+        "required": [
+          "items",
+          "totalCount",
+          "limit",
+          "offset",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientCategory"
+            }
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "limit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "offset": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ClientDelivery": {
+        "type": "object",
+        "properties": {
+          "carrier": {
+            "type": "string"
+          },
+          "recipientName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "phone": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deliveryType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pickupCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pickupName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "trackingNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "trackingUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expectedFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "expectedTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryEvent"
+            }
+          },
+          "shippedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "deliveredAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "ClientOrderCounts": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "active": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "completed": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "ClientOrderDetails": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "clientConfirmedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "requiresDeliverySelection": {
+            "type": "boolean"
+          },
+          "payment": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PaymentDetails"
+              }
+            ]
+          },
+          "clientComment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "deliveryAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "subtotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "paid": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "refunded": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "netPaid": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientOrderItem"
+            }
+          },
+          "delivery": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ClientDelivery"
+              }
+            ]
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientOrderEvent"
+            }
+          },
+          "schedule": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderScheduleStep"
+            }
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "statusCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "statusName": {
+            "type": "string"
+          },
+          "statusDescription": {
+            "type": "string"
+          },
+          "route": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "isCompleted": {
+            "type": "boolean"
+          },
+          "paymentStatus": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "expectedFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "expectedTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "itemCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "quantityCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "previewName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "previewPhotoKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ClientOrderEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "newStatusCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "statusName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "clientMessage": {
+            "type": "string"
+          }
+        }
+      },
+      "ClientOrderItem": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "imageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "imageUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "lineAmount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "photoKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "productUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sku": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "selectedOptions": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ClientOrderStatus": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "isTerminal": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "route": {
+            "type": "string"
+          }
+        }
+      },
+      "ClientOrderSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "statusCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "statusName": {
+            "type": "string"
+          },
+          "statusDescription": {
+            "type": "string"
+          },
+          "route": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "isCompleted": {
+            "type": "boolean"
+          },
+          "paymentStatus": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "expectedFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "expectedTo": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "itemCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "quantityCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "previewName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "previewPhotoKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ClientProductDetails": {
+        "required": [
+          "id",
+          "sku",
+          "name",
+          "description",
+          "unitPrice",
+          "currency",
+          "categoryId",
+          "categoryName",
+          "slug",
+          "priceOnRequest",
+          "priceLabel",
+          "sortOrder",
+          "options",
+          "selectableVariants",
+          "attributes",
+          "images"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "categoryName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "slug": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "priceOnRequest": {
+            "type": "boolean"
+          },
+          "priceLabel": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sortOrder": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "options": {
+            "$ref": "#/components/schemas/ProductOptions"
+          },
+          "selectableVariants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductImage"
+            }
+          }
+        }
+      },
+      "ClientProductPage": {
+        "required": [
+          "items",
+          "totalCount",
+          "limit",
+          "offset",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientProductDetails"
+            }
+          },
+          "totalCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "limit": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "offset": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ClientProfile": {
+        "required": [
+          "user",
+          "accounts"
+        ],
+        "type": "object",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/SessionInfo"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkedAccount"
+            }
+          }
+        }
+      },
+      "ClientRequestDetails": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "type": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "ClientTracking": {
+        "required": [
+          "available",
+          "carrier",
+          "number",
+          "url",
+          "events"
+        ],
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "carrier": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryEvent"
+            }
+          }
+        }
+      },
+      "ConfirmLinkCommand": {
+        "required": [
+          "candidateIdentityId"
+        ],
+        "type": "object",
+        "properties": {
+          "candidateIdentityId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CreateClientRequestCommand": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "default": "contact_manager"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CreatedAccountLink": {
+        "required": [
+          "request",
+          "linkToken"
+        ],
+        "type": "object",
+        "properties": {
+          "request": {
+            "$ref": "#/components/schemas/AccountLinkView"
+          },
+          "linkToken": {
+            "type": "string"
+          }
+        }
+      },
+      "DeliveryEvent": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "city": {
+            "type": "string"
+          }
+        }
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "ImageLink": {
+        "required": [
+          "url",
+          "expiresAt"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "JsonElement": { },
+      "LinkedAccount": {
+        "type": "object",
+        "properties": {
+          "identityId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "username": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LoginResponse": {
+        "required": [
+          "accessToken",
+          "expiresAt",
+          "audience",
+          "botKey",
+          "user"
+        ],
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "audience": {
+            "type": "string"
+          },
+          "botKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "user": {
+            "$ref": "#/components/schemas/LoginUser"
+          },
+          "orderId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "LoginUser": {
+        "required": [
+          "id",
+          "provider",
+          "providerUserId",
+          "username",
+          "displayName",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "providerUserId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "username": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
+      "MarkOrderChatRead": {
+        "required": [
+          "throughSequence"
+        ],
+        "type": "object",
+        "properties": {
+          "throughSequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "MemoryOption": {
+        "required": [
+          "value",
+          "unitPrice"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "MiniAppLoginRequest": {
+        "required": [
+          "initData"
+        ],
+        "type": "object",
+        "properties": {
+          "initData": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "OrderChatPage": {
+        "required": [
+          "items",
+          "nextAfter",
+          "hasMore",
+          "unreadCount",
+          "lastReadSequence",
+          "canSend"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderMessage"
+            }
+          },
+          "nextAfter": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "hasMore": {
+            "type": "boolean"
+          },
+          "unreadCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "lastReadSequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "canSend": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OrderChatReadState": {
+        "required": [
+          "lastReadSequence",
+          "unreadCount"
+        ],
+        "type": "object",
+        "properties": {
+          "lastReadSequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "unreadCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "OrderMessage": {
+        "required": [
+          "id",
+          "sequence",
+          "orderId",
+          "authorId",
+          "authorRole",
+          "authorName",
+          "text",
+          "createdAt",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sequence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "authorId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "authorRole": {
+            "type": "string"
+          },
+          "authorName": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "OrderRevision": {
+        "required": [
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "OrderScheduleStep": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "dayFrom": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "dayTo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "baselineFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "baselineTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "expectedFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "expectedTo": {
+            "type": "string",
+            "format": "date"
+          },
+          "startedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "PaymentDetails": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string"
+          },
+          "amount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "checkoutUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "confirmedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "requiresReview": {
+            "type": "boolean"
+          },
+          "failureCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ProductImage": {
+        "required": [
+          "id",
+          "position",
+          "width",
+          "height",
+          "byteSize",
+          "contentType",
+          "contentUrl",
+          "thumbnailUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "position": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "width": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "byteSize": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "contentUrl": {
+            "type": "string"
+          },
+          "thumbnailUrl": {
+            "type": "string"
+          }
+        }
+      },
+      "ProductOptions": {
+        "required": [
+          "memory",
+          "color"
+        ],
+        "type": "object",
+        "properties": {
+          "memory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemoryOption"
+            }
+          },
+          "color": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "SelectClientDeliveryCommand": {
+        "required": [
+          "revision",
+          "method"
+        ],
+        "type": "object",
+        "properties": {
+          "revision": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "method": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pickupCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SendOrderMessage": {
+        "required": [
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "attachments": { }
+        }
+      },
+      "SessionInfo": {
+        "required": [
+          "id",
+          "provider",
+          "providerUserId",
+          "audience",
+          "botKey",
+          "displayName",
+          "username",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "providerUserId": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "audience": {
+            "type": "string"
+          },
+          "botKey": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "username": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "Opaque session token"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Profile"
+    },
+    {
+      "name": "Orders"
+    },
+    {
+      "name": "Delivery"
+    },
+    {
+      "name": "Authentication"
+    },
+    {
+      "name": "Payments"
+    },
+    {
+      "name": "Accounts"
+    },
+    {
+      "name": "Requests"
+    },
+    {
+      "name": "Catalog"
+    },
+    {
+      "name": "Order chat"
+    },
+    {
+      "name": "Images"
+    }
+  ]
+}

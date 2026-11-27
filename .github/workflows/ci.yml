@@ -1,0 +1,128 @@
+name: MAJLIS client
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: client-${{ github.workflow }}-${{ github.ref }}
+  # A deployment already updating Swarm must finish or roll back.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/dev' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  verify:
+    name: Types and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Check Node.js runtime
+        run: |
+          node --version
+          npm --version
+          node -e 'const fs = require("node:fs"); if (process.versions.node !== fs.readFileSync(".nvmrc", "utf8").trim()) process.exit(1)'
+      - name: Install archive tools for source export tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zip unzip
+      - run: npm ci --include=dev --engine-strict --no-audit --no-fund
+      - name: Check deployment scripts
+        run: |
+          bash -n scripts/ci-deploy-staging.sh
+          python3 -m py_compile deploy/deploy.py
+      - run: npm run lint
+      - run: npm run format-check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run api:contract
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+
+  build:
+    name: Production image
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      client_image: ${{ steps.publish.outputs.client_image }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build linux/amd64 image
+        id: image
+        run: |
+          image_tag="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker build --pull --platform linux/amd64 \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --tag "$image_tag" .
+          printf 'tag=%s\n' "$image_tag" >> "$GITHUB_OUTPUT"
+      - name: Publish dev image to GHCR
+        id: publish
+        if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_TAG: ${{ steps.image.outputs.tag }}
+        run: |
+          umask 077
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE_TAG"
+          client_image=$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE_TAG")
+          [[ "$client_image" == "ghcr.io/${GITHUB_REPOSITORY,,}@"* ]]
+          [[ "$client_image" =~ @sha256:[a-f0-9]{64}$ ]]
+          printf 'client_image=%s\n' "$client_image" >> "$GITHUB_OUTPUT"
+
+  deploy-staging:
+    name: Deploy client to staging
+    needs: build
+    if: >-
+      github.ref == 'refs/heads/dev' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      vars.STAGING_DEPLOY_ENABLED == 'true' &&
+      needs.build.outputs.client_image != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: majlis-client-staging
+      cancel-in-progress: false
+    environment:
+      name: staging
+      url: https://client.inside-test.ru
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        # Read-only credentials let the script check the current private dev ref.
+        with:
+          persist-credentials: true
+      - name: Deploy verified image digest
+        env:
+          CLIENT_IMAGE: ${{ needs.build.outputs.client_image }}
+          STAGING_HOST: ${{ vars.STAGING_HOST }}
+          STAGING_USER: ${{ vars.STAGING_USER }}
+          STAGING_ROOT: ${{ vars.STAGING_ROOT }}
+          STAGING_SSH_PORT: ${{ vars.STAGING_SSH_PORT }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          PORTAINER_API_KEY: ${{ secrets.PORTAINER_API_KEY }}
+        run: bash scripts/ci-deploy-staging.sh

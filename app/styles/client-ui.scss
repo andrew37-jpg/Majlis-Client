@@ -1,0 +1,1739 @@
+/* Standalone current buyer UI. No imports from legacy styles.
+   Selector gates include teleported dialogs; :where preserves existing specificity. */
+:where(html[data-majlis-ui="client"]) * {
+  box-sizing: border-box;
+}
+html:where([data-majlis-ui="client"]),
+:where(html[data-majlis-ui="client"]) body,
+:where(html[data-majlis-ui="client"]) #app,
+:where(html[data-majlis-ui="client"]) #__nuxt {
+  margin: 0;
+  min-height: 100%;
+  font-family: var(--body-faces, system-ui), sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--bg);
+}
+:where(html[data-majlis-ui="client"]) body {
+  overflow-x: hidden;
+}
+:where(html[data-majlis-ui="client"]) button,
+:where(html[data-majlis-ui="client"]) input,
+:where(html[data-majlis-ui="client"]) textarea,
+:where(html[data-majlis-ui="client"]) select {
+  font: inherit;
+}
+:where(html[data-majlis-ui="client"]) button,
+:where(html[data-majlis-ui="client"]) a,
+:where(html[data-majlis-ui="client"]) input,
+:where(html[data-majlis-ui="client"]) textarea,
+:where(html[data-majlis-ui="client"]) select {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(html[data-majlis-ui="client"]) button {
+  cursor: pointer;
+  color: inherit;
+  background: none;
+  border: 0;
+}
+:where(html[data-majlis-ui="client"]) a {
+  color: inherit;
+  text-decoration: none;
+}
+:where(html[data-majlis-ui="client"]) button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+:where(html[data-majlis-ui="client"]) button:focus-visible,
+:where(html[data-majlis-ui="client"]) a:focus-visible,
+:where(html[data-majlis-ui="client"]) input:focus-visible,
+:where(html[data-majlis-ui="client"]) textarea:focus-visible,
+:where(html[data-majlis-ui="client"]) select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+:where(html[data-majlis-ui="client"]) svg {
+  height: 20px;
+  width: 20px;
+  flex-shrink: 0;
+}
+:where(html[data-majlis-ui="client"]) p {
+  line-height: 1.45;
+  margin: 10px 0;
+}
+:where(html[data-majlis-ui="client"]) h1,
+:where(html[data-majlis-ui="client"]) h2,
+:where(html[data-majlis-ui="client"]) h3 {
+  font-family: var(--heading-faces, system-ui), sans-serif;
+  margin: 0;
+}
+:where(html[data-majlis-ui="client"]) h1 {
+  font-size: 52px;
+  line-height: 0.98;
+  letter-spacing: -2.7px;
+  font-weight: 500;
+}
+:where(html[data-majlis-ui="client"]) h2 {
+  font-size: 26px;
+  letter-spacing: -1px;
+  line-height: 1.1;
+  padding-right: 24px;
+}
+:where(html[data-majlis-ui="client"]) h3 {
+  font-size: 17px;
+  letter-spacing: -0.4px;
+}
+:where(html[data-majlis-ui="client"]) small,
+:where(html[data-majlis-ui="client"]) .muted {
+  color: var(--muted);
+  font-weight: 400;
+}
+:where(html[data-majlis-ui="client"]) small {
+  font-size: 12px;
+  line-height: 1.45;
+}
+:where(html[data-majlis-ui="client"]) .accent {
+  color: var(--accent);
+}
+:where(html[data-majlis-ui="client"]) .center {
+  text-align: center;
+}
+:where(html[data-majlis-ui="client"]) .full {
+  width: 100%;
+}
+:where(html[data-majlis-ui="client"]) .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+:where(html[data-majlis-ui="client"]) .app-frame {
+  position: relative;
+  max-width: 430px;
+  margin: 0 auto;
+  min-height: var(--viewport-height);
+  background: #040509 url("/design/background.png") center top / 100% auto no-repeat;
+  padding-top: var(--safe-top);
+}
+:where(html[data-majlis-ui="client"]) main {
+  padding: 20px 18px 32px;
+  min-height: calc(var(--viewport-height) - 18px);
+}
+:where(html[data-majlis-ui="client"]) .has-nav main {
+  padding-bottom: calc(var(--nav-height) + 38px + max(var(--safe-bottom), env(safe-area-inset-bottom)));
+}
+
+:where(html[data-majlis-ui="client"]) .user-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 42px;
+}
+:where(html[data-majlis-ui="client"]) .identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+}
+:where(html[data-majlis-ui="client"]) .avatar {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #ffffff24;
+  font-size: 15px;
+  flex-shrink: 0;
+}
+:where(html[data-majlis-ui="client"]) .manager-avatar {
+  position: relative;
+  background: #e8e9f3;
+  color: #0c1020;
+}
+:where(html[data-majlis-ui="client"]) .manager-avatar i {
+  width: 13px;
+  height: 13px;
+  background: #30cb8a;
+  border: 3px solid #2947c5;
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  border-radius: 50%;
+}
+:where(html[data-majlis-ui="client"]) .text-button {
+  padding: 0;
+  text-align: left;
+  line-height: 1.45;
+}
+:where(html[data-majlis-ui="client"]) .hero-caption {
+  font-size: 14px;
+  color: #b7c2ed;
+  margin-bottom: 10px;
+}
+:where(html[data-majlis-ui="client"]) .hero h1 {
+  overflow-wrap: anywhere;
+}
+:where(html[data-majlis-ui="client"]) .hero h1.dates {
+  font-size: 68px;
+  letter-spacing: -4px;
+  white-space: normal;
+}
+:where(html[data-majlis-ui="client"]) .hero h1.amount {
+  font-size: 53px;
+  letter-spacing: -3px;
+}
+:where(html[data-majlis-ui="client"]) .hero > small {
+  display: block;
+  margin-top: 7px;
+}
+:where(html[data-majlis-ui="client"]) .status-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 15px 0 20px;
+  color: #b4bddc;
+  font-size: 13px;
+}
+:where(html[data-majlis-ui="client"]) .badge {
+  background: #ffffff1c;
+  border-radius: 18px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: #eef0ff;
+}
+:where(html[data-majlis-ui="client"]) .badge.green {
+  color: var(--green);
+  background: #24bd912b;
+}
+:where(html[data-majlis-ui="client"]) .badge.amber {
+  color: #ffc456;
+  background: #d7a13c22;
+}
+:where(html[data-majlis-ui="client"]) .badge.red {
+  color: #fa966e;
+  background: #b954542d;
+}
+:where(html[data-majlis-ui="client"]) .progress {
+  display: flex;
+  gap: 4px;
+  margin: 17px 0 8px;
+}
+:where(html[data-majlis-ui="client"]) .progress i {
+  height: 3px;
+  background: #ffffff2a;
+  border-radius: 4px;
+  flex: 1;
+}
+:where(html[data-majlis-ui="client"]) .progress i.done {
+  background: #fff;
+}
+:where(html[data-majlis-ui="client"]) .progress-label {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  color: #a9b5e0;
+  font-size: 12px;
+  margin-bottom: 30px;
+}
+:where(html[data-majlis-ui="client"]) .card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 16px;
+  margin: 8px 0;
+}
+:where(html[data-majlis-ui="client"]) .event-card {
+  padding: 15px;
+  width: 100%;
+  text-align: left;
+}
+:where(html[data-majlis-ui="client"]) .event-card :is(p, .event-status) {
+  font-size: 16px;
+  margin: 7px 0;
+}
+:where(html[data-majlis-ui="client"]) .event-card p.muted {
+  font-size: 13px;
+}
+:where(html[data-majlis-ui="client"]) .event-card b {
+  font-size: 16px;
+}
+:where(html[data-majlis-ui="client"]) .split {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+:where(html[data-majlis-ui="client"]) .split > * {
+  min-width: 0;
+}
+:where(html[data-majlis-ui="client"]) .event-card .split:last-child {
+  margin-top: 7px;
+}
+:where(html[data-majlis-ui="client"]) hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 14px 0;
+}
+:where(html[data-majlis-ui="client"]) .button {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  padding: 13px 16px;
+  margin: 8px 0;
+  line-height: 1.3;
+  text-align: center;
+}
+:where(html[data-majlis-ui="client"]) .button.primary {
+  background: #fff;
+  color: #0d1020;
+  font-weight: 600;
+  min-height: 54px;
+}
+:where(html[data-majlis-ui="client"]) .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+}
+:where(html[data-majlis-ui="client"]) .row:last-child {
+  border-bottom: 0;
+}
+:where(html[data-majlis-ui="client"]) .row-content {
+  flex: 1;
+  min-width: 0;
+}
+:where(html[data-majlis-ui="client"]) .row-content strong {
+  display: block;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+:where(html[data-majlis-ui="client"]) .row-content small {
+  display: block;
+  margin-top: 3px;
+}
+:where(html[data-majlis-ui="client"]) .thumb {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: #ffffff12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #b5b6c0;
+}
+:where(html[data-majlis-ui="client"]) .row > svg {
+  width: 14px;
+  color: var(--muted);
+}
+:where(html[data-majlis-ui="client"]) .row b {
+  font-size: 13px;
+  text-align: right;
+  max-width: 100px;
+  overflow-wrap: anywhere;
+}
+:where(html[data-majlis-ui="client"]) .rows {
+  padding: 2px 14px;
+}
+:where(html[data-majlis-ui="client"]) .rows .row {
+  width: 100%;
+}
+:where(html[data-majlis-ui="client"]) .rows .row strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:where(html[data-majlis-ui="client"]) .row-value {
+  max-width: 96px;
+  font-size: 12px !important;
+  flex-shrink: 0;
+}
+:where(html[data-majlis-ui="client"]) .section-label {
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: var(--muted);
+  font-size: 10px;
+  margin: 26px 4px 8px;
+}
+:where(html[data-majlis-ui="client"]) .all-orders {
+  display: block;
+  margin: 20px auto;
+  color: var(--accent);
+  font-size: 12px;
+}
+:where(html[data-majlis-ui="client"]) .bottom-nav {
+  position: fixed;
+  z-index: var(--layer-nav);
+  bottom: calc(18px + max(var(--safe-bottom), env(safe-area-inset-bottom)));
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+  max-width: 406px;
+  height: 62px;
+  background: rgba(13, 15, 30, 0.94);
+  border-radius: 36px;
+  box-shadow: var(--shadow);
+  padding: 5px;
+  display: flex;
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  :where(html[data-majlis-ui="client"]) .bottom-nav {
+    --dock-tint: 13 15 30;
+    --dock-surface: rgb(var(--dock-tint) / 76%);
+    background: var(--dock-surface);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+    backdrop-filter: blur(18px) saturate(1.15);
+  }
+  /* Only the resting pill needs a separate backdrop. The lifted lens uses the dock above. */
+  :where(html[data-majlis-ui="client"]) .bottom-nav.glass-glide:not(.glass-moving) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  :where(html[data-majlis-ui="client"]) .bottom-nav.glass-glide:not(.glass-moving)::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    pointer-events: none;
+    box-sizing: border-box;
+    border-radius: inherit;
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    background: var(--dock-surface);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+    backdrop-filter: blur(18px) saturate(1.15);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :where(html[data-majlis-ui="client"]) .bottom-nav,
+  :where(html[data-majlis-ui="client"]) .bottom-nav.glass-glide:not(.glass-moving)::before {
+    background: #0d0f1e;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+:where(html[data-majlis-ui="client"]) .bottom-nav a {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 5px;
+  border-radius: 30px;
+  color: #b5b8c7;
+  font-size: 10px;
+  transition: color var(--duration);
+}
+:where(html[data-majlis-ui="client"]) .bottom-nav svg {
+  height: 18px;
+  width: 18px;
+}
+:where(html[data-majlis-ui="client"]) .empty-home {
+  margin-top: 45px;
+}
+:where(html[data-majlis-ui="client"]) .empty-home p,
+:where(html[data-majlis-ui="client"]) .result > p {
+  color: #b5bdd9;
+  line-height: 1.45;
+}
+:where(html[data-majlis-ui="client"]) .empty-home .button {
+  margin-top: 14px;
+}
+:where(html[data-majlis-ui="client"]) .page-title {
+  font-size: clamp(36px, 10.75vw, 44px);
+  line-height: 1.05;
+  letter-spacing: -1.8px;
+  margin: 14px 0 22px;
+}
+:where(html[data-majlis-ui="client"]) .back {
+  display: block;
+  color: #b5bedf;
+  margin: 0 0 18px;
+}
+:where(html[data-majlis-ui="client"]) .order-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 24px;
+}
+:where(html[data-majlis-ui="client"]) .number-tag {
+  border-radius: 16px;
+  background: #0d103b99;
+  padding: 7px 11px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: bold;
+}
+:where(html[data-majlis-ui="client"]) .number-tag svg {
+  height: 12px;
+  width: 12px;
+}
+:where(html[data-majlis-ui="client"]) .detail-rows {
+  padding: 0 14px;
+}
+:where(html[data-majlis-ui="client"]) .correction {
+  display: block;
+  text-align: center;
+  font-size: 12px;
+  color: #9697a2;
+  margin: 15px auto 25px;
+  width: 100%;
+  padding: 0 10px;
+}
+:where(html[data-majlis-ui="client"]) .comment {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+:where(html[data-majlis-ui="client"]) .comment p {
+  font-size: 13px;
+  margin: 3px 0;
+}
+:where(html[data-majlis-ui="client"]) .comment .avatar {
+  background: #e8e9f3;
+  color: #111;
+  width: 29px;
+  height: 29px;
+  font-size: 12px;
+}
+:where(html[data-majlis-ui="client"]) .timeline {
+  padding: 18px;
+}
+:where(html[data-majlis-ui="client"]) .timeline-row {
+  display: flex;
+  gap: 12px;
+  position: relative;
+  min-height: 54px;
+  font-size: 12px;
+}
+:where(html[data-majlis-ui="client"]) .timeline-row:before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 5px;
+  bottom: 0;
+  width: 1px;
+  background: #fff9;
+}
+:where(html[data-majlis-ui="client"]) .timeline-row:last-child:before {
+  display: none;
+}
+:where(html[data-majlis-ui="client"]) .timeline-row i {
+  height: 9px;
+  width: 9px;
+  border-radius: 50%;
+  background: #fff;
+  margin-top: 4px;
+  flex-shrink: 0;
+  z-index: 1;
+}
+:where(html[data-majlis-ui="client"]) .timeline-row > div {
+  flex: 1;
+}
+:where(html[data-majlis-ui="client"]) .timeline-row small {
+  display: block;
+  font-size: 10px;
+}
+:where(html[data-majlis-ui="client"]) .inline-items {
+  padding: 0 6px 12px 48px;
+}
+:where(html[data-majlis-ui="client"]) .item {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+:where(html[data-majlis-ui="client"]) .item:last-child {
+  border-bottom: 0;
+}
+:where(html[data-majlis-ui="client"]) .item p {
+  margin: 5px 0;
+}
+:where(html[data-majlis-ui="client"]) .item strong {
+  font-size: 14px;
+}
+:where(html[data-majlis-ui="client"]) .bottom-action {
+  margin-top: 60px;
+}
+:where(html[data-majlis-ui="client"]) .tabs,
+:where(html[data-majlis-ui="client"]) .chips {
+  display: flex;
+  gap: 6px;
+  margin: 15px 0;
+  overflow: auto;
+}
+:where(html[data-majlis-ui="client"]) .tabs button,
+:where(html[data-majlis-ui="client"]) .chips button {
+  border-radius: 25px;
+  padding: 11px 13px;
+  background: var(--surface);
+  white-space: nowrap;
+}
+:where(html[data-majlis-ui="client"]) .tabs button {
+  flex: 1;
+  padding: 10px 8px;
+  font-size: 12px;
+}
+:where(html[data-majlis-ui="client"]) .selected {
+  background: #ffffff14 !important;
+  box-shadow: 0 0 0 1.5px #e4e6f7 inset !important;
+}
+:where(html[data-majlis-ui="client"]) .chips button.selected {
+  background: #fff !important;
+  color: #101020;
+}
+:where(html[data-majlis-ui="client"]) .field {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin: 14px 0;
+}
+:where(html[data-majlis-ui="client"]) .field input,
+:where(html[data-majlis-ui="client"]) .field textarea,
+:where(html[data-majlis-ui="client"]) .field select,
+:where(html[data-majlis-ui="client"]) select {
+  display: block;
+  border: 0;
+  border-radius: 18px;
+  background: #ffffff13;
+  color: #fff;
+  width: 100%;
+  padding: 15px;
+  font-size: 15px;
+  margin-top: 6px;
+  outline-offset: 2px;
+}
+:where(html[data-majlis-ui="client"]) .field input::placeholder,
+:where(html[data-majlis-ui="client"]) .field textarea::placeholder {
+  color: #818396;
+}
+:where(html[data-majlis-ui="client"]) .field textarea {
+  resize: vertical;
+  min-height: 82px;
+}
+:where(html[data-majlis-ui="client"]) .field select option,
+:where(html[data-majlis-ui="client"]) select option {
+  background: #171b2d;
+}
+:where(html[data-majlis-ui="client"]) .manager-heading {
+  text-align: center;
+  margin: 25px 0;
+}
+:where(html[data-majlis-ui="client"]) .manager-heading h1 {
+  font-size: 36px;
+  letter-spacing: -1.5px;
+  margin-top: 16px;
+}
+:where(html[data-majlis-ui="client"]) .manager-heading p {
+  color: #aeb7d7;
+  font-size: 14px;
+}
+:where(html[data-majlis-ui="client"]) .avatar.big {
+  height: 88px;
+  width: 88px;
+  font-size: 33px;
+}
+:where(html[data-majlis-ui="client"]) .avatar.big i {
+  height: 23px;
+  width: 23px;
+  right: 0;
+  bottom: 0;
+  border-width: 4px;
+}
+:where(html[data-majlis-ui="client"]) .chips {
+  margin-bottom: 18px;
+}
+:where(html[data-majlis-ui="client"]) .profile-identity {
+  width: 100%;
+  margin: 0 0 30px;
+}
+:where(html[data-majlis-ui="client"]) .profile-identity small {
+  display: block;
+  font-size: 11px;
+}
+:where(html[data-majlis-ui="client"]) .profile-identity .avatar {
+  width: 44px;
+  height: 44px;
+}
+:where(html[data-majlis-ui="client"]) .calendar {
+  padding: 14px;
+}
+:where(html[data-majlis-ui="client"]) .calendar h3 {
+  text-transform: capitalize;
+  flex: 1;
+}
+:where(html[data-majlis-ui="client"]) .calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  gap: 5px;
+  margin: 12px 0;
+}
+:where(html[data-majlis-ui="client"]) .calendar-grid small {
+  font-size: 9px;
+}
+:where(html[data-majlis-ui="client"]) .calendar-grid button {
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  justify-self: center;
+  padding: 3px;
+  font-size: 11px;
+  color: #cccddb;
+}
+:where(html[data-majlis-ui="client"]) .calendar-grid button.muted {
+  color: #5f637c;
+}
+:where(html[data-majlis-ui="client"]) .calendar-grid button.delivery {
+  background: #3547b1;
+  color: white;
+}
+:where(html[data-majlis-ui="client"]) .switch {
+  position: relative;
+  width: 38px;
+  height: 23px;
+  border-radius: 20px;
+  background: #434657;
+  flex-shrink: 0;
+}
+:where(html[data-majlis-ui="client"]) .switch:after {
+  content: "";
+  position: absolute;
+  background: #fff;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  left: 3px;
+  top: 2.5px;
+  transition: transform var(--duration);
+}
+:where(html[data-majlis-ui="client"]) .switch.on {
+  background: var(--blue);
+}
+:where(html[data-majlis-ui="client"]) .switch.on:after {
+  transform: translateX(14px);
+}
+:where(html[data-majlis-ui="client"]) .catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+:where(html[data-majlis-ui="client"]) .catalog-card {
+  border-radius: 19px;
+  background: var(--surface);
+  padding: 5px;
+  text-align: left;
+}
+:where(html[data-majlis-ui="client"]) .product-placeholder {
+  aspect-ratio: 1;
+  background: #f7f7f7;
+  color: #787d91;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  gap: 12px;
+}
+:where(html[data-majlis-ui="client"]) .product-placeholder svg {
+  width: 45px;
+  height: 45px;
+}
+:where(html[data-majlis-ui="client"]) .product-placeholder small {
+  font-size: 9px;
+  text-align: center;
+  color: #777;
+}
+:where(html[data-majlis-ui="client"]) .catalog-card > strong,
+:where(html[data-majlis-ui="client"]) .catalog-card > small,
+:where(html[data-majlis-ui="client"]) .catalog-card > b {
+  display: block;
+  margin: 6px;
+  font-size: 12px;
+}
+:where(html[data-majlis-ui="client"]) .catalog-card > small {
+  font-size: 10px;
+}
+:where(html[data-majlis-ui="client"]) .catalog-contact {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  text-align: center;
+}
+:where(html[data-majlis-ui="client"]) .result {
+  padding-top: 60px;
+}
+:where(html[data-majlis-ui="client"]) .result-icon {
+  display: flex;
+  width: 72px;
+  height: 72px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #ffffff1c;
+  color: #dce3ff;
+  margin-bottom: 24px;
+}
+:where(html[data-majlis-ui="client"]) .result-icon svg {
+  height: 27px;
+  width: 27px;
+}
+:where(html[data-majlis-ui="client"]) .result-icon.white {
+  color: #333947;
+  background: white;
+}
+:where(html[data-majlis-ui="client"]) .result h1 {
+  font-size: 51px;
+  letter-spacing: -2.7px;
+}
+:where(html[data-majlis-ui="client"]) .result .row small {
+  display: block;
+}
+:where(html[data-majlis-ui="client"]) .sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-overlay);
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  background: rgba(0, 0, 0, 0.58);
+  animation: none;
+}
+/* Dialog base. Opening/closing motion is owned by BottomSheet transitions; theme variants stay in that component. */
+:where(html[data-majlis-ui="client"]) .sheet {
+  position: relative;
+  backdrop-filter: blur(24px);
+  padding: 32px 18px calc(25px + max(var(--safe-bottom), env(safe-area-inset-bottom)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: none;
+  outline: none;
+  box-shadow: 0 -1px 0 #ffffff05;
+  background: var(--sheet);
+  border-radius: var(--radius-sheet);
+  width: calc(100% - 12px);
+  max-width: 418px;
+  margin-bottom: 6px;
+  max-height: calc(var(--viewport-height) - max(var(--safe-top), env(safe-area-inset-top)) - 18px);
+  scroll-padding-block: 24px;
+}
+:where(html[data-majlis-ui="client"]) .handle {
+  position: absolute;
+  width: 38px;
+  height: 5px;
+  border-radius: 8px;
+  background: #858799;
+  opacity: 0.7;
+  top: 10px;
+  left: calc(50% - 19px);
+}
+:where(html[data-majlis-ui="client"]) .sheet-close {
+  position: absolute;
+  top: 26px;
+  right: 16px;
+}
+:where(html[data-majlis-ui="client"]) .icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+}
+:where(html[data-majlis-ui="client"]) .sheet-close svg {
+  width: 17px;
+  height: 17px;
+  color: #9b9daf;
+}
+:where(html[data-majlis-ui="client"]) .sheet-items {
+  background: #0b0d1d66;
+  margin: 16px 0;
+  padding: 2px 14px;
+}
+:where(html[data-majlis-ui="client"]) .sheet .button {
+  margin-top: 14px;
+}
+:where(html[data-majlis-ui="client"]) .choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 26px;
+  background: #ffffff10;
+  padding: 17px 15px;
+  margin: 8px 0;
+  line-height: 1.35;
+}
+:where(html[data-majlis-ui="client"]) .choice small {
+  display: block;
+}
+:where(html[data-majlis-ui="client"]) .choice input {
+  accent-color: #fff;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+:where(html[data-majlis-ui="client"]) .choice input[type="checkbox"] {
+  border-radius: 50%;
+}
+:where(html[data-majlis-ui="client"]) .tracking-number {
+  font-size: 24px;
+  font-weight: 700;
+  user-select: text;
+}
+:where(html[data-majlis-ui="client"]) .error {
+  color: #ffafa8;
+  padding: 10px;
+  background: #a42c251a;
+  border-radius: 14px;
+}
+:where(html[data-majlis-ui="client"]) .success {
+  color: var(--green);
+  padding: 10px;
+  background: #14956518;
+  border-radius: 14px;
+}
+:where(html[data-majlis-ui="client"]) .state {
+  padding: 45px 5px;
+  text-align: center;
+  color: #b5bedb;
+  min-height: 160px;
+}
+:where(html[data-majlis-ui="client"]) .state .spinner {
+  display: block;
+  margin: 0 auto 15px;
+}
+:where(html[data-majlis-ui="client"]) .spinner {
+  display: inline-block;
+  height: 36px;
+  width: 36px;
+  border: 3px solid #ffffff26;
+  border-top-color: white;
+  border-radius: 50%;
+  animation: majlis-client-spin 1s linear infinite;
+}
+:where(html[data-majlis-ui="client"]) .large-spinner {
+  margin-top: 38px;
+}
+:where(html[data-majlis-ui="client"]) .toast {
+  position: fixed;
+  z-index: var(--layer-toast);
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 100px;
+  max-width: 390px;
+  width: calc(100% - 32px);
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: #e9ecff;
+  color: #12162b;
+  box-shadow: 0 8px 25px #0005;
+  text-align: center;
+}
+:where(html[data-majlis-ui="client"]) .auth-screen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+:where(html[data-majlis-ui="client"]) .auth-screen h1 {
+  font-size: 40px;
+  letter-spacing: 3px;
+}
+
+@keyframes majlis-client-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes majlis-client-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes majlis-client-slide {
+  from {
+    transform: translateY(20px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@media (max-width: 920px) {
+}
+@media (max-width: 359px) {
+  :where(html[data-majlis-ui="client"]) h1,
+  :where(html[data-majlis-ui="client"]) .result h1 {
+    font-size: 44px;
+    letter-spacing: -2px;
+  }
+  :where(html[data-majlis-ui="client"]) .hero h1.dates {
+    font-size: 58px;
+  }
+  :where(html[data-majlis-ui="client"]) .hero h1.amount {
+    font-size: 45px;
+  }
+  :where(html[data-majlis-ui="client"]) .row {
+    gap: 7px;
+  }
+  :where(html[data-majlis-ui="client"]) .row b {
+    font-size: 11px;
+  }
+  :where(html[data-majlis-ui="client"]) .bottom-nav {
+    bottom: calc(10px + max(var(--safe-bottom), env(safe-area-inset-bottom)));
+  }
+  :where(html[data-majlis-ui="client"]) .user-header {
+    margin-bottom: 36px;
+  }
+  :where(html[data-majlis-ui="client"]) .sheet {
+    padding-left: 15px;
+    padding-right: 15px;
+  }
+  :where(html[data-majlis-ui="client"]) .button {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(html[data-majlis-ui="client"]) * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+html:where([data-majlis-ui="client"]) {
+  scrollbar-width: none;
+}
+:where(html[data-majlis-ui="client"]) .hero h1.dates em {
+  font-style: normal;
+  font-size: 0.48em;
+  letter-spacing: -1.5px;
+  color: #b4c3f3;
+}
+:where(html[data-majlis-ui="client"]) .hero-caption span {
+  margin-left: 3px;
+}
+
+:where(html[data-majlis-ui="client"]) .product-placeholder img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 14px;
+}
+
+:where(html[data-majlis-ui="client"]) .result {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(var(--viewport-height) - 70px);
+}
+:where(html[data-majlis-ui="client"]) .result .bottom-action {
+  margin-top: auto;
+}
+:where(html[data-majlis-ui="client"]) .hero h1.amount {
+  overflow-wrap: anywhere;
+}
+
+:where(html[data-majlis-ui="client"]) .thumb img {
+  height: 100%;
+  width: 100%;
+  border-radius: 10px;
+  object-fit: contain;
+  background: white;
+}
+
+:where(html[data-majlis-ui="client"]) main {
+  padding-top: 4px;
+}
+:where(html[data-majlis-ui="client"]) .status-line {
+  margin-bottom: 12px;
+}
+:where(html[data-majlis-ui="client"]) .progress {
+  margin-top: 12px;
+}
+:where(html[data-majlis-ui="client"]) .progress-label {
+  margin-bottom: 24px;
+}
+:where(html[data-majlis-ui="client"]) .detail-rows > .row {
+  width: 100%;
+}
+:where(html[data-majlis-ui="client"]) .progress i {
+  position: relative;
+}
+:where(html[data-majlis-ui="client"]) .progress i.current:after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -3px;
+  width: 9px;
+  height: 9px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #aabcf34d;
+}
+:where(html[data-majlis-ui="client"]) .hero h1.dates {
+  font-size: 72px;
+}
+@media (max-width: 359px) {
+  :where(html[data-majlis-ui="client"]) .hero h1.dates {
+    font-size: 58px;
+  }
+}
+
+:where(html[data-majlis-ui="client"]) .no-image {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+}
+:where(html[data-majlis-ui="client"]) .no-image small {
+  font-size: 8px;
+  line-height: 1.1;
+  text-align: center;
+}
+:where(html[data-majlis-ui="client"]) .skeleton {
+  width: 100%;
+  height: 72px;
+  border-radius: 16px;
+  background: currentColor;
+  opacity: 0.08;
+  animation: majlis-client-skeleton-pulse 1.4s ease-in-out infinite alternate;
+}
+:where(html[data-majlis-ui="client"]) .skeleton.short {
+  height: 24px;
+  width: 65%;
+  margin-top: 16px;
+}
+@keyframes majlis-client-skeleton-pulse {
+  to {
+    opacity: 0.16;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(html[data-majlis-ui="client"]) .skeleton {
+    animation: none;
+  }
+}
+
+/* Reference alignment and narrow-screen constraints. */
+:where(html[data-majlis-ui="client"]) .identity {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:where(html[data-majlis-ui="client"]) .identity > .avatar {
+  flex-shrink: 0;
+}
+:where(html[data-majlis-ui="client"]) .user-header {
+  gap: 16px;
+}
+:where(html[data-majlis-ui="client"]) .user-header .identity {
+  flex: 1;
+}
+:where(html[data-majlis-ui="client"]) .hero-caption {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+:where(html[data-majlis-ui="client"]) .hero h1.dates {
+  font-size: clamp(50px, 17.4vw, 72px);
+  line-height: 1.02;
+  letter-spacing: -0.055em;
+}
+:where(html[data-majlis-ui="client"]) .hero h1.dates-pending {
+  font-size: clamp(36px, 10.8vw, 46px);
+  line-height: 1.06;
+  letter-spacing: -0.045em;
+  overflow-wrap: normal;
+}
+:where(html[data-majlis-ui="client"]) .card,
+:where(html[data-majlis-ui="client"]) .row,
+:where(html[data-majlis-ui="client"]) .button,
+:where(html[data-majlis-ui="client"]) .choice {
+  min-width: 0;
+}
+:where(html[data-majlis-ui="client"]) .row-content,
+:where(html[data-majlis-ui="client"]) .row small,
+:where(html[data-majlis-ui="client"]) .split > *,
+:where(html[data-majlis-ui="client"]) .sheet p,
+:where(html[data-majlis-ui="client"]) .button {
+  overflow-wrap: anywhere;
+}
+:where(html[data-majlis-ui="client"]) .row > svg,
+:where(html[data-majlis-ui="client"]) .button > svg {
+  flex-shrink: 0;
+}
+:where(html[data-majlis-ui="client"]) .bottom-nav a {
+  line-height: 1.2;
+  padding: 6px 8px;
+}
+:where(html[data-majlis-ui="client"]) .bottom-nav a span {
+  white-space: nowrap;
+}
+:where(html[data-majlis-ui="client"]) .sheet h2 {
+  font-size: 24px;
+  line-height: 1.15;
+  padding-right: 30px;
+  overflow-wrap: anywhere;
+}
+:where(html[data-majlis-ui="client"]) .field,
+:where(html[data-majlis-ui="client"]) .field input,
+:where(html[data-majlis-ui="client"]) .field textarea,
+:where(html[data-majlis-ui="client"]) .field select {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 359px) {
+  :where(html[data-majlis-ui="client"]) main {
+    padding-inline: 14px;
+  }
+  :where(html[data-majlis-ui="client"]) .sheet h2 {
+    font-size: 22px;
+  }
+  :where(html[data-majlis-ui="client"]) .page-title {
+    font-size: 36px;
+  }
+}
+
+:where(html[data-majlis-ui="client"]) .profile-about {
+  padding: 14px 16px;
+  border-bottom: 0;
+}
+
+/* Manager cards share icon sizes, text alignment and inner spacing. */
+:where(html[data-majlis-ui="client"]) :is(.manager-order-picker, .manager-general-question) {
+  padding: 14px 16px;
+  gap: 12px;
+  border-bottom: 0;
+  align-items: center;
+}
+:where(html[data-majlis-ui="client"]) :is(.manager-order-picker, .manager-general-question) .thumb {
+  width: 40px;
+  height: 40px;
+}
+:where(html[data-majlis-ui="client"]) :is(.manager-order-picker, .manager-general-question) .row-content {
+  display: grid;
+  gap: 3px;
+}
+:where(html[data-majlis-ui="client"]) :is(.manager-order-picker, .manager-general-question) .row-content small {
+  margin: 0;
+  line-height: 1.35;
+}
+:where(html[data-majlis-ui="client"]) :is(.manager-order-picker, .manager-general-question) .row-content strong {
+  line-height: 1.4;
+}
+:where(html[data-majlis-ui="client"]) .manager-questions {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding: 3px 2px;
+  scroll-padding-inline: 2px;
+}
+:where(html[data-majlis-ui="client"]) .manager-questions::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+:where(html[data-majlis-ui="client"]) .manager-questions button {
+  flex: 0 0 auto;
+  min-height: 44px;
+}
+
+/* Touch targets preserve text size while making the whole action easy to tap. */
+:where(html[data-majlis-ui="client"]) button.text-button.correction,
+:where(html[data-majlis-ui="client"]) button.text-button.all-orders {
+  min-height: 44px;
+  padding-block: 12px;
+}
+:where(html[data-majlis-ui="client"]) .calendar > .split > button {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+}
+:where(html[data-majlis-ui="client"]) .profile-identity {
+  overflow-wrap: anywhere;
+}
+
+/* Current source: design/majlis-client-2026-10-25. No screenshots used as UI. */
+:root:where([data-majlis-ui="client"]) {
+  --bg: #040509;
+  --surface: rgba(9, 11, 25, 0.88);
+  --line: rgba(255, 255, 255, 0.09);
+  --muted: #90919c;
+  --accent: #b5bfff;
+}
+:where(html[data-majlis-ui="client"]) main {
+  padding-top: 8px;
+}
+:where(html[data-majlis-ui="client"]) .card {
+  background: rgba(9, 11, 24, 0.88);
+  border: 1px solid var(--line);
+  border-radius: 23px;
+  box-shadow: none;
+}
+:where(html[data-majlis-ui="client"]) .buyer-phone {
+  background: transparent !important;
+  max-width: none !important;
+  padding-inline: 12px;
+}
+:where(html[data-majlis-ui="client"]) .buyer-phone .buyer-status {
+  margin-bottom: 18px;
+}
+:where(html[data-majlis-ui="client"]) .buyer-phone .buyer-success-date small {
+  text-transform: none;
+}
+:where(html[data-majlis-ui="client"]) .page-title {
+  font-size: clamp(32px, 10.5vw, 44px);
+  font-weight: 500;
+  line-height: 0.95;
+}
+:where(html[data-majlis-ui="client"]) .bottom-nav {
+  bottom: calc(34px + max(var(--safe-bottom), env(safe-area-inset-bottom)));
+  border: 1px solid var(--line);
+  border-radius: 36px;
+}
+:where(html[data-majlis-ui="client"]) .user-header {
+  margin-bottom: 36px;
+}
+:where(html[data-majlis-ui="client"]) .hero {
+  margin-top: 30px;
+}
+:where(html[data-majlis-ui="client"]) .hero-caption {
+  font-size: 14px;
+}
+:where(html[data-majlis-ui="client"]) .hero h1.dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 70px;
+  font-weight: 500;
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+}
+:where(html[data-majlis-ui="client"]) .hero h1.dates small {
+  font: 500 32px/0.9 var(--heading);
+  color: #aeb8e2;
+  letter-spacing: -0.04em;
+}
+:where(html[data-majlis-ui="client"]) .hero h1.dates-pending {
+  font-size: 44px;
+  line-height: 0.95;
+}
+:where(html[data-majlis-ui="client"]) .hero .status-line {
+  margin-top: 20px;
+}
+:where(html[data-majlis-ui="client"]) .hero-amount {
+  font-size: 52px !important;
+}
+:where(html[data-majlis-ui="client"]) .event-card {
+  padding: 16px;
+  margin-top: 28px;
+}
+:where(html[data-majlis-ui="client"]) .event-card :is(p, .event-status) {
+  font-size: 16px;
+  line-height: 1.3;
+}
+:where(html[data-majlis-ui="client"]) .client-next {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 14px;
+}
+:where(html[data-majlis-ui="client"]) .client-next .split {
+  gap: 12px;
+  align-items: center;
+}
+:where(html[data-majlis-ui="client"]) .client-next strong {
+  font-size: 15px;
+  font-weight: 500;
+}
+:where(html[data-majlis-ui="client"]) .client-next b {
+  font: 500 16px/1.2 var(--heading);
+}
+:where(html[data-majlis-ui="client"]) .client-progress {
+  display: flex;
+  gap: 5px;
+  margin: 22px 0 10px;
+}
+:where(html[data-majlis-ui="client"]) .client-progress i {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  border-radius: 3px;
+  background: #ffffff35;
+}
+:where(html[data-majlis-ui="client"]) .client-progress .done {
+  background: #fff;
+}
+:where(html[data-majlis-ui="client"]) .client-progress .current::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: white;
+  border: 3px solid #647bd0;
+}
+:where(html[data-majlis-ui="client"]) .client-progress-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+:where(html[data-majlis-ui="client"]) .detail-rows .row {
+  padding: 13px 0;
+}
+:where(html[data-majlis-ui="client"]) .order-meta {
+  margin: 12px 0 26px;
+}
+@media (max-width: 350px) {
+  :where(html[data-majlis-ui="client"]) .hero h1.dates {
+    font-size: 56px;
+  }
+  :where(html[data-majlis-ui="client"]) .hero h1.dates small {
+    font-size: 26px;
+  }
+  :where(html[data-majlis-ui="client"]) .hero-amount {
+    font-size: 40px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(html[data-majlis-ui="client"]) *,
+  :where(html[data-majlis-ui="client"]) *::before,
+  :where(html[data-majlis-ui="client"]) *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+:where(html[data-majlis-ui="client"]) .schedule-card {
+  padding: 20px 16px !important;
+}
+:where(html[data-majlis-ui="client"]) .schedule-card li {
+  padding-bottom: 28px !important;
+}
+:where(html[data-majlis-ui="client"]) .schedule-card li strong {
+  font-size: 15px;
+  font-weight: 500;
+}
+:where(html[data-majlis-ui="client"]) .schedule-card li small {
+  font-size: 12px;
+}
+:where(html[data-majlis-ui="client"]) .schedule-card .schedule-dot {
+  width: 11px;
+  height: 11px;
+}
+:where(html[data-majlis-ui="client"]) .schedule-card .schedule-completed .schedule-dot {
+  background: #fff;
+  border-color: #fff;
+}
+:where(html[data-majlis-ui="client"]) .schedule-card .schedule-active .schedule-dot {
+  border: 3px solid #fff;
+  background: #354dff;
+  box-shadow: 0 0 0 2px #5364ff;
+}
+:where(html[data-majlis-ui="client"]) .general-chat-gap {
+  padding: 16px;
+  margin: 20px 0;
+}
+:where(html[data-majlis-ui="client"]) .has-conversation .bottom-nav {
+  display: none;
+}
+/* A card that is also a row still needs its inner horizontal inset. */
+
+:where(html[data-majlis-ui="client"]) .app-frame:has(.offline-state) .bottom-nav {
+  display: none;
+}
+
+/* Profile: C-05-06 / C-12-06, 390px reference. Shared data stays server-owned. */
+:where(html[data-majlis-ui="client"]) .profile-screen {
+  margin-inline: -6px;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .page-title {
+  margin: 24px 6px 24px;
+  font-size: 44px;
+  line-height: 0.95;
+  letter-spacing: -0.055em;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .profile-identity {
+  margin: 0 6px 24px;
+  width: calc(100% - 12px);
+  gap: 15px;
+  font-size: 16px;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .profile-identity .avatar {
+  width: 56px;
+  height: 56px;
+  font-size: 20px;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .profile-identity small {
+  font-size: 12px;
+  margin-top: 4px;
+  color: #aeb8df;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .section-label {
+  margin: 24px 6px 8px;
+  font-size: 11px;
+  letter-spacing: 0.07em;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .calendar {
+  padding: 14px 15px 12px;
+  margin-top: 0;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .calendar-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .calendar h3 {
+  font: 500 18px/1.2 var(--heading);
+  letter-spacing: -0.045em;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .calendar-heading small {
+  font-size: 11px;
+  margin-left: auto;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .calendar-heading button {
+  width: 22px;
+  text-align: center;
+  color: #9da4bd;
+  font-size: 18px;
+  height: 22px;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .calendar-grid {
+  gap: 6px 2px;
+  margin: 8px 0 16px;
+  margin-bottom: 12px;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .calendar-grid small {
+  font-size: 10px;
+  line-height: 16px;
+  color: #63677c;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .calendar-grid button {
+  width: 32px;
+  height: 32px;
+  font-size: 13px;
+  font-weight: 400;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .calendar-grid button.today {
+  outline: 1.5px solid #b4b6c5;
+  outline-offset: -2px;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .calendar-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 16px;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .calendar-legend i {
+  border: 1px solid #d4d4df;
+  border-radius: 2px;
+  width: 9px;
+  height: 9px;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .calendar-export {
+  margin: 8px 0 0;
+  min-height: 50px;
+  border-radius: 28px;
+  font-size: 14px;
+  font-weight: 500;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .row {
+  padding: 13px 15px;
+  gap: 12px;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .row-content strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .row-content small {
+  font-size: 12px;
+  line-height: 1.4;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .card:not(.calendar) {
+  border-radius: 23px;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .unavailable-switch {
+  opacity: 0.55;
+  width: 40px;
+  height: 24px;
+}
+@media (max-width: 350px) {
+  :where(html[data-majlis-ui="client"]) .profile-screen .page-title {
+    font-size: 38px;
+  }
+  :where(html[data-majlis-ui="client"]) .profile-screen .calendar h3 {
+    font-size: 15px;
+  }
+  :where(html[data-majlis-ui="client"]) .profile-screen .calendar-heading small {
+    display: none;
+  }
+}
+
+/* Conversation: C-06-02 / C-06-03. Metadata is from the current order DTO. */
+:where(html[data-majlis-ui="client"]) .has-conversation main {
+  padding-top: 0;
+}
+:where(html[data-majlis-ui="client"]) .has-conversation .back {
+  font-size: 14px;
+  margin-bottom: 3px;
+}
+:where(html[data-majlis-ui="client"]) .chat-context {
+  width: calc(100% + 12px);
+  margin: 0 -6px 0;
+  padding: 8px;
+  min-height: 64px;
+  gap: 9px;
+}
+:where(html[data-majlis-ui="client"]) .chat-context .thumb {
+  width: 44px;
+  height: 44px;
+}
+:where(html[data-majlis-ui="client"]) .chat-context .row-content strong {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+:where(html[data-majlis-ui="client"]) .chat-context .row-content small {
+  font-size: 11px;
+  margin-top: 4px;
+}
+:where(html[data-majlis-ui="client"]) .chat-context-facts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  max-width: 40%;
+  font-weight: 400;
+}
+:where(html[data-majlis-ui="client"]) .chat-context-facts b {
+  font: 400 11px/1.2 var(--font);
+  padding: 5px 10px;
+  background: #4f659d66;
+  border-radius: 16px;
+}
+:where(html[data-majlis-ui="client"]) .chat-context-facts small {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* Checkout: C-04-01, C-04-06. Compact rows follow the 390px source. */
+
+/* Home: C-01-01. Keep dates/steps dynamic, align the reference rhythm. */
+:where(html[data-majlis-ui="client"]) .home-screen .user-header {
+  margin-top: -12px;
+  margin-bottom: 40px;
+}
+:where(html[data-majlis-ui="client"]) .home-screen .hero > small {
+  margin-top: 4px;
+}
+:where(html[data-majlis-ui="client"]) .home-screen .hero .status-line {
+  margin-top: 16px;
+}
+:where(html[data-majlis-ui="client"]) .home-screen .hero .badge {
+  padding-block: 5px;
+}
+:where(html[data-majlis-ui="client"]) .home-screen .client-progress {
+  margin-top: 18px;
+}
+:where(html[data-majlis-ui="client"]) .home-screen .client-progress-caption,
+:where(html[data-majlis-ui="client"]) .home-screen .client-progress-caption .text-button {
+  line-height: 1.2;
+}
+:where(html[data-majlis-ui="client"]) .home-screen .event-card {
+  margin-inline: -6px;
+  width: calc(100% + 12px);
+}
+:where(html[data-majlis-ui="client"]) .home-screen .event-card :is(p, .event-status) {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+:where(html[data-majlis-ui="client"]) .home-screen .client-next {
+  margin-top: 12px;
+  padding-top: 12px;
+}
+:where(html[data-majlis-ui="client"]) .home-screen .event-card > .split small {
+  font-size: 11px;
+  line-height: 1.3;
+}
+:where(html[data-majlis-ui="client"]) .home-screen .client-next > small {
+  font-size: 11px;
+}
+:where(html[data-majlis-ui="client"]) .home-screen .client-next strong {
+  font-size: 14px;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .profile-identity > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+:where(html[data-majlis-ui="client"]) .profile-screen .profile-received,
+:where(html[data-majlis-ui="client"]) .profile-screen .profile-bind {
+  min-height: 66px;
+  padding: 10px 14px;
+  gap: 12px;
+  text-align: left;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .profile-received .thumb,
+:where(html[data-majlis-ui="client"]) .profile-screen .profile-bind .thumb {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .profile-received strong,
+:where(html[data-majlis-ui="client"]) .profile-screen .profile-bind strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .profile-received small,
+:where(html[data-majlis-ui="client"]) .profile-screen .profile-bind small {
+  font-size: 12px;
+}
+:where(html[data-majlis-ui="client"]) .profile-screen .profile-empty {
+  margin: 12px 6px;
+  font-size: 13px;
+}
+
+/* Telegram supplies its own header. Keep a small gap below native chrome. */
+:where(html[data-majlis-ui="client"]) .has-native-chrome {
+  --miniapp-top-gap: 20px;
+  padding-top: calc(max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) + var(--miniapp-top-gap));
+}
+:where(html[data-majlis-ui="client"]) .has-native-chrome main {
+  min-height: calc(
+    var(--viewport-height) - max(var(--safe-top, 0px), env(safe-area-inset-top, 0px)) - var(--miniapp-top-gap)
+  );
+}
+:where(html[data-majlis-ui="client"]) .has-native-chrome .profile-screen {
+  padding-top: max(0px, calc(var(--native-header-top) - var(--safe-top, 0px) - var(--miniapp-top-gap)));
+}
+
+/* Keep the native Mini App menu closer to the bottom without entering the safe area. */
+:where(html[data-majlis-ui="client"]) .has-native-chrome .bottom-nav {
+  bottom: calc(18px + max(var(--safe-bottom, 0px), env(safe-area-inset-bottom, 0px)));
+}

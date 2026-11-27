@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#182032;font:15px system-ui,sans-serif}
+header{padding:20px;background:linear-gradient(115deg,#050609,#0b1737,#153e94,#102760);background-size:170% 100%;color:white;animation:light 14s ease-in-out infinite alternate}
+@keyframes light{from{background-position:0 50%}to{background-position:100% 50%}}
+@media(prefers-reduced-motion:reduce){header{animation:none}}
+.brand{letter-spacing:3px}header small{float:right;color:#dbe6ff}header p{margin:22px 0 5px;color:#cfdeff}h1{margin:0;font-size:26px;line-height:1.12}
+main{padding:16px}section{display:flex;gap:4px}section span{flex:1;border-top:4px solid #dce2ed;padding-top:6px;font-size:12px;color:#58647c}.done{border-color:#396cff;color:#194abb}#hint{margin:16px 0 0}#info{color:#4b5971;white-space:pre-line;overflow-wrap:anywhere;margin:5px 0 0}
+</style>
+<header><b class="brand">MAJLIS</b><small id="number"></small><p id="method"></p><h1 id="status">Заказ MAJLIS</h1></header>
+<main><strong id="title"></strong><section id="steps"></section><p id="hint">Данные заказа пока недоступны.</p><p id="info"></p></main>
+<script>
+const widget = window.TelegramWidget;
+let revision = -1;
+function render() {
+  let data;
+  try { data = JSON.parse(widget.chatData); } catch { return; }
+  if (!data || !Number.isSafeInteger(data.revision) || data.revision <= revision ||
+      typeof data.status !== 'string' || !Array.isArray(data.steps)) return;
+
+  const steps = [];
+  for (const [index, label] of data.steps.entries()) {
+    if (typeof label !== 'string') return;
+    const step = document.createElement('span');
+    step.textContent = String(label);
+    if (index <= data.stage) step.classList.add('done');
+    steps.push(step);
+  }
+  for (const field of ['number','title','method','status','hint','info']) {
+    document.getElementById(field).textContent = data[field] || '';
+  }
+  document.getElementById('steps').replaceChildren(...steps);
+  revision = data.revision;
+}
+if (widget) {
+  widget.onEvent('chatDataChanged', render);
+  render();
+  widget.ready();
+}
+</script></html>

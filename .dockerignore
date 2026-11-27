@@ -1,0 +1,23 @@
+.git
+.idea
+.run
+node_modules
+.nuxt
+.output
+dist
+.data
+.env*
+verification
+*.md
+*.log
+**/__pycache__
+**/*.pyc
+deployment.env
+.junie
+tests
+
+output
+outputs
+
+# Authoring references are not application assets.
+design

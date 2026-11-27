@@ -1,0 +1,18 @@
+{
+  "extends": "./.nuxt/tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": [
+    "app/**/*",
+    ".nuxt/nuxt.d.ts",
+    "nuxt.config.*"
+  ],
+  "exclude": [
+    "node_modules",
+    ".output",
+    "tests",
+    "verification"
+  ]
+}
